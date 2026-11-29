@@ -9,9 +9,9 @@ import {
   validateUrlField,
 } from './hackathonValidation.ts'
 
-export type IngestionSourceType = 'official_api' | 'rss' | 'public_html' | 'manual'
+export type IngestionSourceType = 'official_api' | 'curated_api' | 'rss' | 'public_html' | 'manual'
 export type DiscoveryStatus = 'discovered' | 'matched' | 'rejected' | 'imported' | 'error' | 'review'
-export type SourceTrust = 'trusted_official' | 'untrusted'
+export type SourceTrust = 'trusted_official' | 'trusted_curated' | 'untrusted'
 export type AdminReviewDecision = 'approve' | 'reject'
 
 export interface RawDiscoveredEvent {
@@ -27,7 +27,13 @@ export interface NormalizedHackathon {
   description: string | null
   organizerName: string | null
   officialUrl: string | null
+  organizerWebsiteUrl: string | null
+  officialEventUrl: string | null
+  discoverySourceUrl: string | null
   registrationUrl: string | null
+  registrationHostType: 'organizer_domain' | 'official_event_platform' | 'third_party_listing' | 'code_nexus' | 'unknown' | null
+  registrationHostName: string | null
+  cancelled: boolean
   sourceName: string | null
   sourceUrl: string | null
   sourceRecordId: string | null
@@ -123,6 +129,9 @@ const REVIEW_THRESHOLD = 60
 
 export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: string | null }): NormalizedHackathon {
   const officialUrl = toCleanHttpUrl(raw.officialUrl)
+  const organizerWebsiteUrl = toCleanHttpsUrl(raw.organizerWebsiteUrl)
+  const officialEventUrl = toCleanHttpsUrl(raw.officialEventUrl)
+  const discoverySourceUrl = toCleanHttpsUrl(raw.discoverySourceUrl)
   const registrationUrl = toCleanHttpUrl(raw.registrationUrl)
   const sourceUrl = toCleanHttpUrl(raw.sourceUrl)
   return {
@@ -131,7 +140,13 @@ export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: str
     description: toCleanText(raw.description),
     organizerName: normalizeOrganizerName(raw.organizerName),
     officialUrl,
+    organizerWebsiteUrl,
+    officialEventUrl,
+    discoverySourceUrl,
     registrationUrl,
+    registrationHostType: normalizeRegistrationHostType(raw.registrationHostType),
+    registrationHostName: toCleanText(raw.registrationHostName),
+    cancelled: raw.cancelled === true,
     sourceName: toCleanText(raw.sourceName),
     sourceUrl,
     sourceRecordId: toCleanText(raw.sourceRecordId),
@@ -224,6 +239,7 @@ export function scoreConfidence(
   addScore(event.mode, 5, 'mode present', reasons, (v) => (score += v))
   addScore(event.sourceName && event.sourceUrl, 10, 'source traceability present', reasons, (v) => (score += v))
   addScore(event.sourceRecordId, 5, 'source record id present', reasons, (v) => (score += v))
+  addScore(event.discoverySourceUrl, 10, 'event listing provenance present', reasons, (v) => (score += v))
 
   const errorCount = issues.filter((i) => i.severity === 'error').length
   const warningCount = issues.filter((i) => i.severity === 'warning').length
@@ -239,32 +255,54 @@ export function scoreConfidence(
   score = Math.max(0, Math.min(100, score))
   const hasHardRequirement = Boolean(event.title) && Boolean(event.officialUrl || event.registrationUrl)
   const validationPassed = errorCount === 0
-  const hasSufficientEvidence = Boolean(
+  const hasOfficialEvidence = Boolean(
     event.title &&
       event.organizerName &&
       event.officialUrl &&
       event.registrationUrl &&
       (event.registrationDeadline || event.eventStartAt || event.eventEndAt),
   )
-  const shouldAutoPublish =
+  const hasCuratedEvidence = Boolean(
+    event.title &&
+      event.organizerName &&
+      event.registrationUrl &&
+      event.discoverySourceUrl &&
+      (event.registrationDeadline || event.eventStartAt || event.eventEndAt),
+  )
+  const hasSufficientEvidence = sourceTrust === 'trusted_curated' ? hasCuratedEvidence : hasOfficialEvidence
+  const trustedOfficialCanPublish =
     sourceTrust === 'trusted_official' &&
     hasHardRequirement &&
     hasSufficientEvidence &&
     validationPassed &&
     score >= AUTO_PUBLISH_THRESHOLD
+  // A human-curated catalogue may publish strong, complete discoveries as pending verification.
+  // It never marks the organiser or registration URL as verified.
+  const trustedCuratedCanPublish =
+    sourceTrust === 'trusted_curated' &&
+    hasHardRequirement &&
+    hasSufficientEvidence &&
+    validationPassed &&
+    score >= 75
+  const shouldAutoPublish = trustedOfficialCanPublish || trustedCuratedCanPublish
   const requiresReview =
-    sourceTrust !== 'trusted_official' ||
+    sourceTrust === 'untrusted' ||
     score < REVIEW_THRESHOLD ||
     !hasHardRequirement ||
     !hasSufficientEvidence ||
-    !validationPassed
+    !validationPassed ||
+    (sourceTrust === 'trusted_curated' && !shouldAutoPublish)
 
-  if (sourceTrust !== 'trusted_official') reasons.push('source is not explicitly trusted as official')
+  if (sourceTrust === 'untrusted') reasons.push('source is not explicitly trusted')
+  if (sourceTrust === 'trusted_curated') reasons.push('source is a human-curated catalogue, not the event organiser')
   if (!hasSufficientEvidence) reasons.push('missing essential event evidence')
   if (!validationPassed) reasons.push('validation errors require review')
   if (score < REVIEW_THRESHOLD) reasons.push(`below review threshold (${REVIEW_THRESHOLD})`)
-  else if (!shouldAutoPublish) reasons.push(`below auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
-  if (shouldAutoPublish) reasons.push(`meets auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
+  else if (sourceTrust === 'trusted_curated' && !shouldAutoPublish) reasons.push('below curated-source publish threshold (75)')
+  else if (sourceTrust === 'trusted_official' && !shouldAutoPublish) reasons.push(`below auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
+  if (shouldAutoPublish) reasons.push(sourceTrust === 'trusted_curated'
+    ? 'meets curated-source threshold; verification remains pending'
+    : `meets auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
 
   return { score, reasons, sourceTrust, hasSufficientEvidence, validationPassed, shouldAutoPublish, requiresReview }
 }
@@ -324,6 +362,14 @@ export function toHackathonInsert(
     registration_url: event.registrationUrl,
     source_name: event.sourceName,
     source_url: event.sourceUrl,
+    event_origin: 'external',
+    organizer_website_url: event.organizerWebsiteUrl,
+    official_event_url: event.officialEventUrl,
+    discovery_source_url: event.discoverySourceUrl,
+    registration_host_type: event.registrationHostType ?? 'unknown',
+    registration_host_name: event.registrationHostName,
+    registration_url_verified_at: null,
+    is_cancelled: event.cancelled,
     source_record_id: event.sourceRecordId,
     mode: event.mode,
     location: event.location,
@@ -360,6 +406,13 @@ export function toHackathonUpdate(
   const payload = toHackathonInsert(event, confidence)
   delete payload.verification_status
   delete payload.publication_status
+  delete payload.event_origin
+  delete payload.registration_url_verified_at
+  if (!event.organizerWebsiteUrl) delete payload.organizer_website_url
+  if (!event.officialEventUrl) delete payload.official_event_url
+  if (!event.discoverySourceUrl) delete payload.discovery_source_url
+  if (!event.registrationHostType || event.registrationHostType === 'unknown') delete payload.registration_host_type
+  if (!event.registrationHostName) delete payload.registration_host_name
   return payload
 }
 
@@ -409,6 +462,24 @@ function toCleanHttpUrl(value: string | null | undefined): string | null {
   const clean = toCleanText(value)
   if (!clean) return null
   return isValidHttpUrl(clean) ? clean : null
+}
+
+function toCleanHttpsUrl(value: string | null | undefined): string | null {
+  const clean = toCleanHttpUrl(value)
+  return clean?.toLowerCase().startsWith('https://') ? clean : null
+}
+
+function normalizeRegistrationHostType(
+  value: NormalizedHackathon['registrationHostType'] | string | null | undefined,
+): NormalizedHackathon['registrationHostType'] {
+  if (
+    value === 'organizer_domain' ||
+    value === 'official_event_platform' ||
+    value === 'third_party_listing' ||
+    value === 'code_nexus' ||
+    value === 'unknown'
+  ) return value
+  return null
 }
 
 function normalizeIsoDate(value: string | null | undefined): string | null {
