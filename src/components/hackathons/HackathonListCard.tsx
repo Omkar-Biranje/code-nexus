@@ -120,7 +120,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
           >
-            Official registration
+            Registration link
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
