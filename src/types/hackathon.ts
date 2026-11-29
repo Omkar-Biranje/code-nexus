@@ -9,7 +9,14 @@ export interface HackathonRecord {
   description: string | null
   organizer_name: string | null
   official_url: string | null
+  organizer_website_url: string | null
+  official_event_url: string | null
+  discovery_source_url: string | null
   registration_url: string | null
+  registration_host_type: 'organizer_domain' | 'official_event_platform' | 'third_party_listing' | 'code_nexus' | 'unknown' | null
+  registration_host_name: string | null
+  event_origin: 'external' | 'hosted'
+  is_cancelled: boolean
   source_name: string | null
   source_url: string | null
   source_record_id: string | null
