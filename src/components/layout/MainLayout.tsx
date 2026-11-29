@@ -4,9 +4,9 @@ import SiteHeader from './SiteHeader'
 
 function MainLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#F7F9FC] text-[#172033]">
       <SiteHeader />
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <Outlet />
       </main>
       <SiteFooter />

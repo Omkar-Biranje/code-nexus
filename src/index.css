@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -28,6 +32,8 @@ body {
     "Noto Sans",
     sans-serif;
   line-height: 1.5;
+  background-color: #f7f9fc;
+  color: #172033;
 }
 
 #root {
@@ -49,4 +55,9 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid #4263eb;
+  outline-offset: 2px;
 }
