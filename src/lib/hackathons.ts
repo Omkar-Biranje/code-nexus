@@ -13,7 +13,9 @@ export interface HackathonDataResult<T> {
 }
 
 const HACKATHON_SELECT = `
-  id, title, slug, description, organizer_name, official_url, registration_url,
+  id, title, slug, description, organizer_name, official_url, organizer_website_url,
+  official_event_url, discovery_source_url, registration_url, registration_host_type,
+  registration_host_name, event_origin, is_cancelled,
   source_name, source_url, source_record_id, mode, location, country,
   themes, skills, technologies, difficulty, eligibility, eligible_branches, eligible_years,
   team_size_min, team_size_max, prize_description, prize_amount, currency, entry_fee,
@@ -143,6 +145,7 @@ export async function fetchPublishedHackathons(
     .from('hackathons')
     .select(HACKATHON_SELECT, { count: 'exact' })
     .eq('publication_status', 'published')
+    .eq('is_cancelled', false)
 
   // Respect "non-expired event records" visibility and do not show expired registrations as open
   // in "open" filter contexts; RLS enforces public read constraints server-side as well.
@@ -197,6 +200,7 @@ export async function fetchPublishedHackathonById(
     .from('hackathons')
     .select(HACKATHON_SELECT)
     .eq('publication_status', 'published')
+    .eq('is_cancelled', false)
     .or(nonExpiredOrCondition(nowIso))
 
   if (isUuid(trimmed)) {
@@ -239,6 +243,7 @@ export async function fetchHomepageHackathons(
     .from('hackathons')
     .select(HACKATHON_SELECT)
     .eq('publication_status', 'published')
+    .eq('is_cancelled', false)
     .or(nonExpiredOrCondition(nowIso))
     .order('registration_deadline', { ascending: true, nullsFirst: false })
     .order('event_start_at', { ascending: true, nullsFirst: false })
