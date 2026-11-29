@@ -355,6 +355,7 @@ async function listExistingHackathons(client: SupabaseClient): Promise<ExistingH
     const { data, error } = await client
       .from('hackathons')
       .select('id,title,organizer_name,official_url,source_name,source_record_id,publication_status')
+      .eq('event_origin', 'external')
       .range(offset, offset + DB_PAGE_SIZE - 1)
     if (error || !Array.isArray(data)) throw new Error('hackathon_lookup_failed')
     for (const row of data) {
