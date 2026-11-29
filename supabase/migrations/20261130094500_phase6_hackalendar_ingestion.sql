@@ -155,9 +155,9 @@ begin
       organizer_name = coalesce(v_hackathon.organizer_name, h.organizer_name),
       official_url = coalesce(v_hackathon.official_url, h.official_url),
       registration_url = coalesce(v_hackathon.registration_url, h.registration_url),
-      source_name = v_hackathon.source_name,
-      source_url = v_hackathon.source_url,
-      source_record_id = v_hackathon.source_record_id,
+      source_name = coalesce(v_hackathon.source_name, h.source_name),
+      source_url = coalesce(v_hackathon.source_url, h.source_url),
+      source_record_id = coalesce(v_hackathon.source_record_id, h.source_record_id),
       organizer_website_url = coalesce(v_hackathon.organizer_website_url, h.organizer_website_url),
       official_event_url = coalesce(v_hackathon.official_event_url, h.official_event_url),
       discovery_source_url = coalesce(v_hackathon.discovery_source_url, h.discovery_source_url),
@@ -165,6 +165,9 @@ begin
         when v_hackathon.registration_host_type is not null
           and v_hackathon.registration_host_type <> 'unknown'
           then v_hackathon.registration_host_type
+        when v_hackathon.registration_url is not null
+          and v_hackathon.registration_url is distinct from h.registration_url
+          then 'unknown'
         else h.registration_host_type
       end,
       registration_host_name = coalesce(v_hackathon.registration_host_name, h.registration_host_name),
@@ -196,7 +199,7 @@ begin
       submission_deadline = coalesce(v_hackathon.submission_deadline, h.submission_deadline),
       confidence_score = v_hackathon.confidence_score,
       first_discovered_at = coalesce(h.first_discovered_at, v_hackathon.first_discovered_at),
-      last_checked_at = v_hackathon.last_checked_at,
+      last_checked_at = coalesce(v_hackathon.last_checked_at, h.last_checked_at),
       last_updated_at = now()
     where h.id = v_hackathon_id;
     if not found then
