@@ -194,7 +194,7 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
       discoverySourceUrl: asString(p.url) ?? raw.externalUrl,
       registrationUrl,
       registrationHostType: 'unknown',
-      registrationHostName: hostnameFromUrl(registrationUrl),
+      registrationHostName: hostnameFromUrl(registrationUrl ?? undefined),
       sourceName: this.name,
       sourceUrl: this.apiUrl,
       sourceRecordId: raw.sourceRecordId,
