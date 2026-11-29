@@ -21,9 +21,13 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
   const registrationState = getRegistrationStateLabel(hackathon.registration_deadline)
   const registrationClosed = isRegistrationClosedForDisplay(hackathon.registration_deadline)
   const detailPath = `/hackathons/${encodeURIComponent(hackathon.slug ?? hackathon.id)}`
-  const officialLink = isSafeExternalHttpUrl(hackathon.official_url) ? hackathon.official_url : null
+  const eventInfoLink = isSafeExternalHttpUrl(hackathon.official_event_url)
+    ? hackathon.official_event_url
+    : isSafeExternalHttpUrl(hackathon.official_url) ? hackathon.official_url : null
+  const organizerWebsiteLink = isSafeExternalHttpUrl(hackathon.organizer_website_url)
+    ? hackathon.organizer_website_url
+    : null
   const registrationLink = isSafeExternalHttpUrl(hackathon.registration_url) ? hackathon.registration_url : null
-  const primaryExternalLink = registrationLink ?? officialLink
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
@@ -113,9 +117,9 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
           View details
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-        {primaryExternalLink ? (
+        {registrationLink ? (
           <a
-            href={primaryExternalLink}
+            href={registrationLink}
             target="_blank"
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
@@ -125,8 +129,22 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             <span className="sr-only">(opens in a new tab)</span>
           </a>
         ) : (
-          <span className="text-sm text-[#65738B]">Official registration link: Not specified</span>
+          <span className="text-sm text-[#65738B]">Registration link: Not specified</span>
         )}
+        {eventInfoLink ? (
+          <a href={eventInfoLink} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033]">
+            Event information
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : null}
+        {organizerWebsiteLink ? (
+          <a href={organizerWebsiteLink} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033]">
+            Organizer website
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : null}
       </div>
     </article>
   )
