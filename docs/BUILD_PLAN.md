@@ -1,118 +1,104 @@
-# CODE NEXUS — Build Plan
+# CODE NEXUS — Build and Verification Plan
 
-## Phase 0 — Foundations (documentation and provider selection complete)
-- Verify repository and access.
-- Record product, architecture, security, and free-only constraints.
-- Compare Bolt.new and Base44 using current official plan terms.
-- Select Bolt.new Free + Bolt Cloud built-in backend + Bolt Free hosting.
-- Record the reason Supabase is not the initial backend: Bolt's native Supabase integration is listed as Pro/Teams-only.
-- Prepare one implementation brief and acceptance checklist before spending scarce builder credits.
-- Commit builder decision and master prompt to the repository.
+## Product direction locked
 
-Acceptance: private repository and documentation verified; no paid dependency required for initial build; builder has a documented free-tier two-way GitHub sync path; free hosting and database constraints are explicit.
+CODE NEXUS has two first-class event origins:
 
-## Owner-prioritized presentation milestone — Phase 1A + 1B
+- **External:** automated discovery from permitted feeds/APIs and organiser submissions; verified link provenance; beginner explanation, readiness, matching and preparation; registration at the actual event host.
+- **Hosted:** a full organiser portal for local and online events, with creation/moderation, Code Nexus registration, teams, announcements, submissions and judging.
 
-The owner requested a presentable public UI/UX and a Google-based event-intake demonstration before member accounts, teammate matching or project collaboration.
+Both origins share one public event directory and detail experience. Supabase is the application system of record. Google Apps Script remains a temporary discovery bridge until the Supabase ingestion pipeline is operational and verified.
 
-### Phase 1A — Public discovery foundation (first product slice)
-Committed source files:
-- package.json, index.html, vite.config.ts, tsconfig.json
-- src/main.tsx, src/App.tsx, src/index.css
-- src/data/demoEvents.ts, src/lib/googleFeed.ts
+## Current repository baseline
 
-Included in source:
-- React + TypeScript + Vite application foundation, Tailwind CSS plugin, React Router and lucide-react.
-- Premium, light-first responsive landing page and navigation.
-- Explore search, format, experience, location, entry-fee and near-deadline filters, plus sorting.
-- Source-health snapshot, platform/context facts, conflict warnings and organizer suggestion link when a live feed is connected.
-- Clearly labelled illustrative event records until the owner connects the real feed.
-- How it works, About, Contact, Privacy, Terms, Accessibility and 404 routes.
+The active branch is `integration/phase5-code-nexus`. It contains a React + TypeScript + Vite frontend, Supabase migrations and Edge Functions, discovery automation in Google Apps Script, and local validation/tests documented in the repository history.
 
-Current status: public discovery foundation is committed. GitHub Actions verifies the TypeScript/Vite production build. Browser preview, visual QA and hosting are intentionally deferred; publication is not part of this milestone.
+Do not assume a GitHub commit deploys a Supabase migration, Edge Function, Google Apps Script trigger, storage bucket or public website. Local and hosted environments must be checked separately.
 
-### Phase 1B — Automatic discovery + organizer intake
-Committed source files:
-- automation/google-apps-script/Code.gs
-- automation/google-apps-script/README.md
-- docs/GOOGLE_APPS_SCRIPT_SETUP.md
+## Step 1 — Product architecture and specification (completed in this change)
 
-Automated feed flow:
-Hackalendar JSON API + Brabble hackathons RSS → daily Apps Script fetch → SourceRecords → normalization/deduplication/cross-match → AutoEvents + EventHistory → read-only JSONP endpoint → Explore.
+- Update architecture to define external vs hosted event origin.
+- Clarify organiser website, official event page, registration destination and discovery source as separate links.
+- Set Supabase as the single application data owner.
+- Specify the beginner journey, matching/skill-gap experience and complete organiser event lifecycle.
+- Define role and RLS requirements before building portal screens.
 
-Separate organizer flow:
-Google Form → OrganizerIntake (REVIEW_REQUIRED) → moderator checks original organizer page → future approved publishing flow. Submitted URLs are stored only; they are not fetched or automatically published.
+**Acceptance:** product documents agree on the two event types, link policy, system of record and organiser lifecycle.
 
-Source policy:
-- Hackalendar public no-key API is enabled with attribution and organizer links.
-- Brabble hackathons RSS is enabled with daily refresh and attribution; its feed may contain selected listings from Unstop and Devpost. CODE NEXUS must not present Brabble's full index as its own.
-- Devpost direct scraping is disabled because its terms prohibit automated crawling without permission.
-- Hack2Skill and Reskilll direct sources remain disabled pending an approved public feed/API or written permission.
-- Unstop direct crawling remains disabled; use attributed Brabble feed entries for now.
+## Step 2 — Event provenance and organiser foundation (implemented in branch; local validation pending)
 
-Current status: code creates six spreadsheet tabs, an organizer suggestion form, daily and form-submit triggers, source status, material event history, attribution, conflict labels and expiry/cancellation filtering. No Google Sheet has been created, Apps Script authorized, triggers installed or /exec endpoint deployed yet. Feed-sourced events need no per-event approval; community suggestions do.
+- [x] Added `event_origin`, organiser ownership and explicit organiser/event/registration/discovery URL fields to `hackathons`; legacy URL columns remain untouched.
+- [x] Added `organizer_profiles`, `organizer_members` and append-only `event_link_history`.
+- [x] Added guarded organiser-profile request RPC and server-side membership/ownership helpers.
+- [x] Added policies/triggers preventing organiser self-verification, event ownership transfer and self-publishing.
+- [x] Added pgTAP coverage in `supabase/tests/05_phase5c_organizer_foundation.sql`.
+- [ ] Pull the migration into the local repo, run migrations and the complete pgTAP suite; fix any failures before building registration.
 
-Acceptance for 1A/1B:
-- GitHub Actions passes Apps Script syntax check and TypeScript/Vite production build.
-- Owner creates the Google Sheet and authorizes Sheets, Forms and URL Fetch.
-- Verify the first fetch, six tabs, organizer form, both triggers and RunLog entries.
-- Deploy the read-only endpoint and connect it once in Explore.
-- Confirm source labels, source conflicts, attribution, organizer links and expired/cancelled exclusion.
-- Check responsive layout and keyboard focus in browser preview before publication.
+**Acceptance:** code is committed; database validation is still pending. Do not deploy this migration to hosted Supabase until local migration and security tests pass.
 
-## Phase 1 — Application foundation and public discovery shell (original specification)
-- Import the existing private GitHub repository into Bolt and verify repository/branch sync before code generation.
-- Scaffold React + TypeScript + Vite, Tailwind, routes, design tokens and reusable accessible components.
-- Build the public landing page, Explore shell, event detail template, informational/legal placeholders and 404.
-- Use only a small illustrative dataset, visibly labelled as demo data; no fake live metrics or verified events.
-- Keep existing Markdown documentation intact.
-- Do not provision external services or implement OAuth/event ingestion in this phase.
+## Step 3 — Hosted event creation and moderation
 
-Status: implementation source has been added as Phase 1A; validation remains outstanding. The owner-prioritized 1B Google intake source is documented above.
+- Organiser portal: profile, create event, edit draft, preview, submit for review and track moderation.
+- Admin/moderator: verify organiser, request edits, approve/reject hosted event and record evidence.
+- Event setup: dates/timezone, eligibility, format/location, team size, capacity/waitlist, fee/prizes, schedule, rules and registration questions.
 
-Acceptance: the app builds; public routes and navigation work; mobile/desktop layouts and basic accessibility are checked; demo data is labelled; the existing repo is synced and the resulting commit is visible on GitHub.
+**Acceptance:** organisers cannot self-approve or publish around moderation; public users see only published events.
 
-## Phase 2 — Backend foundation
-- Use Bolt Cloud built-in database/auth/storage/server functions; do not connect Supabase through Bolt's Pro/Teams integration under the free-only plan.
-- Create schema, indexes, access policies, and clearly labelled demo seed data.
-- Test anonymous/member isolation, role escalation and file access.
-- Keep schema and data exportable for a future provider migration.
+## Step 4 — Code Nexus registration and teams
 
-Acceptance: access policies are enabled and tested on all private/client-exposed tables; no privileged key appears in browser code; no paid plan is activated.
+- Hosted-event registration with duplicate protection, deadlines, capacity and waitlist.
+- Individual/team registration modes and participant registration status.
+- Team creation, invites, join requests, membership approval and event team-size rules.
+- Participant and organiser dashboards.
 
-## Phase 3 — Discovery engine and event details
-- Search, filters, sorting, pagination, shareable state.
-- Internal event details with source, verification, timezone, separate deadlines, and official registration CTA.
-- Save, compare, report.
+**Acceptance:** registration/team flows enforce event configuration under concurrency and RLS; users cannot join or read another event's private participant data.
 
-Acceptance: filters compose correctly; unknown facts remain unknown; CTA uses verified organizer destination; no fake metrics.
+## Step 5 — Announcements and project submissions
 
-## Phase 4 — Authentication and dashboard
-- Email/Google authentication where supported without paid requirements; profile onboarding and privacy.
-- Saved events, comparisons, notifications, submissions.
+- Event-wide organiser announcements for registrants.
+- Team or individual project drafts, repository/demo/deck URLs and restricted attachments.
+- Submission deadline enforcement, submission history and organiser review queue.
+- Notifications and participant status.
 
-Acceptance: members cannot read or mutate another member's private data.
+**Acceptance:** only authorised organisers can announce; only eligible participants can submit; private files are inaccessible outside authorised participants/organisers.
 
-## Phase 5 — Teammates and collaboration
-- Teammate posts, explainable complementary skill suggestions, invitations, join requests.
-- Teams, projects, tasks, milestones, comments, and submission checklist.
+## Step 6 — Judging and results
 
-Acceptance: team resources isolated by membership; matching explanations are honest.
+- Judging criteria, weights, max scores and track configuration.
+- Judge invitation/assignment and assigned-submission access.
+- Criterion-level score entry, bounded scoring, private feedback and audit history.
+- Organiser review and explicit results publication.
 
-## Phase 6 — Expanded event ingestion and moderation
-- Extend the bounded RSS/Atom prototype with organizer submissions and separately reviewed permitted public sources/APIs.
-- Optional Gmail Alerts workflow only after explicit owner approval for dedicated-label access and minimum OAuth scopes.
-- Extraction, validation, deduplication, provenance, review, refresh, expiry, and change tracking.
+**Acceptance:** judges cannot see unassigned submissions; participants cannot see private scores/comments before results publish; scoring and result history are auditable.
 
-Acceptance: published events have traceable source evidence; unknown facts remain null; untrusted sources require human review; provider policies and quotas are respected.
+## Step 7 — Beginner readiness, matching and skill-gap guidance
 
-## Phase 7 — Quality, deployment, operations
-- Functional, security, RLS, accessibility, mobile, and performance checks.
-- Export/backup guide, admin runbook, privacy/terms review, deployment.
-- Verify actual free-tier limits and deployment behavior, including the 333,000 monthly web-request hosting cap and Bolt branding.
-- Document the .bolt.host URL, no-custom-domain limitation, backup/export process and migration options.
+- Privacy-aware member skill, proficiency, interest, preferred-role and availability profile.
+- Explainable event readiness checks and team complementarity.
+- Skill coverage vs gaps, eligibility warnings and practical learning checklist.
+- Teammate posts, invitations and join approvals.
 
-Acceptance: critical flows pass; no known critical security issue; deployment verified; operational limits and recovery documented.
+**Acceptance:** every match includes reasons; missing data is visible and excluded from relevant score denominators; recommendations are advisory and do not invent skill claims.
 
-## Working protocol
-At each phase report files changed, tests actually executed/results, limitations, and exact browser-only next steps. Stop for owner approval before the next major phase and before any account, billing, OAuth, or secret-sensitive action.
+## Step 8 — External discovery quality and migration
+
+- Correct external event normalization so organiser website, official event page, registration URL and discovery URL are independent fields.
+- Preserve provider attribution and source evidence.
+- Prefer organiser-confirmed official event/registration destinations; show the third-party host honestly when the organiser uses one.
+- Maintain a review queue for ambiguous or conflicting URLs.
+- Move active feed ingestion to the Supabase Edge Function pipeline once approved-source egress is configured and tested; keep Google Apps Script read-only during transition.
+
+**Acceptance:** link tests cover organiser-owned destination, official third-party event-host page, aggregator-only listing, unsafe URL and missing registration URL; every published external event has traceable provenance. Coverage is best-effort across permitted sources, never a promise to find literally every hackathon.
+
+## Step 9 — Production readiness
+
+- End-to-end tests, RLS tests, security review, accessibility/mobile QA and performance checks.
+- Private storage configuration, backup/export plan, rate limits, abuse reporting, retention/deletion and incident runbook.
+- Deploy migrations/functions, configure secrets and scheduled jobs, and verify a live health check.
+- Review free-tier limits and monitor actual use.
+
+**Acceptance:** no unresolved critical security issue; core journeys pass in the hosted environment; public claims match verified deployment state.
+
+## Immediate owner action before the next code-test step
+
+Do not run the old Google Apps Script `setupCodeNexus()` flow yet. Its current organizer form is only an event-suggestion intake queue, not the full organiser portal, and its spreadsheet is not the application database. The Phase 5C migration and pgTAP test have now been added to the GitHub branch, but neither has been run locally. First confirm the local Git working tree is clean, pull the branch, then run the migration and database tests. Keep hosted Supabase undeployed until the local tests pass.
