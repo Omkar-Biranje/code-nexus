@@ -28,3 +28,6 @@ dist-ssr
 *.sln
 *.sw?
 
+# Supabase local CLI state
+supabase/.branches/
+supabase/.temp/

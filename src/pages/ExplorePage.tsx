@@ -1,11 +1,340 @@
-import PagePlaceholder from '../components/ui/PagePlaceholder'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Filter, RefreshCw, Search } from 'lucide-react'
+import HackathonListCard from '../components/hackathons/HackathonListCard'
+import {
+  HackathonConfigState,
+  HackathonEmptyState,
+  HackathonErrorState,
+  HackathonLoadingState,
+} from '../components/hackathons/HackathonStates'
+import Button from '../components/ui/Button'
+import type { HackathonFilters, HackathonRecord } from '../types/hackathon'
+import { fetchPublishedHackathons, getDefaultHackathonFilters } from '../lib/hackathons'
+
+type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
+
+const PAGE_SIZE = 9
 
 function ExplorePage() {
+  const [draftFilters, setDraftFilters] = useState<HackathonFilters>(() => ({
+    ...getDefaultHackathonFilters(),
+    pageSize: PAGE_SIZE,
+  }))
+  const [appliedFilters, setAppliedFilters] = useState<HackathonFilters>(() => ({
+    ...getDefaultHackathonFilters(),
+    pageSize: PAGE_SIZE,
+  }))
+  const [state, setState] = useState<LoadState>('loading')
+  const [records, setRecords] = useState<HackathonRecord[]>([])
+  const [total, setTotal] = useState(0)
+  const [error, setError] = useState<string | undefined>()
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const load = useCallback(async (filters: HackathonFilters) => {
+    setState('loading')
+    setError(undefined)
+    const result = await fetchPublishedHackathons(filters)
+
+    if (result.status === 'not_configured') {
+      setRecords([])
+      setTotal(0)
+      setState('not_configured')
+      return
+    }
+    if (result.status === 'error') {
+      setRecords([])
+      setTotal(0)
+      setError(result.error)
+      setState('error')
+      return
+    }
+    if (result.status === 'empty') {
+      setRecords(result.data?.records ?? [])
+      setTotal(result.data?.total ?? 0)
+      setState('empty')
+      return
+    }
+    if (result.status === 'ready' && result.data) {
+      setRecords(result.data.records)
+      setTotal(result.data.total)
+      setState(result.data.records.length === 0 ? 'empty' : 'ready')
+      return
+    }
+
+    setRecords([])
+    setTotal(0)
+    setState('empty')
+  }, [])
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void load(appliedFilters)
+    }, 0)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [appliedFilters, load, reloadKey])
+
+  const totalPages = Math.max(1, Math.ceil(total / appliedFilters.pageSize))
+  const canPrev = appliedFilters.page > 1
+  const canNext = appliedFilters.page < totalPages
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0
+    if (appliedFilters.search.trim()) count += 1
+    if (appliedFilters.skills.trim()) count += 1
+    if (appliedFilters.technologies.trim()) count += 1
+    if (appliedFilters.themes.trim()) count += 1
+    if (appliedFilters.difficulty.trim()) count += 1
+    if (appliedFilters.mode) count += 1
+    if (appliedFilters.location.trim()) count += 1
+    if (appliedFilters.country.trim()) count += 1
+    if (appliedFilters.teamSize) count += 1
+    if (appliedFilters.entryFee !== 'all') count += 1
+    if (appliedFilters.prize !== 'all') count += 1
+    if (appliedFilters.registrationDeadline !== 'all') count += 1
+    if (appliedFilters.eligibility.trim()) count += 1
+    return count
+  }, [appliedFilters])
+
+  function updateDraft<K extends keyof HackathonFilters>(key: K, value: HackathonFilters[K]) {
+    setDraftFilters((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function applyFilters() {
+    setAppliedFilters({ ...draftFilters, page: 1 })
+  }
+
+  function resetFilters() {
+    const defaults = { ...getDefaultHackathonFilters(), pageSize: PAGE_SIZE }
+    setDraftFilters(defaults)
+    setAppliedFilters(defaults)
+  }
+
+  function setPage(page: number) {
+    setAppliedFilters((prev) => ({ ...prev, page }))
+  }
+
+  function setSort(sort: HackathonFilters['sort']) {
+    setDraftFilters((prev) => ({ ...prev, sort }))
+    setAppliedFilters((prev) => ({ ...prev, sort, page: 1 }))
+  }
+
   return (
-    <PagePlaceholder
-      title="Explore Hackathons"
-      description="Provide discovery tools for browsing hackathons by interest, timeline, skills, and participation preferences. Search, filtering, and listing experiences will be implemented here."
-    />
+    <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-3xl">
+          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
+          <p className="mt-3 text-base leading-7 text-[#65738B]">
+            Search and filter published hackathon records stored in Supabase. Results show only available data; missing fields are displayed as “Not specified”.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
+            Sort
+          </label>
+          <select
+            id="sort"
+            value={appliedFilters.sort}
+            onChange={(e) => setSort(e.target.value as HackathonFilters['sort'])}
+            className="rounded-xl border border-[#D7DEEA] bg-white px-3 py-2 text-sm text-[#172033] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
+          >
+            <option value="registration_deadline_asc">Registration deadline (soonest)</option>
+            <option value="registration_deadline_desc">Registration deadline (latest)</option>
+            <option value="event_start_asc">Event start (soonest)</option>
+            <option value="last_checked_desc">Recently checked</option>
+            <option value="title_asc">Title (A–Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+        <aside className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 lg:sticky lg:top-24">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Filter className="h-4.5 w-4.5 text-[#4263EB]" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-[#172033]">Filters</h2>
+            </div>
+            {activeFilterCount > 0 ? (
+              <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-xs font-medium text-[#4263EB]">{activeFilterCount} active</span>
+            ) : null}
+          </div>
+
+          <form
+            className="mt-5 space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              applyFilters()
+            }}
+          >
+            <div>
+              <label htmlFor="search" className="block text-sm font-medium text-[#172033]">Search</label>
+              <div className="relative mt-1.5">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#65738B]" aria-hidden="true" />
+                <input
+                  id="search"
+                  value={draftFilters.search}
+                  onChange={(e) => updateDraft('search', e.target.value)}
+                  placeholder="Title, organizer, location…"
+                  className="w-full rounded-xl border border-[#D7DEEA] bg-white py-2 pl-9 pr-3 text-sm text-[#172033] placeholder:text-[#65738B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
+                />
+              </div>
+            </div>
+
+            <FilterInput id="skills" label="Skills (comma-separated)" value={draftFilters.skills} onChange={(v) => updateDraft('skills', v)} placeholder="React, Python" />
+            <FilterInput id="technologies" label="Technologies (comma-separated)" value={draftFilters.technologies} onChange={(v) => updateDraft('technologies', v)} placeholder="AI, Web3" />
+            <FilterInput id="themes" label="Themes (comma-separated)" value={draftFilters.themes} onChange={(v) => updateDraft('themes', v)} placeholder="Health, Sustainability" />
+            <FilterInput id="difficulty" label="Difficulty" value={draftFilters.difficulty} onChange={(v) => updateDraft('difficulty', v)} placeholder="Beginner, Intermediate" />
+
+            <div>
+              <label htmlFor="mode" className="block text-sm font-medium text-[#172033]">Event mode</label>
+              <select id="mode" value={draftFilters.mode} onChange={(e) => updateDraft('mode', e.target.value)} className={selectClassName}>
+                <option value="">All modes</option>
+                <option value="online">Online</option>
+                <option value="in_person">In person</option>
+                <option value="hybrid">Hybrid</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </div>
+
+            <FilterInput id="location" label="Location" value={draftFilters.location} onChange={(v) => updateDraft('location', v)} placeholder="City or venue" />
+            <FilterInput id="country" label="Country" value={draftFilters.country} onChange={(v) => updateDraft('country', v)} placeholder="Country" />
+
+            <div>
+              <label htmlFor="teamSize" className="block text-sm font-medium text-[#172033]">Team size</label>
+              <select id="teamSize" value={draftFilters.teamSize} onChange={(e) => updateDraft('teamSize', e.target.value)} className={selectClassName}>
+                <option value="">Any</option>
+                <option value="1">1 (solo-friendly)</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5+">5 or more</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="entryFee" className="block text-sm font-medium text-[#172033]">Entry fee</label>
+              <select id="entryFee" value={draftFilters.entryFee} onChange={(e) => updateDraft('entryFee', e.target.value as HackathonFilters['entryFee'])} className={selectClassName}>
+                <option value="all">All</option>
+                <option value="free">Free</option>
+                <option value="paid">Paid</option>
+                <option value="not_specified">Not specified</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="prize" className="block text-sm font-medium text-[#172033]">Prize</label>
+              <select id="prize" value={draftFilters.prize} onChange={(e) => updateDraft('prize', e.target.value as HackathonFilters['prize'])} className={selectClassName}>
+                <option value="all">All</option>
+                <option value="has_prize">Has prize info</option>
+                <option value="not_specified">Not specified</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="registrationDeadline" className="block text-sm font-medium text-[#172033]">Registration deadline</label>
+              <select id="registrationDeadline" value={draftFilters.registrationDeadline} onChange={(e) => updateDraft('registrationDeadline', e.target.value as HackathonFilters['registrationDeadline'])} className={selectClassName}>
+                <option value="all">All (non-expired records)</option>
+                <option value="open">Registration open</option>
+                <option value="upcoming_7_days">Within 7 days</option>
+                <option value="upcoming_30_days">Within 30 days</option>
+              </select>
+            </div>
+
+            <FilterInput id="eligibility" label="Eligibility" value={draftFilters.eligibility} onChange={(v) => updateDraft('eligibility', v)} placeholder="Students, region, etc." />
+
+            <div className="flex flex-col gap-2 pt-2 sm:flex-row lg:flex-col">
+              <Button type="submit" className="w-full justify-center">Apply filters</Button>
+              <Button type="button" variant="secondary" className="w-full justify-center" onClick={resetFilters}>Reset</Button>
+            </div>
+          </form>
+        </aside>
+
+        <div className="min-w-0">
+          {state === 'loading' ? <HackathonLoadingState label="Loading hackathon records…" /> : null}
+          {state === 'not_configured' ? <HackathonConfigState /> : null}
+          {state === 'error' ? <HackathonErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
+          {state === 'empty' ? (
+            <HackathonEmptyState
+              title={activeFilterCount > 0 ? 'No matching hackathons found' : 'No hackathons discovered yet'}
+              message={
+                activeFilterCount > 0
+                  ? 'No published, non-expired hackathon records match your current filters. Try adjusting or clearing filters.'
+                  : 'No published hackathon records are available in the database yet. This is not a placeholder—records will appear here only when real events are discovered, reviewed, and published.'
+              }
+              action={
+                activeFilterCount > 0 ? (
+                  <Button variant="secondary" onClick={resetFilters}>
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : null}
+          {state === 'ready' ? (
+            <>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[#65738B]">
+                <p>
+                  Showing <span className="font-medium text-[#172033]">{records.length}</span> of{' '}
+                  <span className="font-medium text-[#172033]">{total}</span> published records
+                </p>
+                <p>Expired registrations are not shown as open.</p>
+              </div>
+              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                {records.map((hackathon) => (
+                  <HackathonListCard key={hackathon.id} hackathon={hackathon} />
+                ))}
+              </div>
+              <nav className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-[#E5EAF2] pt-6 sm:flex-row" aria-label="Pagination">
+                <p className="text-sm text-[#65738B]">
+                  Page <span className="font-medium text-[#172033]">{appliedFilters.page}</span> of{' '}
+                  <span className="font-medium text-[#172033]">{totalPages}</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" disabled={!canPrev} onClick={() => setPage(appliedFilters.page - 1)}>
+                    Previous
+                  </Button>
+                  <Button variant="secondary" disabled={!canNext} onClick={() => setPage(appliedFilters.page + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </nav>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const selectClassName =
+  'mt-1.5 w-full rounded-xl border border-[#D7DEEA] bg-white px-3 py-2 text-sm text-[#172033] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]'
+
+function FilterInput({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-[#172033]">{label}</label>
+      <input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="mt-1.5 w-full rounded-xl border border-[#D7DEEA] bg-white px-3 py-2 text-sm text-[#172033] placeholder:text-[#65738B] shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
+      />
+    </div>
   )
 }
 

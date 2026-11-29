@@ -1,0 +1,73 @@
+# CODE NEXUS Phase 5B - Ingestion Deployment Guide
+
+## Current status
+
+The repository now contains Edge Function entry points and a server-side engine connected to the shared normalization, validation, confidence, deduplication, and review pipeline. **No source is configured or enabled here, no live source was verified, and no function or migration was deployed or tested against a Supabase project.** No integration with Devpost, MLH, or another platform is claimed.
+
+## Edge Functions
+
+- `supabase/functions/ingest-events/index.ts` runs one enabled source. Manual calls require an authenticated admin; scheduled calls require the server-side `PHASE5B_CRON_SECRET`.
+- `supabase/functions/refresh-events/index.ts` runs verified, enabled sources sequentially, with a bounded source count.
+- `supabase/functions/expire-events/index.ts` calls the service-role-only expiration RPC after admin or cron authentication.
+- `supabase/functions/_shared/engine.ts` adapts Supabase persistence to `src/lib/ingestionPipeline.ts`.
+- `supabase/functions/_shared/secureFetch.ts` enforces HTTPS, exact host allowlists, public DNS checks, no redirects, timeouts, response limits, content types, retry bounds, and per-host spacing. Production source requests require the pinned egress proxy; direct source fetches are not used by the Edge engine.
+- `supabase/functions/_shared/http.ts` enforces admin/cron authentication and configurable CORS.
+
+The Supabase gateway JWT check is disabled for these endpoints in `supabase/config.toml` because each function performs its own admin-JWT or cron-secret validation. Keep that application-level check in place.
+
+## Source configuration
+
+No example source is inserted by this project. Configure sources only after reviewing the source's terms and access permissions. Source rows must remain disabled until checked. The Phase 5B migration changes the future `is_enabled` default to `false`; ingestion also skips enabled rows unless configuration has explicit `accessVerified`, `termsReviewed`, and a nonempty exact `allowedHosts` list.
+
+Supported explicit configurations:
+
+- RSS/Atom: `source_type = "rss"`, `config.adapterType = "rss"` or `"atom"`, plus an HTTPS `feedUrl` or `base_url`.
+- Documented JSON API: `source_type = "official_api"`, `config.adapterType = "official_json_api"`, HTTPS `documentationUrl`, and optional `apiUrl`, `recordsPath`.
+- Both require an exact `config.allowedHosts` list of hostnames. Do not use wildcard hosts.
+- `config.trustedOfficial` defaults to false. Only set it after independently verifying the source. It is not inferred from the source name or response.
+- `config.lastSuccessfulSyncAt` is set by the engine only after a fully successful run.
+- Do not put credentials in the source URL or database config. Optional API credentials use an Edge secret named `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`.
+
+The migration must be applied to the intended project before deploying these functions because the code uses Phase 5A/5B tables, constraints, RLS, views, and `expire_stale_hackathons()`. The Phase 5B views require PostgreSQL 15 or newer; the migration fails closed on older servers. This repository does not verify the live project version.
+
+The Phase 5B migration adds a unique running-run-per-source guard, an atomic lease claim/heartbeat, and a service-role-only record persistence RPC that commits the hackathon, discovery, history, and verification writes in one transaction. Before applying it, reconcile every existing `ingestion_runs` row with `status = 'running'`; the migration stops rather than invalidating a potentially active run.
+
+The Phase 5B migration also corrects the Phase 5A hackathon update trigger to write the existing `last_updated_at` column (the Phase 5A generic trigger targets an `updated_at` column that hackathons do not have). The admin review view includes pending/unverified hackathons (including trusted auto-published records awaiting verification) and review-routed discoveries; its invoker security and the underlying Phase 5A RLS policies remain in force.
+
+## Server-side secrets and CORS
+
+Set through Supabase Function secrets / Vault, never `VITE_*` or source code:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `PHASE5B_CRON_SECRET`
+- `PHASE5B_EGRESS_PROXY_URL`
+- `PHASE5B_EGRESS_PROXY_TOKEN`
+- Optional `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`
+- `CORS_ALLOWED_ORIGINS`: comma-separated exact origins; leave unset when browser access is not needed.
+
+For Cron, store the same `PHASE5B_CRON_SECRET` value in Vault under `phase5b_cron_secret`; `cron_phase5b.sql` reads the value at execution time and contains no secret. `refresh-events` processes sources one at a time; the SQL expiration job calls the database RPC directly.
+
+The egress proxy must independently enforce exact hostname allowlists, reject any private/reserved A or AAAA answer, pin the actual connection to a vetted public IP, preserve TLS hostname verification, reject redirects, enforce time/size limits, apply global per-host rate/concurrency limits across Edge isolates, and never log the proxy token or source API authorization. The Edge client forwards only the source URL and bounded request metadata through this proxy. This repository does not include or verify a proxy implementation; ingestion fails closed until an independently tested proxy is configured.
+
+## Safe deployment prerequisites
+
+1. Review and apply the Phase 5A and Phase 5B migrations in a staging project only after verifying the project/version and schema baseline. Do not rely on the local migration files as evidence of live schema state.
+2. Deploy functions and set secrets through the Supabase server-side secret mechanism.
+3. Configure CORS only for exact trusted front-end origins.
+4. Configure one source only after checking documented access, terms, rate limits, HTTPS endpoint, host allowlist, and secret handling.
+5. Manually run that source, inspect `ingestion_runs`, `discovered_events`, `event_source_history`, `event_verification_logs`, and review routing, then confirm RLS behavior with anon, authenticated non-admin, admin, and service-role identities.
+6. Enable Cron only after the manual end-to-end staging run succeeds and Vault/`pg_net`/`pg_cron` are confirmed.
+7. Do not consider automation live until the deployed function and database behavior have been verified end to end.
+
+## Known limitations
+
+- No live Supabase project was queried; no migration or function was applied.
+- Deno and the Supabase CLI were unavailable in the local environment, so Edge Runtime type-checking/deployment checks were not run.
+- DNS answers are checked locally, and source fetches are forced through the configured pinned-egress proxy. The proxy implementation and actual connection-level pinning are not present or verified here; SSRF protection cannot be considered complete until that external component is deployed and tested.
+- Per-host throttling is in-memory and per function isolate. It cannot enforce a global rate limit across concurrent isolates or manual runs.
+- Cross-isolate source locking now uses a database unique index, atomic claim RPC, lease heartbeat, and transactional per-record persistence in the Phase 5B migration. These database behaviors remain unverified until the migration is applied and tested against a staging Supabase project.
+- Each Edge Function has its own `deno.json` with the XML parser import map; the Supabase JS npm dependency is exact-pinned. `deno check` passes for all three entry points on Deno 2.9.6. This is a local type/import-graph check, not a deployed Supabase Edge Runtime test; no Deno lockfile was generated.
+- `lastSuccessfulSyncAt` is stored in the source `config` JSON because the current schema has no dedicated column.
+- Failed or expired leases are marked failed when the database remains available; a database outage can still prevent status reconciliation. Cron invocation and authorization also remain unverified against a live Supabase project.

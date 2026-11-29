@@ -1,0 +1,8 @@
+[functions.ingest-events]
+verify_jwt = false
+
+[functions.refresh-events]
+verify_jwt = false
+
+[functions.expire-events]
+verify_jwt = false

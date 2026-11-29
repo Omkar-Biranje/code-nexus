@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import FinalCtaSection from '../components/home/FinalCtaSection'
-import HackathonPreviewSection from '../components/home/HackathonPreviewSection'
 import HeroSection from '../components/home/HeroSection'
 import HowItWorksSection from '../components/home/HowItWorksSection'
+import PublishedHackathonsSection from '../components/home/PublishedHackathonsSection'
 import TeamMatchingSection from '../components/home/TeamMatchingSection'
 import WorkspacePreviewSection from '../components/home/WorkspacePreviewSection'
 
@@ -28,7 +28,7 @@ function HomePage() {
   return (
     <>
       <HeroSection />
-      <HackathonPreviewSection />
+      <PublishedHackathonsSection />
       <TeamMatchingSection />
       <WorkspacePreviewSection />
       <HowItWorksSection />
