@@ -197,7 +197,7 @@ select lives_ok(
         'hackathonAction', jsonb_build_object(
           'type', 'update',
           'hackathonId', %L,
-          'payload', jsonb_build_object('title', 'Updated hackathon', 'verification_status', 'rejected', 'publication_status', 'archived')
+          'payload', jsonb_build_object('title', 'Updated hackathon', 'is_cancelled', true, 'verification_status', 'rejected', 'publication_status', 'archived')
         )
       )
     )$$,
@@ -212,8 +212,26 @@ select is(
   'pending:draft',
   'ingestion updates leave verification and publication statuses unchanged'
 );
+select is(
+  (select registration_url from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'https://lu.ma/pgtap-registration',
+  'missing registration URL in a later source refresh does not erase the known destination'
+);
+select is(
+  (select registration_host_type from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'official_event_platform',
+  'unknown host classification from a source does not overwrite a more specific existing classification'
+);
+select is(
+  (select is_cancelled from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  true,
+  'explicit source cancellation state is persisted on refresh'
+);
 update public.hackathons
-set last_updated_at = '2000-01-01 00:00:00+00'
+set
+  last_updated_at = '2000-01-01 00:00:00+00',
+  registration_host_type = 'official_event_platform',
+  registration_url_verified_at = now()
 where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid;
 select ok(
   (select last_updated_at > '2000-01-01 00:00:00+00'::timestamptz
