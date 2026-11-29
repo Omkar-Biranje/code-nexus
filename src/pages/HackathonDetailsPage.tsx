@@ -73,7 +73,15 @@ function HackathonDetailsPage() {
     () => (record && isSafeExternalHttpUrl(record.registration_url) ? record.registration_url : null),
     [record],
   )
-  const officialLink = useMemo(
+  const officialEventLink = useMemo(
+    () => (record && isSafeExternalHttpUrl(record.official_event_url) ? record.official_event_url : null),
+    [record],
+  )
+  const organizerWebsiteLink = useMemo(
+    () => (record && isSafeExternalHttpUrl(record.organizer_website_url) ? record.organizer_website_url : null),
+    [record],
+  )
+  const legacyEventLink = useMemo(
     () => (record && isSafeExternalHttpUrl(record.official_url) ? record.official_url : null),
     [record],
   )
@@ -145,18 +153,32 @@ function HackathonDetailsPage() {
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
             {registrationLink ? (
               <a href={registrationLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('primary')}>
-                Official registration
+                Registration link
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
             ) : (
               <span className="inline-flex items-center justify-center rounded-xl border border-[#E5EAF2] bg-[#F7F9FC] px-5 py-2.5 text-sm font-medium text-[#65738B]">
-                Official registration: Not specified
+                Registration link: Not specified
               </span>
             )}
-            {officialLink && officialLink !== registrationLink ? (
-              <a href={officialLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
-                Official website
+            {officialEventLink ? (
+              <a href={officialEventLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
+                Official event page
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : null}
+            {organizerWebsiteLink ? (
+              <a href={organizerWebsiteLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
+                Organizer website
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : null}
+            {!officialEventLink && !organizerWebsiteLink && legacyEventLink && legacyEventLink !== registrationLink ? (
+              <a href={legacyEventLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
+                Event link
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
@@ -196,7 +218,10 @@ function HackathonDetailsPage() {
 
           <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
             <DetailRow label="Source name" value={displayText(record.source_name)} />
-            <DetailRow label="Source URL" value={isSafeExternalHttpUrl(record.source_url) ? record.source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.source_url)} />
+            <DetailRow label="Event listing" value={isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.discovery_source_url)} />
+            <DetailRow label="Feed / API source" value={isSafeExternalHttpUrl(record.source_url) ? record.source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.source_url)} />
+            <DetailRow label="Registration host" value={displayText(record.registration_host_name)} />
+            <DetailRow label="Registration host type" value={displayText(record.registration_host_type)} />
             <DetailRow label="Verification status" value={formatVerificationStatus(record.verification_status)} />
             <DetailRow label="Publication status" value={displayText(record.publication_status)} />
             <DetailRow label="Last checked" value={formatDateTime(record.last_checked_at)} />
