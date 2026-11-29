@@ -1,81 +1,98 @@
 # CODE NEXUS — Working Context
 
-Last updated: 2026-11-17
+Last updated: 2026-11-29
 
-## Confirmed owner decisions
+## Confirmed product decisions
+
 - Product: CODE NEXUS
-- Tagline: Find Hackathons. Find Teammates. Build Smarter.
-- Audience: global student and builder community
-- Launch intent: global-ready foundations from day one
-- Budget: strictly free-only; no paid APIs, paid plans, card-required services, or surprise billing
+- Tagline: Discover. Connect. Build.
+- Audience: global student and builder community; beginner-first.
+- Two first-class event types in one directory:
+  - External hackathons discovered from permitted Indian and international sources.
+  - CODE NEXUS-hosted hackathons created and run inside the platform.
+- External event experience: discovery, plain-language explanation, readiness, teammate matching, skill-gap guidance and preparation, then a clearly labelled link to the actual official event/registration destination.
+- Hosted event experience: full organiser portal with event creation/moderation, participant registration, teams, announcements, project submissions and judging/results.
+- Link integrity is mandatory: keep organiser website, official event page, registration URL and discovery-source URL separate. A third-party event platform may be the official host when the organiser uses it; a generic discovery listing must never be presented as the official organiser link.
+- Global-ready product intent, but no claim that automation can discover literally every event on the internet. Use permitted multi-source discovery and show provenance/freshness.
+- Budget: strictly free-first; do not activate paid plans, APIs or billing without explicit owner approval.
 - Repository: https://github.com/Omkar-Biranje/code-nexus
-- Owner: Omkar-Biranje; private repository; default branch: main
-- Build preference: browser-based AI builder; avoid local terminal, VS Code, Node/npm setup, and manual coding where possible
-- Build approach: complete specification and acceptance criteria before consuming scarce builder credits
+- Default branch: main
+- Active implementation branch: integration/phase5-code-nexus
+- Build workflow: update the repository, then guide the owner through local verification one step at a time. The owner is a beginner; make Windows PowerShell commands explicit and use `npm.cmd` where required.
 
-## Selected initial stack
-- AI builder: Bolt.new Free. The current free plan lists 300,000 tokens/day and 1,000,000/month; the owner's daily quota is currently exhausted. Do not purchase tokens or create accounts merely to bypass provider limits.
-- Backend: Bolt Cloud built-in database, authentication, storage, and server functions — deferred until the public shell is tested.
-- Hosting: Bolt Free with a public .bolt.host URL; Bolt branding and a 333,000 monthly web-request limit apply.
-- Source control: existing private GitHub repository Omkar-Biranje/code-nexus; GitHub is the durable source of truth.
-- Frontend: React + TypeScript + Vite; Tailwind CSS; React Router; lucide-react.
-- Google discovery pipeline code: Google Sheets + bound Apps Script. The committed source is designed to fetch Hackalendar JSON and Brabble hackathons RSS daily, deduplicate/cross-match, retain attribution, track material changes and expose a read-only feed. The source has not yet been authorized or deployed in the owner's Google account. It also creates an organizer suggestion form whose submissions are held for review. It does not read Gmail. Direct Hack2Skill/Reskilll crawlers are disabled pending permission/feed; direct Devpost crawling is disabled by its published terms; Unstop listings may arrive via Brabble.
-- Supabase is not selected for the initial build: Bolt's native Supabase integration is listed as Pro/Teams-only in the provider decision checked 2026-11-17.
-- No OpenAI API dependency required for the initial build.
-- Decision details and dated official sources: docs/AI_BUILDER_DECISION.md
-- Product and architecture requirements: docs/PRODUCT_SPEC.md and docs/ARCHITECTURE.md
+## Current technology decision
+
+The active codebase and migrations use:
+- Frontend: React + TypeScript + Vite, Tailwind CSS, React Router, lucide-react.
+- Backend/system of record: Supabase PostgreSQL, Auth, Storage and Edge Functions.
+- Schema: additive SQL migrations in `supabase/migrations`; RLS/security tests in `supabase/tests`.
+- External discovery: Supabase Edge Function pipeline is the intended long-term ingestion path.
+- Google Apps Script + Sheets: temporary discovery prototype/bridge only. It is not the application database and must not own registrations, teams, announcements, submissions or judging.
+- GitHub is the source control and review workflow.
+
+Do not silently reintroduce Bolt Cloud as a parallel database. The old 2026-11-17 Bolt decision document is historical and has been superseded by the implementation now in the repository. See `docs/ARCHITECTURE.md`.
+
+## Current implementation status — 2026-11-29
+
+### Existing foundation in the repository
+- [x] React/Vite/TypeScript application scaffold and public discovery shell.
+- [x] Supabase core hackathon and discovery schema migrations.
+- [x] Ingestion Edge Function pipeline foundation and URL/egress safety controls.
+- [x] Local database migration and pgTAP suite previously passed: 96 assertions across four test files.
+- [x] Edge Function Deno tests previously passed: 13/13.
+- [x] Frontend/Node tests previously passed: Vitest 53/53 and Node tests 7/7.
+- [x] `npm.cmd run lint` and `npm.cmd run build` previously passed.
+- [x] Apps Script discovery prototype and deterministic tests exist in the repository.
+- [x] Existing Apps Script test suite last reported 7/7 passing.
+
+### Not yet live / must not be claimed as deployed
+- [ ] The current working tree has not yet pulled the architecture-document updates committed on GitHub.
+- [ ] New dual-event/organiser portal schema migration has not yet been implemented or tested.
+- [ ] Supabase hosted migrations and Edge Functions have not been deployed.
+- [ ] No approved-source pinned-egress proxy is configured for the Supabase ingestion pipeline.
+- [ ] No production source integrations are enabled.
+- [ ] Google Apps Script has not been pasted/run/authorised in the user's Google Sheet; its old setup is paused until link semantics are revised.
+- [ ] Public feed endpoint and website are not verified live.
+- [ ] Organiser registration/team/announcement/submission/judging portal is not yet implemented.
+
+The current Supabase Edge Function egress path is fail-closed until the required pinned-egress configuration and source policy checks are satisfied. Do not weaken SSRF protections to make a fetch succeed.
+
+## Architecture documents
+
+- `docs/ARCHITECTURE.md`: current technology and security architecture.
+- `docs/PRODUCT_SPEC.md`: user journeys and functional requirements.
+- `docs/BUILD_PLAN.md`: ordered implementation/verification phases.
+- `docs/ORGANIZER_PORTAL_BLUEPRINT.md`: hosted-event schema, workflows and RLS invariants.
+- `automation/google-apps-script/Code.gs`: temporary discovery bridge; not the full portal.
 
 ## Non-negotiable constraints
-- Never claim an integration, build, test, or deployment succeeded until verified.
-- Never ask for passwords, OTPs, recovery codes, or API keys in chat.
-- Keep provider secrets out of source code and browser bundles.
-- ChatGPT subscription does not imply API credits.
-- Do not claim comprehensive Google/social discovery. Use permitted documented sources only.
-- Never invent event facts. Unknown values remain NULL or "Not specified".
-- Separate registration deadline, submission deadline, event start, and event end.
+
+- Never claim an integration, build, test, migration or deployment succeeded until verified in the relevant environment.
+- Never ask for passwords, OTPs, recovery codes, service-role keys or API keys in chat.
+- Keep provider secrets out of source control and browser bundles.
+- Do not use undocumented private endpoints or bypass login, CAPTCHA, paywalls, robots directives or provider terms.
+- Never invent event facts. Unknown values remain NULL or clearly labelled not specified.
+- Keep registration deadline, submission deadline, event start and event end separate.
 - Preserve event-local IANA timezone; do not assume India time.
-- Do not fabricate analytics, counts, ratings, match scores, or verification claims.
-- Enable RLS on every client-exposed private/user-owned table when a backend is introduced.
-- Document export/backup because free database plans may not include automated backups.
-- Recheck official free-plan quotas and terms before provider commitment or publishing.
-- Bolt Free currently limits hosting to 333,000 web requests per month; free sites may stop serving content when this cap is reached. No unlimited uptime or traffic claim is permitted.
-- Custom domains and Bolt's native Supabase integration are paid features; do not activate them under the free-only decision.
-- Auto-discovered and cross-source corroborated are discovery labels, not guarantees of organizer verification. Preserve source attribution and official source links; unknown facts stay blank. Never present aggregator data as independently verified by CODE NEXUS.
+- Do not fabricate analytics, counts, ratings, match scores or verification claims.
+- RLS must protect every private table; organiser/judge/moderator authority is checked server-side.
+- Keep migration and data-export paths documented. Review provider free-tier quotas before publishing.
+- Do not run the old Apps Script `setupCodeNexus()` process until its event link mapping is updated and the owner confirms the intended temporary feed test. The form it creates is event suggestion intake, not event registration or the organiser portal.
+- Do not attempt all portal features in one UI-only pass. Build and test one vertical slice at a time.
 
-## Current implementation status — 2026-11-17
+## Next implementation sequence
 
-### First product slice (approximately the requested first 20%)
-- [x] Private GitHub repository, owner permissions and main branch verified.
-- [x] React + TypeScript + Vite frontend foundation and responsive landing/navigation.
-- [x] Public Explore search and filters for format, experience, location, entry fee and near deadlines; closing-soon/A–Z sorting.
-- [x] Illustrative event-card/detail foundations; demo records are visibly labelled and not presented as live.
-- [x] Global event data foundations: country/city, timezone, separate registration/submission/event dates, fee/currency, prize, team size, skills and eligibility where supplied.
-- [x] Feed connection UI, source status, last-check visibility, source/platform context, attribution and conflict warnings.
-- [x] Apps Script adapters for Hackalendar JSON and Brabble RSS, exact endpoint allowlists, blocked redirects, bounded fetches, deduplication, cross-source matching and retention of prior records after temporary fetch failures.
-- [x] Daily refresh trigger definition and read-only JSON/JSONP publisher source.
-- [x] Organizer suggestion form and review-queue definition, separate from automatic feed imports.
-- [x] Event history for new records and material changes; cancelled/known-expired records excluded from the public snapshot.
-- [x] Deterministic tests for source allowlists, canonical URLs, event identity, unknown fields and expiry.
-- [x] Setup documentation and source-policy limitations updated.
-
-### Not yet live / remaining in this milestone
-- [ ] Owner creates the Google Sheet, authorizes Sheets + Forms + URL Fetch, runs setupCodeNexus, and confirms the first successful fetch and both triggers.
-- [ ] Owner deploys the read-only Apps Script web app and connects its /exec URL in Explore.
-- [ ] Confirm the new commits have synced into the imported Bolt workspace.
-- [ ] Browser preview and visual QA on desktop/mobile, including live-feed empty/error/loading behavior.
-- [ ] Do not publish the public website yet; publication is intentionally deferred.
-
-### Later phases
-- [ ] Backend, authentication, profiles, saved events and comparisons.
-- [ ] Teammate discovery/matching, team formation, invitations and project workspace.
-- [ ] Internal organizer dashboard, moderator/admin tools, submission workflow and report handling.
-- [ ] Production security/accessibility/performance QA, privacy/legal review and deployment.
-
-The "first 20%" is a planning milestone, not a measured percentage of production completeness.
+1. Pull the current architecture documentation from `integration/phase5-code-nexus`.
+2. Add additive schema for event origin/link provenance and organiser profiles/memberships.
+3. Add RLS and tests for organiser ownership, event origin and event URL semantics.
+4. Build hosted event creation/moderation.
+5. Add registration/capacity/waitlist and team workflows.
+6. Add announcements, submissions/private file handling, judging and results.
+7. Add beginner skill readiness, explainable matching and skill-gap checklist.
+8. Correct external ingestion normalization and transition to Supabase ingestion when egress is configured.
+9. Deploy and verify environments separately.
 
 ## Workflow
-At each phase: state scope, make changes, report files, report tests actually run, give browser-only test steps, update this file and docs/BUILD_PLAN.md, and stop for approval before the next major phase or any account/security-sensitive action.
 
-## Presentation milestone boundary
+For each step: state the scope, make repository changes, report exact files/commits, run tests only when actually executable, give one clear local command/check at a time, and stop before account/security-sensitive actions or a major irreversible deployment. Never tell the owner to paste secrets into chat.
 
-The public discovery foundation and automation source are committed to the private GitHub repository. GitHub Actions now includes Apps Script syntax, deterministic discovery tests and the TypeScript/Vite production build. The project has not been browser-previewed, hosted or connected to a live Google Sheet. Explore remains in illustrative demo mode until the owner completes Google authorization, first fetch, trigger verification, deployment and feed connection. Do not describe discovery as live until these account-side checks pass.
