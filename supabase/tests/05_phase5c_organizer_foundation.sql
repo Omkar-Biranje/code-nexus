@@ -109,6 +109,12 @@ select is(
   'organiser owner can create a private hosted-event draft'
 );
 
+select is(
+  (select count(*) from public.hackathons where id = 'c5c50000-0000-4000-8000-000000000010'),
+  1::bigint,
+  'organiser owner can read back their own private hosted-event draft'
+);
+
 update public.hackathons
 set official_event_url = 'https://codenexus.example.invalid/events/test-updated'
 where id = 'c5c50000-0000-4000-8000-000000000010';
@@ -181,6 +187,12 @@ select is(
   (select count(*) from public.organizer_profiles where id = current_setting('test.organizer_id')::uuid),
   0::bigint,
   'unrelated member cannot read a pending organiser profile'
+);
+
+select is(
+  (select count(*) from public.hackathons where id = 'c5c50000-0000-4000-8000-000000000010'),
+  0::bigint,
+  'unrelated member cannot read another organiser private event draft'
 );
 
 select throws_ok(
