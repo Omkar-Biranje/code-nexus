@@ -183,6 +183,13 @@ select is(
   'duplicate source history is upserted rather than duplicated'
 );
 
+-- Seed a more specific, previously verified destination classification before refresh.
+update public.hackathons
+set
+  registration_host_type = 'official_event_platform',
+  registration_url_verified_at = now()
+where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid;
+
 select lives_ok(
   format(
     $$select public.persist_ingestion_record(
@@ -197,7 +204,7 @@ select lives_ok(
         'hackathonAction', jsonb_build_object(
           'type', 'update',
           'hackathonId', %L,
-          'payload', jsonb_build_object('title', 'Updated hackathon', 'is_cancelled', true, 'verification_status', 'rejected', 'publication_status', 'archived')
+          'payload', jsonb_build_object('title', 'Updated hackathon', 'registration_host_type', 'unknown', 'is_cancelled', true, 'verification_status', 'rejected', 'publication_status', 'archived')
         )
       )
     )$$,
@@ -228,10 +235,7 @@ select is(
   'explicit source cancellation state is persisted on refresh'
 );
 update public.hackathons
-set
-  last_updated_at = '2000-01-01 00:00:00+00',
-  registration_host_type = 'official_event_platform',
-  registration_url_verified_at = now()
+set last_updated_at = '2000-01-01 00:00:00+00'
 where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid;
 select ok(
   (select last_updated_at > '2000-01-01 00:00:00+00'::timestamptz
