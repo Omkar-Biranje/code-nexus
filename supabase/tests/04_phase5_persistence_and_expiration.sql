@@ -81,6 +81,13 @@ select set_config(
 select ok((current_setting('test.created_record')::jsonb ->> 'hackathonId') is not null, 'valid record creates and returns its hackathon');
 select ok((current_setting('test.created_record')::jsonb ->> 'discoveredEventId') is not null, 'valid record creates and returns its discovered-event row');
 select is(
+  (select event_origin || ':' || registration_host_type
+   from public.hackathons
+   where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'external:unknown',
+  'ingestion-created events receive safe external-origin and unknown-registration-host defaults'
+);
+select is(
   (select count(*) from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid and title = 'Atomic ingestion fixture' and verification_status = 'pending' and publication_status = 'draft'),
   1::bigint,
   'created hackathon data and verification/publication statuses persist'
