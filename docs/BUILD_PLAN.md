@@ -25,14 +25,16 @@ Do not assume a GitHub commit deploys a Supabase migration, Edge Function, Googl
 
 **Acceptance:** product documents agree on the two event types, link policy, system of record and organiser lifecycle.
 
-## Step 2 — Event provenance and organiser foundation (next implementation slice)
+## Step 2 — Event provenance and organiser foundation (implemented in branch; local validation pending)
 
-- Add explicit event-origin and URL-provenance fields to `hackathons` while retaining legacy columns for a safe migration.
-- Add organiser profiles and server-managed organiser memberships.
-- Define a verified organiser onboarding/approval path and audit history.
-- Add policy tests for external vs hosted events, official links vs discovery links, organiser ownership and privilege escalation.
+- [x] Added `event_origin`, organiser ownership and explicit organiser/event/registration/discovery URL fields to `hackathons`; legacy URL columns remain untouched.
+- [x] Added `organizer_profiles`, `organizer_members` and append-only `event_link_history`.
+- [x] Added guarded organiser-profile request RPC and server-side membership/ownership helpers.
+- [x] Added policies/triggers preventing organiser self-verification, event ownership transfer and self-publishing.
+- [x] Added pgTAP coverage in `supabase/tests/05_phase5c_organizer_foundation.sql`.
+- [ ] Pull the migration into the local repo, run migrations and the complete pgTAP suite; fix any failures before building registration.
 
-**Acceptance:** a third-party discovery listing can never be labelled as an official registration link by default; organisers can manage only their own hosted-event drafts after server-side membership checks.
+**Acceptance:** code is committed; database validation is still pending. Do not deploy this migration to hosted Supabase until local migration and security tests pass.
 
 ## Step 3 — Hosted event creation and moderation
 
@@ -99,4 +101,4 @@ Do not assume a GitHub commit deploys a Supabase migration, Edge Function, Googl
 
 ## Immediate owner action before the next code-test step
 
-Do not run the old Google Apps Script `setupCodeNexus()` flow yet. Its current organizer form is only an event-suggestion intake queue, not the full organiser portal, and its spreadsheet is not the application database. Keep the sheet tab open if convenient, but do not paste/run the old script until the event-link semantics are revised. The next step is the additive Supabase schema and RLS migration, followed by local tests.
+Do not run the old Google Apps Script `setupCodeNexus()` flow yet. Its current organizer form is only an event-suggestion intake queue, not the full organiser portal, and its spreadsheet is not the application database. The Phase 5C migration and pgTAP test have now been added to the GitHub branch, but neither has been run locally. First confirm the local Git working tree is clean, pull the branch, then run the migration and database tests. Keep hosted Supabase undeployed until the local tests pass.
