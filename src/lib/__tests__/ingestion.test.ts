@@ -7,6 +7,7 @@ import {
   normalizeEventMode,
   scoreConfidence,
   toHackathonInsert,
+  toHackathonUpdate,
   validateNormalizedEvent,
 } from '../ingestion'
 import {
@@ -343,6 +344,28 @@ describe('Hackalendar curated API adapter', () => {
     expect(normalized.registrationUrl).toBeNull()
     expect(normalized.eventStartAt).toBeNull()
     expect(normalized.organizerName).toBeNull()
+  })
+})
+
+describe('cancellation state persistence', () => {
+  it('preserves unknown cancellation on create and omits it on refresh updates', () => {
+    const normalized = normalizeEvent({
+      title: 'Cancellation Unknown',
+      registrationUrl: 'https://example.com/register',
+      organizerName: 'Example Org',
+      eventStartAt: '2099-01-01T00:00:00Z',
+      sourceName: 'Test Source',
+      sourceUrl: 'https://source.example.com/feed',
+      discoverySourceUrl: 'https://source.example.com/events/1',
+      sourceRecordId: 'event-1',
+    })
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, 'trusted_curated')
+    const insert = toHackathonInsert(normalized, confidence)
+    const update = toHackathonUpdate(normalized, confidence)
+
+    expect(normalized.cancelled).toBeNull()
+    expect(insert.is_cancelled).toBeNull()
+    expect(update).not.toHaveProperty('is_cancelled')
   })
 })
 
