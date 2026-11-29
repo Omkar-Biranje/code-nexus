@@ -199,7 +199,7 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
       registrationDeadline: asString(p.registrationDeadline),
       eventStartAt: asString(p.startAt) ?? asString(p.startsAt),
       eventEndAt: asString(p.endAt) ?? asString(p.endsAt),
-      cancelled: p.cancelled === true,
+      cancelled: typeof p.cancelled === 'boolean' ? p.cancelled : undefined,
       lastCheckedAt: new Date().toISOString(),
     })
   }
@@ -264,7 +264,7 @@ export class ConfiguredJsonApiAdapter implements SourceAdapter {
       registrationUrl: asString(p.registrationUrl),
       registrationHostName: hostnameFromUrl(asString(p.registrationUrl)),
       registrationHostType: 'unknown',
-      cancelled: p.cancelled === true,
+      cancelled: typeof p.cancelled === 'boolean' ? p.cancelled : undefined,
       sourceName: this.name,
       sourceUrl: this.apiUrl,
       sourceRecordId: raw.sourceRecordId,
