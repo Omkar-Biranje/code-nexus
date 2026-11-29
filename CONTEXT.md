@@ -46,8 +46,9 @@ Do not silently reintroduce Bolt Cloud as a parallel database. The old 2026-11-1
 - [x] Existing Apps Script test suite last reported 7/7 passing.
 
 ### Not yet live / must not be claimed as deployed
-- [ ] The current working tree has not yet pulled the architecture-document updates committed on GitHub.
-- [ ] New dual-event/organiser portal schema migration has not yet been implemented or tested.
+- [ ] The user's local working tree has not yet confirmed/pulled the latest GitHub commits.
+- [x] Phase 5C dual-event origin, URL-provenance and organiser ownership migration committed to the branch; local execution/validation pending.
+- [x] Phase 5C pgTAP test committed; not yet executed.
 - [ ] Supabase hosted migrations and Edge Functions have not been deployed.
 - [ ] No approved-source pinned-egress proxy is configured for the Supabase ingestion pipeline.
 - [ ] No production source integrations are enabled.
@@ -83,13 +84,13 @@ The current Supabase Edge Function egress path is fail-closed until the required
 ## Next implementation sequence
 
 1. Pull the current architecture documentation from `integration/phase5-code-nexus`.
-2. Add additive schema for event origin/link provenance and organiser profiles/memberships.
-3. Add RLS and tests for organiser ownership, event origin and event URL semantics.
-4. Build hosted event creation/moderation.
-5. Add registration/capacity/waitlist and team workflows.
-6. Add announcements, submissions/private file handling, judging and results.
+2. Run the Phase 5C migration and pgTAP suite locally; fix any failures.
+3. Implement hosted event creation/moderation and organizer review UI/workflows.
+4. Add registration/capacity/waitlist and team workflows.
+5. Add announcements and notifications.
+6. Add submissions/private file handling, judging and result publication.
 7. Add beginner skill readiness, explainable matching and skill-gap checklist.
-8. Correct external ingestion normalization and transition to Supabase ingestion when egress is configured.
+8. Correct external ingestion normalization for the explicit event-link fields and transition to Supabase ingestion when egress is configured.
 9. Deploy and verify environments separately.
 
 ## Workflow
