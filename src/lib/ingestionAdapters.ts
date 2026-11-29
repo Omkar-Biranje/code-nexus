@@ -145,7 +145,10 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
         events.push(...pageEvents)
 
         const meta = asRecord(response.meta)
-        if (meta?.hasMore !== true) break
+        if (!meta || typeof meta.hasMore !== 'boolean') {
+          throw new Error('Hackalendar pagination metadata is missing or invalid.')
+        }
+        if (meta.hasMore === false) break
         const nextOffset = asNumber(meta.nextOffset)
         if (nextOffset === undefined || !Number.isInteger(nextOffset) || nextOffset <= offset) {
           throw new Error('Hackalendar pagination metadata is invalid.')
