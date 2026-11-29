@@ -127,7 +127,7 @@ select ok(
 );
 
 select ok(
-  (select count(*) = 21
+  (select count(*) = 24
    from pg_policies
    where schemaname = 'public'
      and tablename = any (array[
@@ -140,7 +140,7 @@ select ok(
        'event_verification_logs',
        'saved_hackathons'
      ])),
-  'expected explicit RLS policies are installed across the protected tables'
+  'expected Phase 5A, 5B, and Phase 5C RLS policies are installed across the protected tables'
 );
 
 select * from finish();
