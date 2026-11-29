@@ -400,6 +400,18 @@ create policy event_link_history_admin_or_organizer_read
   to authenticated
   using (public.can_manage_hackathon(hackathon_id));
 
+-- Organisers must be able to read their own hosted drafts and event management records.
+-- This does not make pending/draft records public; the policy is membership-scoped.
+create policy hackathons_organizer_read_owned_hosted
+  on public.hackathons
+  for select
+  to authenticated
+  using (
+    event_origin = 'hosted'
+    and organizer_profile_id is not null
+    and public.is_organizer_member(organizer_profile_id)
+  );
+
 -- Organiser can create a hosted draft only for a profile where they are owner/admin.
 -- No client-created row can self-publish or self-verify an event.
 create policy hackathons_organizer_create_hosted_draft
