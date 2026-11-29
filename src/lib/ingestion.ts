@@ -33,7 +33,7 @@ export interface NormalizedHackathon {
   registrationUrl: string | null
   registrationHostType: 'organizer_domain' | 'official_event_platform' | 'third_party_listing' | 'code_nexus' | 'unknown' | null
   registrationHostName: string | null
-  cancelled: boolean
+  cancelled: boolean | null
   sourceName: string | null
   sourceUrl: string | null
   sourceRecordId: string | null
@@ -146,7 +146,7 @@ export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: str
     registrationUrl,
     registrationHostType: normalizeRegistrationHostType(raw.registrationHostType),
     registrationHostName: toCleanText(raw.registrationHostName),
-    cancelled: raw.cancelled === true,
+    cancelled: typeof raw.cancelled === 'boolean' ? raw.cancelled : null,
     sourceName: toCleanText(raw.sourceName),
     sourceUrl,
     sourceRecordId: toCleanText(raw.sourceRecordId),
@@ -369,7 +369,7 @@ export function toHackathonInsert(
     registration_host_type: event.registrationHostType ?? 'unknown',
     registration_host_name: event.registrationHostName,
     registration_url_verified_at: null,
-    is_cancelled: event.cancelled,
+    is_cancelled: event.cancelled ?? false,
     source_record_id: event.sourceRecordId,
     mode: event.mode,
     location: event.location,
@@ -413,6 +413,7 @@ export function toHackathonUpdate(
   if (!event.discoverySourceUrl) delete payload.discovery_source_url
   if (!event.registrationHostType || event.registrationHostType === 'unknown') delete payload.registration_host_type
   if (!event.registrationHostName) delete payload.registration_host_name
+  if (event.cancelled === null) delete payload.is_cancelled
   return payload
 }
 
