@@ -11,6 +11,7 @@ import {
 } from '../ingestion'
 import {
   ConfiguredJsonApiAdapter,
+  HackalendarJsonApiAdapter,
   extractJsonRecords,
   parseFeed,
   parseJsonResponse,
@@ -206,6 +207,142 @@ describe('configured source trust', () => {
 
     expect(defaultsToUntrusted.trustLevel).toBe('untrusted')
     expect(explicitlyTrusted.trustLevel).toBe('trusted_official')
+  })
+})
+
+describe('Hackalendar curated API adapter', () => {
+  it('follows nextOffset pages and keeps listing and registration URLs distinct', async () => {
+    const requestedUrls: string[] = []
+    const transport = {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        requestedUrls.push(url)
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        if (offset === 0) {
+          return {
+            meta: { hasMore: true, nextOffset: 1 },
+            data: [{
+              id: 'event-1',
+              slug: 'a51-ai-bio-hackathon',
+              name: 'A51 AI x Bio Hackathon',
+              url: 'https://hackalendar.com/e/a51-ai-bio-hackathon',
+              description: 'A curated event description.',
+              startsAt: '2026-12-01T09:00:00.000Z',
+              endsAt: '2026-12-02T18:00:00.000Z',
+              timezone: 'Europe/Paris',
+              location: 'Paris',
+              countryCode: 'FR',
+              mode: 'in_person',
+              themes: ['ai', 'health'],
+              isFree: true,
+              organizer: 'A51',
+              registrationUrl: 'https://lu.ma/example',
+              cancelled: false,
+            }],
+          }
+        }
+        return {
+          meta: { hasMore: false, nextOffset: null },
+          data: [{
+            id: 'event-2',
+            name: 'Second Hackathon',
+            url: 'https://hackalendar.com/e/second',
+            organizer: 'Second Org',
+            registrationUrl: 'https://events.agorize.com/second',
+            startsAt: '2026-12-10',
+          }],
+        }
+      },
+    }
+    const adapter = new HackalendarJsonApiAdapter({
+      name: 'Hackalendar',
+      baseUrl: 'https://hackalendar.com/api/events',
+      apiUrl: 'https://hackalendar.com/api/events',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 5,
+      maxRecords: 500,
+    }, transport)
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('healthy')
+    expect(discovered.errors).toEqual([])
+    expect(discovered.events).toHaveLength(2)
+    expect(new URL(requestedUrls[0]!).searchParams.get('offset')).toBe('0')
+    expect(new URL(requestedUrls[1]!).searchParams.get('offset')).toBe('1')
+
+    const normalized = adapter.normalize(discovered.events[0]!)
+    expect(normalized.title).toBe('A51 AI x Bio Hackathon')
+    expect(normalized.officialUrl).toBeNull()
+    expect(normalized.officialEventUrl).toBeNull()
+    expect(normalized.organizerWebsiteUrl).toBeNull()
+    expect(normalized.discoverySourceUrl).toBe('https://hackalendar.com/e/a51-ai-bio-hackathon')
+    expect(normalized.registrationUrl).toBe('https://lu.ma/example')
+    expect(normalized.registrationHostType).toBe('unknown')
+    expect(normalized.registrationHostName).toBe('lu.ma')
+    expect(normalized.eventStartAt).toBe('2026-12-01T09:00:00.000Z')
+    expect(normalized.entryFee).toBe(0)
+    expect(normalized.themes).toEqual(['ai', 'health'])
+  })
+
+  it('auto-publishes complete curated discoveries as pending, never verified', async () => {
+    const adapter = new HackalendarJsonApiAdapter({
+      name: 'Hackalendar',
+      baseUrl: 'https://hackalendar.com/api/events',
+      trustedCurated: true,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({
+        meta: { hasMore: false },
+        data: [{
+          id: 'event-1',
+          name: 'A51 AI x Bio Hackathon',
+          url: 'https://hackalendar.com/e/a51-ai-bio-hackathon',
+          description: 'A curated event description.',
+          startsAt: '2026-12-01T09:00:00.000Z',
+          endsAt: '2026-12-02T18:00:00.000Z',
+          mode: 'in_person',
+          organizer: 'A51',
+          registrationUrl: 'https://lu.ma/example',
+          isFree: true,
+        }],
+      }),
+    })
+    const discovered = await adapter.discover()
+    const normalized = adapter.normalize(discovered.events[0]!)
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, adapter.trustLevel)
+    const payload = toHackathonInsert(normalized, confidence)
+
+    expect(confidence.shouldAutoPublish).toBe(true)
+    expect(confidence.requiresReview).toBe(false)
+    expect(payload.publication_status).toBe('published')
+    expect(payload.verification_status).toBe('pending')
+    expect(payload.event_origin).toBe('external')
+    expect(payload.registration_host_type).toBe('unknown')
+  })
+
+  it('keeps cancelled and incomplete facts explicit', async () => {
+    const adapter = new HackalendarJsonApiAdapter({
+      name: 'Hackalendar',
+      baseUrl: 'https://hackalendar.com/api/events',
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({
+        meta: { hasMore: false },
+        data: [{
+          id: 'cancelled-event',
+          name: 'Cancelled Event',
+          url: 'https://hackalendar.com/e/cancelled-event',
+          cancelled: true,
+        }],
+      }),
+    })
+    const discovered = await adapter.discover()
+    const normalized = adapter.normalize(discovered.events[0]!)
+    expect(normalized.cancelled).toBe(true)
+    expect(normalized.registrationUrl).toBeNull()
+    expect(normalized.eventStartAt).toBeNull()
+    expect(normalized.organizerName).toBeNull()
   })
 })
 
