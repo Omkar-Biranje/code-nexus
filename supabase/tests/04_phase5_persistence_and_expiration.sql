@@ -74,7 +74,7 @@ select set_config(
           'discovery_source_url', 'https://hackalendar.com/e/pgtap-record-1',
           'registration_host_type', 'unknown',
           'registration_host_name', 'lu.ma',
-          'is_cancelled', false,
+          'is_cancelled', null,
           'verification_status', 'pending',
           'publication_status', 'draft'
         )
@@ -112,8 +112,8 @@ select is(
 );
 select is(
   (select is_cancelled from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
-  false,
-  'new events default to not-cancelled when the source explicitly says so'
+  null,
+  'missing cancellation information remains unknown instead of being stored as false'
 );
 select is(
   (select count(*) from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid and title = 'Atomic ingestion fixture' and verification_status = 'pending' and publication_status = 'draft'),
