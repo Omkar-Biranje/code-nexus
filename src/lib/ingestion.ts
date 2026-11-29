@@ -1,0 +1,474 @@
+import {
+  isValidHttpUrl,
+  normalizeOfficialUrlForComparison,
+  normalizeOrganizerName,
+  normalizeTitle,
+  parseIsoDate,
+  validateDateOrdering,
+  validateTeamSize,
+  validateUrlField,
+} from './hackathonValidation.ts'
+
+export type IngestionSourceType = 'official_api' | 'rss' | 'public_html' | 'manual'
+export type DiscoveryStatus = 'discovered' | 'matched' | 'rejected' | 'imported' | 'error' | 'review'
+export type SourceTrust = 'trusted_official' | 'untrusted'
+export type AdminReviewDecision = 'approve' | 'reject'
+
+export interface RawDiscoveredEvent {
+  sourceRecordId: string | null
+  externalUrl: string | null
+  title: string | null
+  rawPayload: Record<string, unknown>
+}
+
+export interface NormalizedHackathon {
+  title: string | null
+  slug: string | null
+  description: string | null
+  organizerName: string | null
+  officialUrl: string | null
+  registrationUrl: string | null
+  sourceName: string | null
+  sourceUrl: string | null
+  sourceRecordId: string | null
+  mode: 'online' | 'in_person' | 'hybrid' | 'unknown' | null
+  location: string | null
+  country: string | null
+  themes: string[] | null
+  skills: string[] | null
+  technologies: string[] | null
+  difficulty: string | null
+  eligibility: string | null
+  teamSizeMin: number | null
+  teamSizeMax: number | null
+  prizeDescription: string | null
+  prizeAmount: number | null
+  currency: string | null
+  entryFee: number | null
+  registrationStartAt: string | null
+  registrationDeadline: string | null
+  eventStartAt: string | null
+  eventEndAt: string | null
+  submissionDeadline: string | null
+  confidenceScore: number | null
+  firstDiscoveredAt: string | null
+  lastCheckedAt: string | null
+}
+
+export interface ValidationIssue {
+  field: string
+  message: string
+  severity: 'error' | 'warning'
+}
+
+export interface ValidationResult {
+  valid: boolean
+  issues: ValidationIssue[]
+}
+
+export interface ConfidenceResult {
+  score: number
+  reasons: string[]
+  sourceTrust: SourceTrust
+  hasSufficientEvidence: boolean
+  validationPassed: boolean
+  shouldAutoPublish: boolean
+  requiresReview: boolean
+}
+
+export interface DeduplicationResult {
+  action: 'create' | 'update' | 'skip' | 'review'
+  matchedHackathonId: string | null
+  reason: string
+}
+
+export interface PipelineOutcome {
+  status: 'created' | 'updated' | 'skipped' | 'review' | 'error'
+  hackathonId?: string
+  confidenceScore: number
+  issues: ValidationIssue[]
+  reason: string
+  publicationStatus?: 'draft' | 'published' | 'archived' | null
+}
+
+export interface SourceAdapterResult {
+  events: RawDiscoveredEvent[]
+  errors: string[]
+  sourceHealth: 'healthy' | 'degraded' | 'failed'
+}
+
+export interface SourceAdapter {
+  readonly name: string
+  readonly sourceType: IngestionSourceType
+  readonly trustLevel: SourceTrust
+  readonly baseUrl: string
+  readonly supported: boolean
+  readonly accessNotes: string
+  discover(signal?: AbortSignal): Promise<SourceAdapterResult>
+  normalize(raw: RawDiscoveredEvent): NormalizedHackathon
+}
+
+export interface ExistingHackathonIdentity {
+  id: string
+  title: string | null
+  organizer_name: string | null
+  official_url: string | null
+  source_name: string | null
+  source_record_id: string | null
+  publication_status?: 'draft' | 'published' | 'archived' | null
+}
+
+const AUTO_PUBLISH_THRESHOLD = 85
+const REVIEW_THRESHOLD = 60
+
+export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: string | null }): NormalizedHackathon {
+  const officialUrl = toCleanHttpUrl(raw.officialUrl)
+  const registrationUrl = toCleanHttpUrl(raw.registrationUrl)
+  const sourceUrl = toCleanHttpUrl(raw.sourceUrl)
+  return {
+    title: normalizeTitle(raw.title),
+    slug: slugify(raw.title),
+    description: toCleanText(raw.description),
+    organizerName: normalizeOrganizerName(raw.organizerName),
+    officialUrl,
+    registrationUrl,
+    sourceName: toCleanText(raw.sourceName),
+    sourceUrl,
+    sourceRecordId: toCleanText(raw.sourceRecordId),
+    mode: normalizeEventMode(raw.mode),
+    location: toCleanText(raw.location),
+    country: toCleanText(raw.country),
+    themes: normalizeStringArray(raw.themes),
+    skills: normalizeStringArray(raw.skills),
+    technologies: normalizeStringArray(raw.technologies),
+    difficulty: toCleanText(raw.difficulty),
+    eligibility: toCleanText(raw.eligibility),
+    teamSizeMin: normalizePositiveInt(raw.teamSizeMin),
+    teamSizeMax: normalizePositiveInt(raw.teamSizeMax),
+    prizeDescription: toCleanText(raw.prizeDescription),
+    prizeAmount: normalizeNonNegativeNumber(raw.prizeAmount),
+    currency: toCleanText(raw.currency),
+    entryFee: normalizeNonNegativeNumber(raw.entryFee),
+    registrationStartAt: normalizeIsoDate(raw.registrationStartAt),
+    registrationDeadline: normalizeIsoDate(raw.registrationDeadline),
+    eventStartAt: normalizeIsoDate(raw.eventStartAt),
+    eventEndAt: normalizeIsoDate(raw.eventEndAt),
+    submissionDeadline: normalizeIsoDate(raw.submissionDeadline),
+    confidenceScore: normalizeScore(raw.confidenceScore),
+    firstDiscoveredAt: normalizeIsoDate(raw.firstDiscoveredAt) ?? new Date().toISOString(),
+    lastCheckedAt: normalizeIsoDate(raw.lastCheckedAt) ?? new Date().toISOString(),
+  }
+}
+
+export function validateNormalizedEvent(event: NormalizedHackathon): ValidationResult {
+  const issues: ValidationIssue[] = []
+
+  if (!event.title) {
+    issues.push({ field: 'title', message: 'Title is required.', severity: 'error' })
+  }
+  if (!event.officialUrl && !event.registrationUrl) {
+    issues.push({
+      field: 'official_url',
+      message: 'At least one official or registration URL is required.',
+      severity: 'error',
+    })
+  }
+
+  const officialIssue = validateUrlField('official_url', event.officialUrl)
+  if (officialIssue) issues.push({ field: officialIssue.field, message: officialIssue.message, severity: 'error' })
+  const regIssue = validateUrlField('registration_url', event.registrationUrl)
+  if (regIssue) issues.push({ field: regIssue.field, message: regIssue.message, severity: 'error' })
+
+  for (const issue of validateDateOrdering({
+    registration_start_at: event.registrationStartAt,
+    registration_deadline: event.registrationDeadline,
+    event_start_at: event.eventStartAt,
+    event_end_at: event.eventEndAt,
+    submission_deadline: event.submissionDeadline,
+  })) {
+    issues.push({ field: issue.field, message: issue.message, severity: 'error' })
+  }
+
+  for (const issue of validateTeamSize({ team_size_min: event.teamSizeMin, team_size_max: event.teamSizeMax })) {
+    issues.push({ field: issue.field, message: issue.message, severity: 'error' })
+  }
+
+  if (event.sourceName === null) {
+    issues.push({ field: 'source_name', message: 'Source name should be present for traceability.', severity: 'warning' })
+  }
+  if (event.registrationDeadline === null && event.eventStartAt === null && event.eventEndAt === null) {
+    issues.push({
+      field: 'dates',
+      message: 'No dates were extracted; record requires review.',
+      severity: 'warning',
+    })
+  }
+
+  return { valid: !issues.some((i) => i.severity === 'error'), issues }
+}
+
+export function scoreConfidence(
+  event: NormalizedHackathon,
+  issues: ValidationIssue[],
+  sourceTrust: SourceTrust = 'untrusted',
+): ConfidenceResult {
+  let score = 0
+  const reasons: string[] = []
+
+  addScore(event.title, 20, 'title present', reasons, (v) => (score += v))
+  addScore(event.officialUrl && isValidHttpUrl(event.officialUrl), 20, 'official URL present', reasons, (v) => (score += v))
+  addScore(event.registrationUrl && isValidHttpUrl(event.registrationUrl), 10, 'registration URL present', reasons, (v) => (score += v))
+  addScore(event.organizerName, 10, 'organizer present', reasons, (v) => (score += v))
+  addScore(event.description, 5, 'description present', reasons, (v) => (score += v))
+  addScore(event.registrationDeadline || event.eventStartAt || event.eventEndAt, 15, 'dates present', reasons, (v) => (score += v))
+  addScore(event.mode, 5, 'mode present', reasons, (v) => (score += v))
+  addScore(event.sourceName && event.sourceUrl, 10, 'source traceability present', reasons, (v) => (score += v))
+  addScore(event.sourceRecordId, 5, 'source record id present', reasons, (v) => (score += v))
+
+  const errorCount = issues.filter((i) => i.severity === 'error').length
+  const warningCount = issues.filter((i) => i.severity === 'warning').length
+  if (errorCount > 0) {
+    score -= errorCount * 25
+    reasons.push(`${errorCount} validation error(s)`)
+  }
+  if (warningCount > 0) {
+    score -= warningCount * 5
+    reasons.push(`${warningCount} validation warning(s)`)
+  }
+
+  score = Math.max(0, Math.min(100, score))
+  const hasHardRequirement = Boolean(event.title) && Boolean(event.officialUrl || event.registrationUrl)
+  const validationPassed = errorCount === 0
+  const hasSufficientEvidence = Boolean(
+    event.title &&
+      event.organizerName &&
+      event.officialUrl &&
+      event.registrationUrl &&
+      (event.registrationDeadline || event.eventStartAt || event.eventEndAt),
+  )
+  const shouldAutoPublish =
+    sourceTrust === 'trusted_official' &&
+    hasHardRequirement &&
+    hasSufficientEvidence &&
+    validationPassed &&
+    score >= AUTO_PUBLISH_THRESHOLD
+  const requiresReview =
+    sourceTrust !== 'trusted_official' ||
+    score < REVIEW_THRESHOLD ||
+    !hasHardRequirement ||
+    !hasSufficientEvidence ||
+    !validationPassed
+
+  if (sourceTrust !== 'trusted_official') reasons.push('source is not explicitly trusted as official')
+  if (!hasSufficientEvidence) reasons.push('missing essential event evidence')
+  if (!validationPassed) reasons.push('validation errors require review')
+  if (score < REVIEW_THRESHOLD) reasons.push(`below review threshold (${REVIEW_THRESHOLD})`)
+  else if (!shouldAutoPublish) reasons.push(`below auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
+  if (shouldAutoPublish) reasons.push(`meets auto-publish threshold (${AUTO_PUBLISH_THRESHOLD})`)
+
+  return { score, reasons, sourceTrust, hasSufficientEvidence, validationPassed, shouldAutoPublish, requiresReview }
+}
+
+export function deduplicateEvent(
+  event: NormalizedHackathon,
+  existing: ExistingHackathonIdentity[],
+): DeduplicationResult {
+  const normalizedUrl = normalizeOfficialUrlForComparison(event.officialUrl)
+  if (normalizedUrl) {
+    const byUrl = existing.find((e) => normalizeOfficialUrlForComparison(e.official_url) === normalizedUrl)
+    if (byUrl) {
+      return { action: 'update', matchedHackathonId: byUrl.id, reason: 'Matched by normalized official URL.' }
+    }
+  }
+
+  if (event.sourceName && event.sourceRecordId) {
+    const bySourceRecord = existing.find(
+      (e) =>
+        e.source_name?.toLowerCase() === event.sourceName?.toLowerCase() &&
+        e.source_record_id === event.sourceRecordId,
+    )
+    if (bySourceRecord) {
+      return { action: 'update', matchedHackathonId: bySourceRecord.id, reason: 'Matched by source record identity.' }
+    }
+  }
+
+  const title = normalizeComparableTitle(event.title)
+  const org = normalizeComparableOrganizer(event.organizerName)
+  if (title && org) {
+    const byTitleOrg = existing.find(
+      (e) => normalizeComparableTitle(e.title) === title && normalizeComparableOrganizer(e.organizer_name) === org,
+    )
+    if (byTitleOrg) {
+      return {
+        action: 'review',
+        matchedHackathonId: byTitleOrg.id,
+        reason: 'Possible duplicate matched by normalized title and organizer; review required.',
+      }
+    }
+  }
+
+  return { action: 'create', matchedHackathonId: null, reason: 'No duplicate match found.' }
+}
+
+export function toHackathonInsert(
+  event: NormalizedHackathon,
+  confidence: ConfidenceResult,
+): Record<string, unknown> {
+  const nowIso = new Date().toISOString()
+  return {
+    title: event.title,
+    slug: event.slug,
+    description: event.description,
+    organizer_name: event.organizerName,
+    official_url: event.officialUrl,
+    registration_url: event.registrationUrl,
+    source_name: event.sourceName,
+    source_url: event.sourceUrl,
+    source_record_id: event.sourceRecordId,
+    mode: event.mode,
+    location: event.location,
+    country: event.country,
+    themes: event.themes,
+    skills: event.skills,
+    technologies: event.technologies,
+    difficulty: event.difficulty,
+    eligibility: event.eligibility,
+    team_size_min: event.teamSizeMin,
+    team_size_max: event.teamSizeMax,
+    prize_description: event.prizeDescription,
+    prize_amount: event.prizeAmount,
+    currency: event.currency,
+    entry_fee: event.entryFee,
+    registration_start_at: event.registrationStartAt,
+    registration_deadline: event.registrationDeadline,
+    event_start_at: event.eventStartAt,
+    event_end_at: event.eventEndAt,
+    submission_deadline: event.submissionDeadline,
+    verification_status: 'pending',
+    publication_status: confidence.shouldAutoPublish ? 'published' : 'draft',
+    confidence_score: confidence.score,
+    first_discovered_at: event.firstDiscoveredAt ?? nowIso,
+    last_checked_at: nowIso,
+    last_updated_at: nowIso,
+  }
+}
+
+export function toHackathonUpdate(
+  event: NormalizedHackathon,
+  confidence: ConfidenceResult,
+): Record<string, unknown> {
+  const payload = toHackathonInsert(event, confidence)
+  delete payload.verification_status
+  delete payload.publication_status
+  return payload
+}
+
+export function getAdminReviewUpdate(decision: AdminReviewDecision): {
+  verification_status: 'verified' | 'rejected'
+  publication_status: 'published' | 'archived'
+} {
+  return decision === 'approve'
+    ? { verification_status: 'verified', publication_status: 'published' }
+    : { verification_status: 'rejected', publication_status: 'archived' }
+}
+
+export function isExpiredForRefresh(event: {
+  eventEndAt: string | null
+  registrationDeadline: string | null
+  eventStartAt: string | null
+}, now = new Date()): boolean {
+  const end = parseIsoDate(event.eventEndAt)
+  if (end) return end.getTime() < now.getTime()
+  const deadline = parseIsoDate(event.registrationDeadline)
+  if (deadline) return deadline.getTime() < now.getTime()
+  const start = parseIsoDate(event.eventStartAt)
+  if (start) return start.getTime() < now.getTime()
+  return false
+}
+
+function addScore(
+  condition: unknown,
+  value: number,
+  reason: string,
+  reasons: string[],
+  apply: (value: number) => void,
+): void {
+  if (condition) {
+    apply(value)
+    reasons.push(`+${value} ${reason}`)
+  }
+}
+
+function toCleanText(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.replace(/\s+/g, ' ').trim()
+  return trimmed ? trimmed : null
+}
+
+function toCleanHttpUrl(value: string | null | undefined): string | null {
+  const clean = toCleanText(value)
+  if (!clean) return null
+  return isValidHttpUrl(clean) ? clean : null
+}
+
+function normalizeIsoDate(value: string | null | undefined): string | null {
+  const date = parseIsoDate(value)
+  return date ? date.toISOString() : null
+}
+
+function normalizePositiveInt(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value)) return null
+  const int = Math.trunc(value)
+  return int >= 1 ? int : null
+}
+
+function normalizeNonNegativeNumber(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value)) return null
+  return value >= 0 ? value : null
+}
+
+function normalizeScore(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value)) return null
+  return Math.max(0, Math.min(100, value))
+}
+
+function normalizeStringArray(value: string[] | null | undefined): string[] | null {
+  if (!Array.isArray(value)) return null
+  const cleaned = value.map((item) => item.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  return cleaned.length > 0 ? [...new Set(cleaned)] : null
+}
+
+export function normalizeEventMode(value: string | null | undefined): NormalizedHackathon['mode'] {
+  const clean = toCleanText(value)?.toLowerCase().replace(/[\s_-]+/g, ' ')
+  if (clean === 'online' || clean === 'virtual' || clean === 'remote' || clean === 'remote only') return 'online'
+  if (
+    clean === 'in person' ||
+    clean === 'onsite' ||
+    clean === 'on site' ||
+    clean === 'physical' ||
+    clean === 'offline'
+  ) return 'in_person'
+  if (clean === 'hybrid' || clean === 'hybrid event') return 'hybrid'
+  if (clean === 'unknown') return 'unknown'
+  return null
+}
+
+function slugify(value: string | null | undefined): string | null {
+  const clean = toCleanText(value)?.toLowerCase()
+  if (!clean) return null
+  const slug = clean
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+  return slug || null
+}
+
+function normalizeComparableTitle(value: string | null | undefined): string | null {
+  const clean = toCleanText(value)
+  return clean ? clean.toLocaleLowerCase() : null
+}
+
+function normalizeComparableOrganizer(value: string | null | undefined): string | null {
+  const clean = toCleanText(value)
+  return clean ? clean.toLocaleLowerCase() : null
+}
