@@ -66,7 +66,15 @@ select set_config(
         'type', 'create',
         'payload', jsonb_build_object(
           'title', 'Atomic ingestion fixture',
-          'official_url', 'https://events.example.invalid/pgtap-record-1',
+          'official_url', null,
+          'registration_url', 'https://lu.ma/pgtap-registration',
+          'event_origin', 'external',
+          'organizer_website_url', null,
+          'official_event_url', null,
+          'discovery_source_url', 'https://hackalendar.com/e/pgtap-record-1',
+          'registration_host_type', 'unknown',
+          'registration_host_name', 'lu.ma',
+          'is_cancelled', false,
           'verification_status', 'pending',
           'publication_status', 'draft'
         )
@@ -86,6 +94,26 @@ select is(
    where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
   'external:unknown',
   'ingestion-created events receive safe external-origin and unknown-registration-host defaults'
+);
+select is(
+  (select discovery_source_url from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'https://hackalendar.com/e/pgtap-record-1',
+  'event listing URL is saved as discovery provenance, not as the official event URL'
+);
+select is(
+  (select registration_url from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'https://lu.ma/pgtap-registration',
+  'registration destination is stored separately from discovery provenance'
+);
+select is(
+  (select registration_host_name from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  'lu.ma',
+  'registration host is retained without claiming its verification type'
+);
+select is(
+  (select is_cancelled from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid),
+  false,
+  'new events default to not-cancelled when the source explicitly says so'
 );
 select is(
   (select count(*) from public.hackathons where id = (current_setting('test.created_record')::jsonb ->> 'hackathonId')::uuid and title = 'Atomic ingestion fixture' and verification_status = 'pending' and publication_status = 'draft'),
