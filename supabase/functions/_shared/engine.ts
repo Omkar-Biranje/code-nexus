@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.2'
 import {
   ConfiguredJsonApiAdapter,
+  HackalendarJsonApiAdapter,
   RssFeedAdapter,
   parseJsonResponse,
   type AdapterConfig,
@@ -208,7 +209,7 @@ function startRunHeartbeat(
 function createConfiguredAdapter(
   source: ConfiguredSource,
   dependencies: SecureFetchDependencies,
-): RssFeedAdapter | ConfiguredJsonApiAdapter {
+): RssFeedAdapter | ConfiguredJsonApiAdapter | HackalendarJsonApiAdapter {
   const config = source.config
   if (config.accessVerified !== true || config.termsReviewed !== true) {
     throw new Error('source_access_not_verified')
@@ -229,6 +230,12 @@ function createConfiguredAdapter(
     config.trustedOfficial === true &&
     (source.source_type === 'rss' || source.source_type === 'official_api') &&
     (source.source_type !== 'official_api' || isHttpsUrl(documentationUrl))
+  const trustedCurated =
+    source.source_type === 'curated_api' &&
+    config.trustedCurated === true &&
+    config.adapterType === 'hackalendar_json' &&
+    parsedUrl.hostname === 'hackalendar.com' &&
+    isHttpsUrl(documentationUrl)
   const transport: AdapterTransport = {
     fetchText: async (url, signal) =>
       fetchSecureSource(
@@ -265,9 +272,15 @@ function createConfiguredAdapter(
     feedUrl: source.source_type === 'rss' ? parsedUrl.toString() : undefined,
     apiUrl: source.source_type === 'official_api' ? parsedUrl.toString() : undefined,
     trustedOfficial,
+    trustedCurated,
     maxRecords: MAX_EVENTS_PER_SOURCE,
+    pageSize: readOptionalNumber(config.pageSize),
+    maxPages: readOptionalNumber(config.maxPages),
   }
 
+  if (source.source_type === 'curated_api' && config.adapterType === 'hackalendar_json' && trustedCurated) {
+    return new HackalendarJsonApiAdapter(adapterConfig, transport)
+  }
   if (source.source_type === 'rss') {
     if (config.adapterType !== 'rss' && config.adapterType !== 'atom') throw new Error('unsupported_source_type')
     return new RssFeedAdapter(adapterConfig, transport)
@@ -557,6 +570,10 @@ function readOptionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
 
+function readOptionalNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
 function readStringArray(value: unknown): string[] | null {
   if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return null
   return value.map((item) => item.trim()).filter(Boolean)
@@ -571,7 +588,7 @@ function isSourceVerifiedForRetrieval(source: ConfiguredSource): boolean {
   const sourceUrl =
     source.source_type === 'rss'
       ? readOptionalString(source.config.feedUrl) ?? source.base_url
-      : source.source_type === 'official_api'
+      : source.source_type === 'official_api' || source.source_type === 'curated_api'
         ? readOptionalString(source.config.apiUrl) ?? source.base_url
         : null
   if (!sourceUrl) return false
@@ -588,6 +605,14 @@ function isSourceVerifiedForRetrieval(source: ConfiguredSource): boolean {
   if (source.source_type === 'official_api') {
     return (
       source.config.adapterType === 'official_json_api' &&
+      isHttpsUrl(readOptionalString(source.config.documentationUrl))
+    )
+  }
+  if (source.source_type === 'curated_api') {
+    return (
+      source.config.adapterType === 'hackalendar_json' &&
+      source.config.trustedCurated === true &&
+      new URL(sourceUrl).hostname === 'hackalendar.com' &&
       isHttpsUrl(readOptionalString(source.config.documentationUrl))
     )
   }
