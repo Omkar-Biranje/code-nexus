@@ -4,10 +4,10 @@
 begin;
 
 alter table public.hackathons
-  add column if not exists is_cancelled boolean not null default false;
+  add column if not exists is_cancelled boolean;
 
 comment on column public.hackathons.is_cancelled is
-  'Cancellation state supplied by an external source; NULL source facts do not overwrite a known state.';
+  'Cancellation state supplied by an external source; NULL means unknown and never means not-cancelled.';
 
 -- Whole-row JSON ingestion bypasses ordinary column defaults. Keep safe defaults
 -- for the event-origin and cancellation columns when composite rows are inserted.
@@ -25,10 +25,6 @@ begin
     new.registration_host_type := 'unknown';
   end if;
 
-  if new.is_cancelled is null then
-    new.is_cancelled := false;
-  end if;
-
   return new;
 end;
 $$;
@@ -40,7 +36,7 @@ create policy hackathons_public_read_published_nonexpired
   to anon, authenticated
   using (
     publication_status = 'published'
-    and is_cancelled = false
+    and is_cancelled is distinct from true
     and (
       (event_end_at is not null and event_end_at >= now())
       or (event_end_at is null and registration_deadline is not null and registration_deadline >= now())
