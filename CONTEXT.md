@@ -1,6 +1,6 @@
 # CODE NEXUS — Working Context
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Confirmed product decisions
 
@@ -17,7 +17,8 @@ Last updated: 2026-11-29
 - Budget: strictly free-first; do not activate paid plans, APIs or billing without explicit owner approval.
 - Repository: https://github.com/Omkar-Biranje/code-nexus
 - Default branch: main
-- Active implementation branch: integration/phase5-code-nexus
+- Active integration branch: integration/phase5-code-nexus
+- Current source-adapter feature branch: automation/brabble-source-adapter (draft PR #3; not merged)
 - Build workflow: update the repository, then guide the owner through local verification one step at a time. The owner is a beginner; make Windows PowerShell commands explicit and use `npm.cmd` where required.
 
 ## Current technology decision
@@ -57,6 +58,19 @@ Do not silently reintroduce Bolt Cloud as a parallel database. The old 2026-11-1
 - [ ] Organiser registration/team/announcement/submission/judging portal is not yet implemented.
 
 The current Supabase Edge Function egress path is fail-closed until the required pinned-egress configuration and source policy checks are satisfied. Do not weaken SSRF protections to make a fetch succeed.
+
+## Automated discovery — 2026-11-30 update
+
+- The public Explore page and home-page event section query Supabase; an empty database must remain visibly empty. Never substitute bundled sample events, generated records or fake statistics for missing live data.
+- A Brabble.ai JSON API adapter is implemented on `automation/brabble-source-adapter`. It uses bounded `limit`/`offset` pagination, checks the API snapshot timestamp, preserves Brabble attribution/listing URLs separately from the outbound organiser/platform destination, and does not infer missing facts.
+- Brabble `competition` deadlines map to registration deadlines; `contest` deadlines map to event start. Unknown types leave the deadline unset.
+- Brabble requires an API key stored as the server-side function secret `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`. Both scheduled and direct ingestion paths fail closed without the key.
+- Migration `20261130203000_phase7_brabble_api_source.sql` registers Brabble as disabled. It does not seed event records or API credentials. Do not enable it until the API key, pinned-egress proxy, and staging end-to-end run are verified.
+- Current draft PR: https://github.com/Omkar-Biranje/code-nexus/pull/3
+- Latest code revision before this context update: `3f743097062b5fd7a5166ad05160af4f23125eed`. Its CI rerun is in progress; the preceding feature revision passed application tests/lint/build, 13 Edge tests, Deno checks, and 134 pgTAP assertions across six SQL test files.
+- The remote integration branch still lacks the locally validated Phase 5D migration `20261130193000_phase5d_verified_organizer_autopublish.sql` and local SQL tests 06/07. Do not merge/deploy the Brabble migration on its own into a combined release until those newer local migration/test changes are reconciled.
+- No real source ingestion, staging deployment, production migration, Edge Function deployment, or source enablement has occurred. The production Supabase project remains untouched by this feature work.
+- The pinned-egress proxy is a required external deployment component. No proxy host/provider is configured or verified. Ingestion must remain fail-closed until it is implemented, deployed and security-tested.
 
 ## Architecture documents
 
