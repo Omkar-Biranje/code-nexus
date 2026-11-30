@@ -141,8 +141,7 @@ func (p *egressProxy) healthHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.WriteString(w, "{"status":"ok"}
-")
+	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
 func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
