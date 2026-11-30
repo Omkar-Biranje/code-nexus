@@ -53,6 +53,7 @@ type proxyConfig struct {
 	maxConcurrent  int
 	rootCAs        *tls.Config
 	isPublicIP     func(net.IP) bool
+	testDialPort   string
 }
 
 type hostRateState struct {
@@ -340,10 +341,14 @@ func (p *egressProxy) newPinnedTransport(host string, addresses []net.IP, timeou
 			if err != nil || normalizeHost(dialHost) != host || port != "443" {
 				return nil, errors.New("upstream dial target does not match the validated source host")
 			}
+			dialPort := port
+			if p.config.testDialPort != "" {
+				dialPort = p.config.testDialPort
+			}
 			dialer := net.Dialer{Timeout: timeout}
 			var lastErr error
 			for _, ip := range addresses {
-				conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), dialPort))
 				if dialErr == nil {
 					return conn, nil
 				}
