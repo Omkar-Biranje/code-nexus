@@ -11,6 +11,7 @@ import {
   validateNormalizedEvent,
 } from '../ingestion'
 import {
+  BrabbleJsonApiAdapter,
   ConfiguredJsonApiAdapter,
   HackalendarJsonApiAdapter,
   extractJsonRecords,
@@ -344,6 +345,186 @@ describe('Hackalendar curated API adapter', () => {
     expect(normalized.registrationUrl).toBeNull()
     expect(normalized.eventStartAt).toBeNull()
     expect(normalized.organizerName).toBeNull()
+  })
+})
+
+describe('Brabble curated API adapter', () => {
+  const competition = {
+    id: 'unstop-123456',
+    title: 'Global AI Build Challenge',
+    organiser: 'Example Foundation',
+    type: 'HACKATHON',
+    kind: 'competition',
+    platform: 'Unstop',
+    url: 'https://unstop.com/hackathons/global-ai-build',
+    shareUrl: 'https://brabble.ai/s/unstop-123456',
+    deadline: '2027-02-10T18:30:00.000Z',
+    mode: 'ONLINE',
+    city: '',
+    prize: { label: '₹1L', inr: 100000 },
+    team: '1-4',
+    fee: 'Free',
+    eligibility: ['Open to all college students'],
+    registered: 312,
+  }
+
+  it('follows total/offset pagination and preserves organiser and Brabble URLs separately', async () => {
+    const requestedUrls: string[] = []
+    const refreshedAt = new Date().toISOString()
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      apiUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 5,
+      maxRecords: 10,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        requestedUrls.push(url)
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        if (offset === 0) {
+          return {
+            refreshedAt,
+            total: 2,
+            offset: 0,
+            limit: 1,
+            attribution: 'Please credit Brabble.ai and link back.',
+            listings: [competition],
+          }
+        }
+        return {
+          refreshedAt,
+          total: 2,
+          offset: 1,
+          limit: 1,
+          attribution: 'Please credit Brabble.ai and link back.',
+          listings: [{
+            id: 'devpost-456',
+            title: 'Open Source Weekend',
+            organiser: 'Open Source Group',
+            kind: 'contest',
+            platform: 'Devpost',
+            url: 'https://devpost.com/hackathons/open-source-weekend',
+            shareUrl: 'https://brabble.ai/s/devpost-456',
+            deadline: '2027-03-01T09:00:00.000Z',
+            mode: 'HYBRID',
+            city: 'Bengaluru',
+            prize: { label: 'See listing', inr: null },
+            team: 'Individual',
+            fee: '₹500',
+            eligibility: ['Students and independent builders'],
+            registered: null,
+          }],
+        }
+      },
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('healthy')
+    expect(discovered.errors).toEqual([])
+    expect(discovered.events).toHaveLength(2)
+    expect(new URL(requestedUrls[0]!).searchParams.get('hub')).toBe('hackathons')
+    expect(new URL(requestedUrls[0]!).searchParams.get('limit')).toBe('1')
+    expect(new URL(requestedUrls[0]!).searchParams.get('offset')).toBe('0')
+    expect(new URL(requestedUrls[1]!).searchParams.get('offset')).toBe('1')
+    expect(discovered.events[0]!.rawPayload._brabbleSourceMeta).toMatchObject({
+      refreshedAt,
+      attribution: 'Please credit Brabble.ai and link back.',
+      total: 2,
+    })
+
+    const first = adapter.normalize(discovered.events[0]!)
+    expect(first.title).toBe('Global AI Build Challenge')
+    expect(first.organizerName).toBe('Example Foundation')
+    expect(first.officialEventUrl).toBe('https://unstop.com/hackathons/global-ai-build')
+    expect(first.registrationUrl).toBe('https://unstop.com/hackathons/global-ai-build')
+    expect(first.discoverySourceUrl).toBe('https://brabble.ai/s/unstop-123456')
+    expect(first.registrationHostType).toBe('official_event_platform')
+    expect(first.registrationHostName).toBe('Unstop')
+    expect(first.registrationDeadline).toBe('2027-02-10T18:30:00.000Z')
+    expect(first.eventStartAt).toBeNull()
+    expect(first.teamSizeMin).toBe(1)
+    expect(first.teamSizeMax).toBe(4)
+    expect(first.entryFee).toBe(0)
+    expect(first.prizeAmount).toBe(100000)
+    expect(first.currency).toBe('INR')
+    expect(first.eligibility).toBe('Open to all college students')
+
+    const second = adapter.normalize(discovered.events[1]!)
+    expect(second.registrationDeadline).toBeNull()
+    expect(second.eventStartAt).toBe('2027-03-01T09:00:00.000Z')
+    expect(second.entryFee).toBe(500)
+    expect(second.prizeDescription).toBeNull()
+    expect(second.prizeAmount).toBeNull()
+    expect(second.country).toBeNull()
+  })
+
+  it('does not reinterpret a contest start deadline as a registration deadline', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({
+        refreshedAt: new Date().toISOString(),
+        total: 1,
+        offset: 0,
+        listings: [{
+          id: 'contest-1',
+          title: 'Coding Contest',
+          organiser: 'Example',
+          kind: 'contest',
+          url: 'https://example.org/contest',
+          shareUrl: 'https://brabble.ai/s/contest-1',
+          deadline: '2027-04-05T10:00:00.000Z',
+        }],
+      }),
+    })
+
+    const discovered = await adapter.discover()
+    const normalized = adapter.normalize(discovered.events[0]!)
+    expect(normalized.registrationDeadline).toBeNull()
+    expect(normalized.eventStartAt).toBe('2027-04-05T10:00:00.000Z')
+  })
+
+  it('marks stale snapshots as degraded instead of treating them as fresh', async () => {
+    const staleTime = new Date(Date.now() - 25 * 60 * 60 * 1_000).toISOString()
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({
+        refreshedAt: staleTime,
+        total: 0,
+        offset: 0,
+        listings: [],
+      }),
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('degraded')
+    expect(discovered.errors).toContain('Brabble snapshot is older than 24 hours.')
+  })
+
+  it('fails closed when pagination metadata is missing', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({ listings: [] }),
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.events).toEqual([])
+    expect(discovered.sourceHealth).toBe('failed')
+    expect(discovered.errors).toHaveLength(1)
   })
 })
 
