@@ -387,7 +387,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
       teamSizeMax: team.max,
       prizeDescription: prizeLabel,
       prizeAmount: prizeInr,
-      currency: prizeInr === undefined ? undefined : 'INR',
+      currency: prizeInr !== undefined || fee.amount !== undefined ? 'INR' : undefined,
       entryFee: fee.amount,
       // Brabble's documented kind determines the meaning of deadline.
       // Never treat a contest start date as a registration deadline.
