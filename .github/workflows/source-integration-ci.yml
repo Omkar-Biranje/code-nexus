@@ -1,0 +1,79 @@
+name: CODE NEXUS source integration CI
+
+on:
+  push:
+    branches:
+      - automation/brabble-source-adapter
+  pull_request:
+    branches:
+      - integration/phase5-code-nexus
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run application and automation tests
+        run: npm test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Production build and TypeScript checks
+        run: npm run build
+
+  edge-and-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+
+      - name: Check Edge Function imports and types
+        run: |
+          deno check --config supabase/functions/ingest-events/deno.json supabase/functions/ingest-events/index.ts
+          deno check --config supabase/functions/refresh-events/deno.json supabase/functions/refresh-events/index.ts
+          deno check --config supabase/functions/expire-events/deno.json supabase/functions/expire-events/index.ts
+
+      - name: Run Edge Function unit tests
+        run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
+
+      - name: Start an isolated local PostgreSQL database
+        run: npx supabase start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Apply migrations and run pgTAP tests from a fresh database
+        run: npx supabase test db
+
+      - name: Stop the isolated database
+        if: always()
+        run: npx supabase stop --no-backup
