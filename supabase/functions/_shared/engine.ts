@@ -236,7 +236,7 @@ function createConfiguredAdapter(
     config.trustedCurated === true &&
     isHttpsUrl(documentationUrl) &&
     ((config.adapterType === 'hackalendar_json' && parsedUrl.hostname === 'hackalendar.com') ||
-      (config.adapterType === 'brabble_json' && parsedUrl.hostname === 'brabble.ai'))
+      (config.adapterType === 'brabble_json' && parsedUrl.hostname === 'brabble.ai' && Boolean(sourceApiKey(source.id))))
   const transport: AdapterTransport = {
     fetchText: async (url, signal) =>
       fetchSecureSource(
