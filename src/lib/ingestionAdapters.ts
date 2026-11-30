@@ -214,6 +214,229 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
   }
 }
 
+export class BrabbleJsonApiAdapter implements SourceAdapter {
+  readonly name: string
+  readonly sourceType = 'curated_api' as const
+  readonly trustLevel: SourceTrust
+  readonly baseUrl: string
+  readonly supported = true
+  readonly accessNotes =
+    "Uses Brabble.ai's documented API. Preserve Brabble attribution and link to its listing as well as the outbound organiser/platform destination."
+
+  private readonly apiUrl: string
+  private readonly transport?: AdapterTransport
+  private readonly pageSize: number
+  private readonly maxPages: number
+  private readonly maxRecords: number
+
+  constructor(config: AdapterConfig, transport?: AdapterTransport) {
+    this.name = config.name
+    this.baseUrl = config.baseUrl
+    this.apiUrl = config.apiUrl ?? config.baseUrl
+    this.transport = transport
+    this.trustLevel = config.trustedCurated === true ? 'trusted_curated' : 'untrusted'
+    this.pageSize = clampInteger(config.pageSize, 1, 200, 200)
+    this.maxPages = clampInteger(config.maxPages, 1, 50, 8)
+    this.maxRecords = clampInteger(config.maxRecords, 1, 10_000, 1_500)
+  }
+
+  async discover(signal?: AbortSignal): Promise<SourceAdapterResult> {
+    if (!this.transport) return unavailableTransportResult()
+
+    const events: RawDiscoveredEvent[] = []
+    const errors: string[] = []
+    let expectedTotal: number | null = null
+    let sourceSnapshotAt: string | null = null
+    let attribution: string | null = null
+    let offset = 0
+    let sourceHealth: SourceAdapterResult['sourceHealth'] = 'healthy'
+
+    try {
+      for (let pageNumber = 0; pageNumber < this.maxPages; pageNumber += 1) {
+        if (signal?.aborted) throw new Error('Source discovery was cancelled.')
+
+        const remaining = this.maxRecords - events.length
+        if (remaining <= 0) {
+          if (expectedTotal !== null && offset < expectedTotal) {
+            errors.push('Brabble pagination stopped at the configured record limit; more listings may remain.')
+            sourceHealth = 'degraded'
+          }
+          break
+        }
+
+        const pageUrl = new URL(this.apiUrl)
+        pageUrl.searchParams.set('hub', 'hackathons')
+        pageUrl.searchParams.set('limit', String(Math.min(this.pageSize, remaining)))
+        pageUrl.searchParams.set('offset', String(offset))
+
+        const response = await this.transport.fetchJson(pageUrl.toString(), signal)
+        if (!isRecord(response) || !Array.isArray(response.listings) || !response.listings.every(isRecord)) {
+          throw new Error('Brabble returned an invalid listings page.')
+        }
+        if (typeof response.total !== 'number' || !Number.isSafeInteger(response.total) || response.total < 0) {
+          throw new Error('Brabble returned invalid pagination metadata.')
+        }
+        if (response.offset !== undefined && response.offset !== offset) {
+          throw new Error('Brabble returned an unexpected page offset.')
+        }
+
+        const refreshedAt = asString(response.refreshedAt) ?? null
+        if (pageNumber === 0) {
+          expectedTotal = response.total
+          sourceSnapshotAt = refreshedAt
+          attribution = asString(response.attribution) ?? null
+        } else if (
+          response.total !== expectedTotal ||
+          refreshedAt !== sourceSnapshotAt
+        ) {
+          errors.push('Brabble snapshot changed while pagination was in progress; the run is incomplete.')
+          sourceHealth = 'degraded'
+          break
+        }
+
+        const pageRecords = response.listings as Record<string, unknown>[]
+        if (pageRecords.length > Math.min(this.pageSize, remaining)) {
+          throw new Error('Brabble returned more records than requested.')
+        }
+        if (offset + pageRecords.length > response.total) {
+          throw new Error('Brabble returned more listings than its reported total.')
+        }
+
+        events.push(...pageRecords.map((record) => {
+          const raw = mapBrabbleRecord(record)
+          return {
+            ...raw,
+            rawPayload: {
+              ...raw.rawPayload,
+              _brabbleSourceMeta: {
+                refreshedAt: sourceSnapshotAt,
+                attribution,
+                total: expectedTotal,
+              },
+            },
+          }
+        }))
+        offset += pageRecords.length
+
+        if (offset >= (expectedTotal ?? 0)) break
+        if (pageRecords.length === 0) {
+          throw new Error('Brabble reported more listings but returned an empty page.')
+        }
+        if (pageNumber === this.maxPages - 1) {
+          errors.push('Brabble pagination reached the configured page limit; more listings may remain.')
+          sourceHealth = 'degraded'
+          break
+        }
+      }
+
+      if (sourceSnapshotAt) {
+        const snapshotTime = Date.parse(sourceSnapshotAt)
+        if (!Number.isFinite(snapshotTime)) {
+          errors.push('Brabble returned an invalid snapshot refresh time.')
+          sourceHealth = 'degraded'
+        } else if (Date.now() - snapshotTime > 24 * 60 * 60 * 1_000) {
+          errors.push('Brabble snapshot is older than 24 hours.')
+          sourceHealth = 'degraded'
+        }
+      } else if ((expectedTotal ?? 0) > 0) {
+        errors.push('Brabble did not provide a source snapshot refresh time.')
+        sourceHealth = 'degraded'
+      }
+
+      return { events, errors, sourceHealth }
+    } catch (error) {
+      errors.push(safeAdapterError(error))
+      return {
+        events,
+        errors,
+        sourceHealth: events.length > 0 ? 'degraded' : 'failed',
+      }
+    }
+  }
+
+  normalize(raw: RawDiscoveredEvent): NormalizedHackathon {
+    const p = raw.rawPayload
+    const kind = (asString(p.kind) ?? '').trim().toLowerCase()
+    const deadline = asString(p.deadline)
+    const organiserUrl = asString(p.url)
+    const platform = cleanListingText(asString(p.platform))
+    const team = parseBrabbleTeamSize(asString(p.team))
+    const fee = parseBrabbleFee(asString(p.fee))
+    const prize = isRecord(p.prize) ? p.prize : {}
+    const prizeLabel = cleanListingText(asString(prize.label))
+    const prizeInr = asNumber(prize.inr)
+    const registrationUrl = organiserUrl && isValidHttpUrl(organiserUrl) ? organiserUrl : undefined
+
+    return normalizeEvent({
+      title: asString(p.title) ?? raw.title,
+      organizerName: asString(p.organiser),
+      // Brabble documents the URL as the outbound organiser/platform page, not its own share page.
+      officialUrl: registrationUrl,
+      officialEventUrl: registrationUrl,
+      discoverySourceUrl: asString(p.shareUrl) ?? raw.externalUrl,
+      registrationUrl,
+      registrationHostType: platform ? 'official_event_platform' : 'unknown',
+      registrationHostName: platform ?? hostnameFromUrl(registrationUrl),
+      sourceName: this.name,
+      sourceUrl: this.apiUrl,
+      sourceRecordId: raw.sourceRecordId,
+      mode: normalizeEventMode(asString(p.mode)),
+      location: cleanListingText(asString(p.city)),
+      eligibility: asStringArray(p.eligibility)?.join('; '),
+      teamSizeMin: team.min,
+      teamSizeMax: team.max,
+      prizeDescription: prizeLabel,
+      prizeAmount: prizeInr,
+      currency: prizeInr === undefined ? undefined : 'INR',
+      entryFee: fee.amount,
+      // Brabble's documented kind determines the meaning of deadline.
+      // Never treat a contest start date as a registration deadline.
+      registrationDeadline: kind === 'competition' ? deadline : undefined,
+      eventStartAt: kind === 'contest' ? deadline : undefined,
+      lastCheckedAt: new Date().toISOString(),
+    })
+  }
+}
+
+function mapBrabbleRecord(record: Record<string, unknown>): RawDiscoveredEvent {
+  const sourceRecordId = asString(record.id) ?? null
+  const shareUrl = asString(record.shareUrl)
+  const externalUrl = shareUrl && isValidHttpUrl(shareUrl) ? shareUrl : null
+  return {
+    sourceRecordId,
+    externalUrl,
+    title: asString(record.title) ?? null,
+    rawPayload: record,
+  }
+}
+
+function cleanListingText(value: string | undefined): string | undefined {
+  if (!value) return undefined
+  const cleaned = value.trim()
+  if (!cleaned || /^see listing$/i.test(cleaned) || /^not specified$/i.test(cleaned)) return undefined
+  return cleaned
+}
+
+function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: number } {
+  if (!value) return {}
+  if (/^(individual|solo|single participant)$/i.test(value.trim())) return { min: 1, max: 1 }
+  const range = value.match(/^\s*(\d+)\s*(?:-|–|to)\s*(\d+)\s*$/i)
+  if (!range) return {}
+  const min = Number(range[1])
+  const max = Number(range[2])
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 1 || max < min || max > 100) return {}
+  return { min, max }
+}
+
+function parseBrabbleFee(value: string | undefined): { amount?: number; currency?: string } {
+  if (!value) return {}
+  if (/^free$/i.test(value.trim())) return { amount: 0, currency: 'INR' }
+  const match = value.match(/^\s*(?:₹|INR\s*)\s*([\d,]+(?:\.\d+)?)\s*$/i)
+  if (!match) return {}
+  const amount = Number(match[1].replace(/,/g, ''))
+  return Number.isFinite(amount) && amount >= 0 ? { amount, currency: 'INR' } : {}
+}
+
 export class ConfiguredJsonApiAdapter implements SourceAdapter {
   readonly name: string
   readonly sourceType = 'official_api' as const
