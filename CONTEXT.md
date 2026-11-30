@@ -70,7 +70,7 @@ The current Supabase Edge Function egress path is fail-closed until the required
 - Latest code revision before this context update: `3f743097062b5fd7a5166ad05160af4f23125eed`. Its CI rerun is in progress; the preceding feature revision passed application tests/lint/build, 13 Edge tests, Deno checks, and 134 pgTAP assertions across six SQL test files.
 - The remote integration branch still lacks the locally validated Phase 5D migration `20261130193000_phase5d_verified_organizer_autopublish.sql` and local SQL tests 06/07. Do not merge/deploy the Brabble migration on its own into a combined release until those newer local migration/test changes are reconciled.
 - No real source ingestion, staging deployment, production migration, Edge Function deployment, or source enablement has occurred. The production Supabase project remains untouched by this feature work.
-- The pinned-egress proxy is a required external deployment component. No proxy host/provider is configured or verified. Ingestion must remain fail-closed until it is implemented, deployed and security-tested.
+- The Go pinned-egress proxy is implemented in `egress-proxy/` with a Dockerfile and CI coverage. The latest proxy CI run passed race-enabled security tests, `go vet`, static binary compilation and Docker image build. The proxy is still not deployed to a hosting provider, so there is no `PHASE5B_EGRESS_PROXY_URL` or live Edge-to-proxy call yet. Ingestion must remain fail-closed until staging deployment and end-to-end verification.
 
 ## Architecture documents
 
