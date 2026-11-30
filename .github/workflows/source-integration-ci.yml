@@ -38,6 +38,39 @@ jobs:
       - name: Production build and TypeScript checks
         run: npm run build
 
+
+  pinned-egress-proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: egress-proxy/go.mod
+
+      - name: Check Go formatting
+        working-directory: egress-proxy
+        run: test -z "$(gofmt -l main.go main_test.go)"
+
+      - name: Run proxy security tests
+        working-directory: egress-proxy
+        run: go test -race -count=1 ./...
+
+      - name: Run static analysis
+        working-directory: egress-proxy
+        run: go vet ./...
+
+      - name: Build proxy binary
+        working-directory: egress-proxy
+        run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tmp/code-nexus-egress .
+
+      - name: Build minimal Docker image
+        run: docker build --file egress-proxy/Dockerfile --tag code-nexus-egress:ci egress-proxy
+
   edge-and-database:
     runs-on: ubuntu-latest
     timeout-minutes: 20
