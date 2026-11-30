@@ -1,47 +1,53 @@
 # CODE NEXUS
 
-**Find Hackathons. Find Teammates. Build Smarter.**
+**Discover. Connect. Build.**
 
-Global hackathon discovery and collaboration for students and builders.
+A real hackathon discovery and collaboration platform for students and builders. Supabase is the system of record; public event pages must display real records and must never be filled with invented sample hackathons.
 
-## First working slice
+## Product architecture
 
-- Responsive, light-first landing page and public routes.
-- Explore search, format, experience, location, entry-fee and near-deadline filters, plus sorting; demo content is clearly labelled until the live feed is connected.
-- Event detail template with registration and submission dates kept separate.
-- Automatic discovery source code using Hackalendar JSON + Brabble hackathons RSS.
-- Daily Apps Script refresh, source attribution, deduplication, conflict detection and event change history.
-- Organizer suggestion form that queues untrusted links for review, separately from automatic feed imports.
-- No authentication, member database, teammate matching or collaboration backend yet.
+- Frontend: React, TypeScript, Vite, Tailwind CSS and React Router.
+- System of record: Supabase PostgreSQL, Auth, Storage and Edge Functions.
+- Public discovery: Explore, search, filters and event details query published, non-expired records from Supabase.
+- External discovery: server-side source adapters, validation, deduplication, provenance and scheduled ingestion.
+- Source control and CI: GitHub.
+
+## No demo-event fallback
+
+The public Explore page and home-page event section read from Supabase. They must show a genuine empty state, configuration message or recoverable error when the database is empty or unavailable. Do not add hard-coded demo events, mock listings, fabricated statistics or manual event entry as a substitute for automated discovery.
+
+## Automated event discovery
+
+The Supabase ingestion pipeline contains source adapters for:
+
+- Hackalendar's documented public JSON API.
+- Brabble.ai's documented hackathon listings API.
+
+Every imported record keeps its source and discovery link. Brabble listings also require visible attribution and a link to its listing page. The participant is sent to the outbound organiser/platform page; CODE NEXUS does not collect registrations on behalf of an external source.
+
+Sources are disabled by default. Before any source is enabled, its documented access requirements and terms must be reviewed, its API credentials stored only as server-side secrets, and its end-to-end ingestion verified in staging. The ingestion engine also requires the separately deployed, tested pinned-egress proxy. A source adapter existing in the repository does not mean that source is live.
+
+Direct crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll are not enabled. Do not bypass platform access controls or invent API integrations. Add additional sources only through documented, permitted APIs or feeds.
 
 ## Run the frontend
 
 Requires Node.js 22 or later.
 
-1. Install dependencies: npm install
-2. Start development: npm run dev
-3. Production build: npm run build
+1. Install dependencies: `npm install`
+2. Configure the public Supabase URL and anon key in your local environment.
+3. Start development: `npm run dev`
+4. Run checks: `npm test`, `npm run lint`, `npm run build`
 
-GitHub Actions runs the TypeScript/Vite production build and an Apps Script JavaScript syntax check on pushes to main.
+The browser must contain only the public anon key. Service-role credentials, source API keys, cron secrets and egress-proxy credentials belong in server-side Supabase Function secrets.
 
-## Automatic event discovery
+## Current deployment status
 
-See automation/google-apps-script/README.md and docs/GOOGLE_APPS_SCRIPT_SETUP.md.
-
-One-time owner setup is required to create the Google Sheet, authorize Apps Script, deploy its read-only web app and connect the /exec URL in Explore. After that, feed events refresh daily without per-event manual entry. Organizer suggestions are held separately in a review queue.
-
-Enabled sources: Hackalendar public JSON API and Brabble hackathons RSS. Direct crawlers for Devpost, Hack2Skill, Unstop and Reskilll are not enabled as described in the source guide. Cross-source matches are not a guarantee of organizer verification. Source attribution must remain visible.
+The repository contains the ingestion migrations, Edge Functions and source adapters. The Brabble source migration registers the source as disabled; no Brabble API key is committed or stored in the database. The production Supabase project has not been modified by this feature branch. No statement that ingestion is live should be made until staging and production deployments have been independently verified.
 
 ## Project documentation
 
-- docs/PRODUCT_SPEC.md — product requirements.
-- docs/ARCHITECTURE.md — architecture and security.
-- docs/BUILD_PLAN.md — phased implementation plan.
-- docs/BOLT_MASTER_PROMPT.md — project instructions for Bolt.
-- docs/PRESENTATION_MILESTONE.md — presentation walkthrough.
-- docs/GOOGLE_APPS_SCRIPT_SETUP.md — one-time integration setup.
-- CONTEXT.md — current decisions and verified status.
-
-## Demo disclaimer
-
-The bundled sample events are illustrative only. They are not live listings. Imported index records carry source labels and are not represented as independently verified by CODE NEXUS.
+- `docs/PRODUCT_SPEC.md` — product requirements.
+- `docs/ARCHITECTURE.md` — architecture and security.
+- `docs/BUILD_PLAN.md` — phased implementation plan.
+- `supabase/PHASE5B_DEPLOYMENT.md` — ingestion, source policy and safe deployment requirements.
+- `CONTEXT.md` — current decisions and validation state.
