@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -46,7 +47,7 @@ func TestFetchPinsResolvedIPAndPreservesTLSHostname(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	target := "https://events.example.test" + strings.TrimPrefix(upstream.URL, "https://127.0.0.1")
+	target := "https://events.example.test/feed"
 	resolver := &staticResolver{ips: []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}}
 	p := newEgressProxy(proxyConfig{
 		token:          testProxyToken,
@@ -55,6 +56,7 @@ func TestFetchPinsResolvedIPAndPreservesTLSHostname(t *testing.T) {
 		minHostSpacing: 0,
 		maxConcurrent:  2,
 		rootCAs:        roots,
+		testDialPort:   strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
 		// Test-only override allows a loopback TLS listener to exercise pinning.
 		// Production always uses isPublicIP.
 		isPublicIP: func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
@@ -154,8 +156,8 @@ func TestFetchRejectsRedirectInsteadOfFollowingIt(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	target := "https://events.example.test" + strings.TrimPrefix(upstream.URL, "https://127.0.0.1")
-	p := testProxyWithLocalTLS(roots)
+	target := "https://events.example.test/feed"
+	p := testProxyWithLocalTLS(roots, upstream)
 	response := callProxy(t, p, testFetchRequest(target, "json", 1024), testProxyToken)
 	if response.Code != http.StatusBadGateway {
 		t.Fatalf("expected 502 for redirect, got %d: %s", response.Code, response.Body.String())
@@ -176,8 +178,8 @@ func TestFetchEnforcesResponseSizeAndContentType(t *testing.T) {
 		}))
 		defer upstream.Close()
 
-		target := "https://events.example.test" + strings.TrimPrefix(upstream.URL, "https://127.0.0.1")
-		p := testProxyWithLocalTLS(roots)
+		target := "https://events.example.test/feed"
+		p := testProxyWithLocalTLS(roots, upstream)
 		response := callProxy(t, p, testFetchRequest(target, "json", 8), testProxyToken)
 		if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "source_response_too_large") {
 			t.Fatalf("expected size limit rejection, got %d: %s", response.Code, response.Body.String())
@@ -191,8 +193,8 @@ func TestFetchEnforcesResponseSizeAndContentType(t *testing.T) {
 		}))
 		defer upstream.Close()
 
-		target := "https://events.example.test" + strings.TrimPrefix(upstream.URL, "https://127.0.0.1")
-		p := testProxyWithLocalTLS(roots)
+		target := "https://events.example.test/feed"
+		p := testProxyWithLocalTLS(roots, upstream)
 		response := callProxy(t, p, testFetchRequest(target, "json", 1024), testProxyToken)
 		if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "source_content_type_rejected") {
 			t.Fatalf("expected content-type rejection, got %d: %s", response.Code, response.Body.String())
@@ -271,7 +273,7 @@ func testProxy() *egressProxy {
 	})
 }
 
-func testProxyWithLocalTLS(roots *tls.Config) *egressProxy {
+func testProxyWithLocalTLS(roots *tls.Config, upstream *httptest.Server) *egressProxy {
 	return newEgressProxy(proxyConfig{
 		token:          testProxyToken,
 		allowedHosts:   map[string]struct{}{"events.example.test": {}},
