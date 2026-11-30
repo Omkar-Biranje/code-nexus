@@ -29,6 +29,14 @@ Sources are disabled by default. Before any source is enabled, its documented ac
 
 Direct crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll are not enabled. Do not bypass platform access controls or invent API integrations. Add additional sources only through documented, permitted APIs or feeds.
 
+## Pinned egress proxy (staging)
+
+A standalone Go proxy is included in `egress-proxy/`. It applies exact source-host allowlists, resolves and validates public DNS answers, pins outbound TCP connections to those IPs while preserving HTTPS hostname verification, blocks redirects, and enforces source response and timeout limits. Its security tests and Docker build run in GitHub Actions.
+
+A Render Blueprint is included at the repository root as `render.yaml`. It provisions only the proxy service on the Free plan; it does not create or modify Supabase resources. Follow `egress-proxy/README.md` to create it and copy the generated token into the staging Supabase Function secrets.
+
+Render's free Web Services sleep after 15 minutes idle and can take about a minute to wake. Use this Blueprint only for manual staging verification, not for production availability or scheduled ingestion. Keep all sources disabled until the staging end-to-end test succeeds. [Render free service limitations](https://render.com/docs/free).
+
 ## Run the frontend
 
 Requires Node.js 22 or later.
