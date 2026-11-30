@@ -274,7 +274,10 @@ function createConfiguredAdapter(
     apiUrl: source.source_type === 'official_api' || source.source_type === 'curated_api' ? parsedUrl.toString() : undefined,
     trustedOfficial,
     trustedCurated,
-    maxRecords: MAX_EVENTS_PER_SOURCE,
+    maxRecords: Math.min(
+      Math.max(1, Math.trunc(readOptionalNumber(config.maxRecords) ?? MAX_EVENTS_PER_SOURCE)),
+      MAX_EVENTS_PER_SOURCE,
+    ),
     pageSize: readOptionalNumber(config.pageSize),
     maxPages: readOptionalNumber(config.maxPages),
   }
@@ -620,7 +623,7 @@ function isSourceVerifiedForRetrieval(source: ConfiguredSource): boolean {
       source.config.trustedCurated === true &&
       isHttpsUrl(readOptionalString(source.config.documentationUrl)) &&
       ((adapterType === 'hackalendar_json' && host === 'hackalendar.com') ||
-        (adapterType === 'brabble_json' && host === 'brabble.ai'))
+        (adapterType === 'brabble_json' && host === 'brabble.ai' && Boolean(sourceApiKey(source.id))))
     )
   }
   return false
