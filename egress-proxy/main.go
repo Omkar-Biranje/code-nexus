@@ -285,8 +285,7 @@ func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{})
 	}
 	if len(input.Authorization) > maxAuthorizationLength ||
 		(input.Authorization != "" && !strings.HasPrefix(input.Authorization, "Bearer ")) ||
-		strings.ContainsAny(input.Authorization, "
-") {
+		strings.ContainsAny(input.Authorization, string([]byte{13, 10})) {
 		return nil, "", errors.New("invalid source authorization")
 	}
 	if len(input.AllowedHosts) == 0 || len(input.AllowedHosts) > 10 {
