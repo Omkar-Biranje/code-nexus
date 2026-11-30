@@ -281,6 +281,7 @@ func testProxyWithLocalTLS(roots *tls.Config, upstream *httptest.Server) *egress
 		minHostSpacing: 0,
 		maxConcurrent:  2,
 		rootCAs:        roots,
+		testDialPort:   strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
 		isPublicIP:     func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
 	})
 }
