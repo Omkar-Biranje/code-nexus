@@ -365,7 +365,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const prize = isRecord(p.prize) ? p.prize : {}
     const prizeLabel = cleanListingText(asString(prize.label))
     const prizeInr = asNumber(prize.inr)
-    const registrationUrl = organiserUrl && isValidHttpUrl(organiserUrl) ? organiserUrl : undefined
+    const registrationUrl = toHttpsUrl(organiserUrl)
 
     return normalizeEvent({
       title: asString(p.title) ?? raw.title,
@@ -400,14 +400,18 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
 
 function mapBrabbleRecord(record: Record<string, unknown>): RawDiscoveredEvent {
   const sourceRecordId = asString(record.id) ?? null
-  const shareUrl = asString(record.shareUrl)
-  const externalUrl = shareUrl && isValidHttpUrl(shareUrl) ? shareUrl : null
+  const externalUrl = toHttpsUrl(asString(record.shareUrl)) ?? null
   return {
     sourceRecordId,
     externalUrl,
     title: asString(record.title) ?? null,
     rawPayload: record,
   }
+}
+
+function toHttpsUrl(value: string | undefined): string | undefined {
+  if (!value || !/^https:\/\//i.test(value) || !isValidHttpUrl(value)) return undefined
+  return value
 }
 
 function cleanListingText(value: string | undefined): string | undefined {
