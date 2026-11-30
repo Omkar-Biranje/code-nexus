@@ -15,6 +15,14 @@ The repository now contains Edge Function entry points and a server-side engine 
 
 The Supabase gateway JWT check is disabled for these endpoints in `supabase/config.toml` because each function performs its own admin-JWT or cron-secret validation. Keep that application-level check in place.
 
+## Pinned egress proxy implementation and staging host
+
+The standalone Go proxy is implemented under `egress-proxy/`, and the root `render.yaml` offers an optional Render staging Blueprint. It creates only the proxy Web Service, not a Supabase project. The Blueprint uses an automatically generated `EGRESS_PROXY_TOKEN` and exact host allowlist `hackalendar.com,brabble.ai`.
+
+For a manual staging test, follow `egress-proxy/README.md`, deploy the Blueprint from the feature branch, then set `PHASE5B_EGRESS_PROXY_URL` and `PHASE5B_EGRESS_PROXY_TOKEN` in the **staging** Supabase Function secrets. The URL must end in `/fetch`. Keep the generated token only in Render and Supabase dashboards.
+
+Render's free web services sleep after 15 minutes without traffic and take about a minute to wake. They can restart at any time and are not suitable for production availability or predictable scheduled ingestion. Use the free Blueprint only for a manual staging validation; do not activate the source in production using this host. Official limits: https://render.com/docs/free.
+
 ## Source configuration
 
 No example source is inserted by this project. Configure sources only after reviewing the source's terms and access permissions. Source rows must remain disabled until checked. The Phase 5B migration changes the future `is_enabled` default to `false`; ingestion also skips enabled rows unless configuration has explicit `accessVerified`, `termsReviewed`, and a nonempty exact `allowedHosts` list.
