@@ -25,6 +25,23 @@ Supported explicit configurations:
 - Documented JSON API: `source_type = "official_api"`, `config.adapterType = "official_json_api"`, HTTPS `documentationUrl`, and optional `apiUrl`, `recordsPath`.
 - Both require an exact `config.allowedHosts` list of hostnames. Do not use wildcard hosts.
 - `config.trustedOfficial` defaults to false. Only set it after independently verifying the source. It is not inferred from the source name or response.
+
+### Brabble.ai curated index
+
+The Phase 7 migration registers Brabble.ai as a `curated_api` source named `Brabble.ai`. It is **disabled by default** and does not insert any event records. The adapter:
+
+- pages through the documented `GET https://brabble.ai/api/listings?hub=hackathons` endpoint using its `total`, `limit` and `offset` fields;
+- uses the source-specific Supabase Function secret `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`; obtain the key from the Brabble dashboard and never place it in SQL, source control or browser code;
+- preserves the Brabble share page as `discovery_source_url` and the API's outbound organiser/platform URL as the event/registration destination;
+- carries the source name and listing link into the event's existing Source and verification section, providing Brabble attribution;
+- interprets `deadline` only when `kind` is known: `competition` maps it to registration deadline, while `contest` maps it to event start. Other kinds leave both fields unknown;
+- keeps missing city, fee, prize, team-size and eligibility facts unset instead of filling them with guesses; and
+- marks snapshots older than 24 hours as degraded using Brabble's `refreshedAt` field.
+
+Brabble's published documentation requires an API key, states a limit of 1,000 requests per day, describes an hourly snapshot, asks consumers to cache responses, keep Brabble attribution/link visible, and send participants to the organiser rather than collecting registrations through the index. Do not republish its entire index as if CODE NEXUS independently assembled it. A Brabble index entry is not organiser verification. The event's `verification_status` remains pending until the normal verification process approves it.
+
+The database migration records the documented access and attribution policy but leaves `is_enabled = false`. After the migration is applied to staging, retrieve the Brabble source UUID from `public.ingestion_sources`, set the matching Function secret, deploy the Edge Function, then enable the source only for the staging end-to-end run. See the Brabble developer documentation at https://brabble.ai/developers and API field reference at https://brabble.ai/docs.
+
 - `config.lastSuccessfulSyncAt` is set by the engine only after a fully successful run.
 - Do not put credentials in the source URL or database config. Optional API credentials use an Edge secret named `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`.
 
