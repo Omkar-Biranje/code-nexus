@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.2'
 import {
+  BrabbleJsonApiAdapter,
   ConfiguredJsonApiAdapter,
   HackalendarJsonApiAdapter,
   RssFeedAdapter,
@@ -26,7 +27,7 @@ import {
 } from './secureFetch.ts'
 
 const MAX_SOURCES_PER_REFRESH = 25
-const MAX_EVENTS_PER_SOURCE = 500
+const MAX_EVENTS_PER_SOURCE = 1_500
 const DB_PAGE_SIZE = 500
 const MAX_EXISTING_HACKATHONS = 10_000
 const MAX_RESPONSE_BYTES = 1_000_000
@@ -209,7 +210,7 @@ function startRunHeartbeat(
 function createConfiguredAdapter(
   source: ConfiguredSource,
   dependencies: SecureFetchDependencies,
-): RssFeedAdapter | ConfiguredJsonApiAdapter | HackalendarJsonApiAdapter {
+): RssFeedAdapter | ConfiguredJsonApiAdapter | HackalendarJsonApiAdapter | BrabbleJsonApiAdapter {
   const config = source.config
   if (config.accessVerified !== true || config.termsReviewed !== true) {
     throw new Error('source_access_not_verified')
@@ -233,9 +234,9 @@ function createConfiguredAdapter(
   const trustedCurated =
     source.source_type === 'curated_api' &&
     config.trustedCurated === true &&
-    config.adapterType === 'hackalendar_json' &&
-    parsedUrl.hostname === 'hackalendar.com' &&
-    isHttpsUrl(documentationUrl)
+    isHttpsUrl(documentationUrl) &&
+    ((config.adapterType === 'hackalendar_json' && parsedUrl.hostname === 'hackalendar.com') ||
+      (config.adapterType === 'brabble_json' && parsedUrl.hostname === 'brabble.ai'))
   const transport: AdapterTransport = {
     fetchText: async (url, signal) =>
       fetchSecureSource(
@@ -270,7 +271,7 @@ function createConfiguredAdapter(
     name: source.name,
     baseUrl: source.base_url ?? sourceUrl,
     feedUrl: source.source_type === 'rss' ? parsedUrl.toString() : undefined,
-    apiUrl: source.source_type === 'official_api' ? parsedUrl.toString() : undefined,
+    apiUrl: source.source_type === 'official_api' || source.source_type === 'curated_api' ? parsedUrl.toString() : undefined,
     trustedOfficial,
     trustedCurated,
     maxRecords: MAX_EVENTS_PER_SOURCE,
@@ -280,6 +281,9 @@ function createConfiguredAdapter(
 
   if (source.source_type === 'curated_api' && config.adapterType === 'hackalendar_json' && trustedCurated) {
     return new HackalendarJsonApiAdapter(adapterConfig, transport)
+  }
+  if (source.source_type === 'curated_api' && config.adapterType === 'brabble_json' && trustedCurated) {
+    return new BrabbleJsonApiAdapter(adapterConfig, transport)
   }
   if (source.source_type === 'rss') {
     if (config.adapterType !== 'rss' && config.adapterType !== 'atom') throw new Error('unsupported_source_type')
@@ -610,11 +614,13 @@ function isSourceVerifiedForRetrieval(source: ConfiguredSource): boolean {
     )
   }
   if (source.source_type === 'curated_api') {
+    const host = new URL(sourceUrl).hostname
+    const adapterType = source.config.adapterType
     return (
-      source.config.adapterType === 'hackalendar_json' &&
       source.config.trustedCurated === true &&
-      new URL(sourceUrl).hostname === 'hackalendar.com' &&
-      isHttpsUrl(readOptionalString(source.config.documentationUrl))
+      isHttpsUrl(readOptionalString(source.config.documentationUrl)) &&
+      ((adapterType === 'hackalendar_json' && host === 'hackalendar.com') ||
+        (adapterType === 'brabble_json' && host === 'brabble.ai'))
     )
   }
   return false
