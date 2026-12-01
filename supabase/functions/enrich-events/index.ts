@@ -426,7 +426,30 @@ async function enrichOne(
     applyTextField(patch, fieldSources, 'organizer_name', row.organizer_name, facts.organizerName, facts.methods.organizerName, parsed.toString(), true)
     applyTextField(patch, fieldSources, 'organizer_website_url', row.organizer_website_url, facts.organizerWebsiteUrl, facts.methods.organizerWebsiteUrl, parsed.toString())
     applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
-    applyTextField(patch, fieldSources, 'registration_url', row.registration_url, facts.registrationUrl, facts.methods.registrationUrl, parsed.toString(), false, true, pageUrl)
+    const currentRegistrationIsEventPage = Boolean(
+      row.registration_url &&
+      (
+        sameHttpsPageUrl(row.registration_url, row.official_event_url) ||
+        sameHttpsPageUrl(row.registration_url, row.official_url)
+      )
+    )
+    const extractedRegistrationUrl = facts.registrationUrl
+    if (
+      currentRegistrationIsEventPage &&
+      extractedRegistrationUrl &&
+      facts.methods.registrationUrl &&
+      !isGenericAccountRegistrationUrl(extractedRegistrationUrl) &&
+      !sameHttpsPageUrl(row.registration_url, extractedRegistrationUrl)
+    ) {
+      // Curated sources may provide the event page in both URL columns.
+      // When the fetched, title-matched event page exposes a distinct registration
+      // anchor/Offer URL, promote that evidenced destination without overwriting
+      // an independently supplied registration URL.
+      patch.registration_url = extractedRegistrationUrl
+      fieldSources.registration_url = sourceEvidence(parsed.toString(), facts.methods.registrationUrl)
+    } else {
+      applyTextField(patch, fieldSources, 'registration_url', row.registration_url, facts.registrationUrl, facts.methods.registrationUrl, parsed.toString(), false, true, pageUrl)
+    }
     applyTextField(patch, fieldSources, 'eligibility', row.eligibility, facts.eligibility, facts.methods.eligibility, parsed.toString())
     applyTextField(patch, fieldSources, 'location', row.location, facts.location, facts.methods.location, parsed.toString())
     applyTextField(patch, fieldSources, 'country', row.country, facts.country, facts.methods.country, parsed.toString())
