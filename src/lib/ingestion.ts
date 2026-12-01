@@ -25,6 +25,7 @@ export interface NormalizedHackathon {
   title: string | null
   slug: string | null
   description: string | null
+  descriptionSource: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
   organizerName: string | null
   officialUrl: string | null
   organizerWebsiteUrl: string | null
@@ -138,7 +139,8 @@ export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: str
   return {
     title: normalizeTitle(raw.title),
     slug: slugify(raw.title),
-    description: toCleanText(raw.description),
+    description: toCleanDescription(raw.description),
+    descriptionSource: raw.descriptionSource ?? (toCleanDescription(raw.description) ? 'source_listing' : null),
     organizerName: normalizeOrganizerName(raw.organizerName),
     officialUrl,
     organizerWebsiteUrl,
@@ -359,6 +361,7 @@ export function toHackathonInsert(
     title: event.title,
     slug: event.slug,
     description: event.description,
+    description_source: event.descriptionSource,
     organizer_name: event.organizerName,
     official_url: event.officialUrl,
     registration_url: event.registrationUrl,
@@ -410,6 +413,7 @@ export function toHackathonUpdate(
   delete payload.publication_status
   delete payload.event_origin
   delete payload.registration_url_verified_at
+  if (!event.descriptionSource) delete payload.description_source
   if (!event.organizerWebsiteUrl) delete payload.organizer_website_url
   if (!event.officialEventUrl) delete payload.official_event_url
   if (!event.discoverySourceUrl) delete payload.discovery_source_url
@@ -459,6 +463,16 @@ function toCleanText(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.replace(/\s+/g, ' ').trim()
   return trimmed ? trimmed : null
+}
+
+function toCleanDescription(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const cleaned = value.replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[\t ]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n')
+  return cleaned || null
 }
 
 function toCleanHttpUrl(value: string | null | undefined): string | null {
