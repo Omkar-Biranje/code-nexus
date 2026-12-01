@@ -122,7 +122,7 @@ Deno.serve(async (request: Request) => {
       auth: { autoRefreshToken: false, persistSession: false },
     })
     const existingState = await loadEnrichmentState(client)
-    const candidates = await loadCandidates(client, requestedLimit, hackathonIds)
+    const candidates = await loadCandidates(client, requestedLimit, hackathonIds, existingState, force)
     const results: Array<Record<string, unknown>> = []
 
     for (const record of candidates) {
@@ -184,6 +184,8 @@ async function loadCandidates(
   client: ReturnType<typeof createClient>,
   limit: number,
   hackathonIds: string[] | null,
+  existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>,
+  force: boolean,
 ): Promise<HackathonRow[]> {
   if (hackathonIds && hackathonIds.length > 0) {
     const { data, error } = await client
@@ -194,7 +196,9 @@ async function loadCandidates(
       .eq('publication_status', 'published')
       .or('is_cancelled.is.null,is_cancelled.eq.false')
     if (error) throw new Error('target_hackathon_lookup_failed')
-    return (data ?? []) as HackathonRow[]
+    return ((data ?? []) as HackathonRow[]).filter((row) =>
+      force || !shouldSkip(existingState.get(row.id)),
+    )
   }
 
   const candidates: HackathonRow[] = []
@@ -210,7 +214,10 @@ async function loadCandidates(
     if (error) throw new Error('hackathon_candidate_lookup_failed')
     const page = (data ?? []) as HackathonRow[]
     for (const row of page) {
-      if (hasEnrichmentGaps(row)) candidates.push(row)
+      if (
+        hasEnrichmentGaps(row) &&
+        (force || !shouldSkip(existingState.get(row.id)))
+      ) candidates.push(row)
       if (candidates.length >= limit) break
     }
     if (page.length < LIST_PAGE_SIZE) break
