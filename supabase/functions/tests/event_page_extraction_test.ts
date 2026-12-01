@@ -1,0 +1,45 @@
+import { strict as assert } from 'node:assert'
+import {
+  extractEventDescription,
+  extractPrizeFromText,
+  isBoilerplateDescription,
+  titlesMatch,
+} from '../_shared/eventPageExtraction.ts'
+
+Deno.test('extracts visible event description paragraphs from main content', () => {
+  const html = `
+    <html><body>
+      <header><p>Welcome to our website navigation links.</p></header>
+      <main>
+        <h1>Build for Climate</h1>
+        <p>Build a working prototype that helps communities monitor local environmental change using open data and practical technology.</p>
+        <p>Teams will present their solution to a panel of mentors and judges at the final showcase.</p>
+      </main>
+      <footer><p>Privacy policy and cookie settings.</p></footer>
+    </body></html>`
+  const description = extractEventDescription(html)
+  assert.ok(description?.includes('Build a working prototype'))
+  assert.ok(description?.includes('final showcase'))
+  assert.ok(!description?.includes('Privacy policy'))
+})
+
+Deno.test('does not accept thin aggregator promotion as an event description', () => {
+  const html = '<html><head><meta name="description" content="Quad AI via Unstop. Register before the deadline. Free to browse, no account."></head><body><p>Log in to continue.</p></body></html>'
+  assert.equal(extractEventDescription(html), null)
+  assert.equal(isBoilerplateDescription('Via Unstop. Register before the deadline. Free to browse, no account.'), true)
+})
+
+Deno.test('matches event titles with aggregator deadline suffixes', () => {
+  assert.equal(titlesMatch('PromptWars x Quad Patna', 'PromptWars x Quad Patna - closes Fri 4 Dec'), true)
+  assert.equal(titlesMatch('GENESIS 6', 'Different Hackathon - closes Fri 4 Dec'), false)
+})
+
+Deno.test('parses prize multipliers without dropping K/Lakh/Crore units', () => {
+  assert.deepEqual(extractPrizeFromText('Prize pool: ₹20K for winning teams'), {
+    description: '₹20K',
+    amount: 20_000,
+    currency: 'INR',
+  })
+  assert.equal(extractPrizeFromText('Grand prize: INR 1.5 lakh')?.amount, 150_000)
+  assert.equal(extractPrizeFromText('No cash awards are offered'), null)
+})
