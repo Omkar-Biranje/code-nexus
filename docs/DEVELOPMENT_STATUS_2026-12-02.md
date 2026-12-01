@@ -1,0 +1,108 @@
+# CODE NEXUS — Development status
+
+**Last updated:** 2 December 2026  
+**Active branch:** `automation/brabble-source-adapter`  
+**Draft pull request:** [#3 — Add Brabble discovery and pinned-egress proxy](https://github.com/Omkar-Biranje/code-nexus/pull/3)  
+**Latest branch commit at this update:** `1866478f4db955633d13027b1d24e47db08797f4`
+
+This document records verified repository, local-test and Supabase staging state. It supersedes older deployment notes in `CONTEXT.md` and `docs/PRESENTATION_MILESTONE.md` where those notes say that hosted discovery has not yet been deployed.
+
+## 1. Product and frontend work
+
+- React + TypeScript + Vite frontend with Supabase as the event system of record.
+- Public Explore directory displays real Supabase records; no fabricated demo-event fallback.
+- Search, filters, event cards and individual hackathon detail pages are implemented.
+- Event URL roles are separated: organiser website, official event page, registration destination and discovery source.
+- Card/detail UI avoids showing the same URL twice and labels unverified registration destinations honestly.
+- A registration extraction fix allows an evidenced, distinct registration destination extracted from a matching event page to replace a duplicated event-page URL. Existing independent registration destinations are not overwritten.
+- The latest frontend feature adds a field-by-field “Check these details before applying” checklist for missing organizer, full event description, eligibility, team size, prizes, dates, official event page, registration destination, registration verification and event mode/location.
+- The checklist is implemented in `src/lib/hackathonCompleteness.ts`, covered by `src/lib/__tests__/hackathonCompleteness.test.ts`, and displayed by `src/pages/HackathonDetailsPage.tsx`.
+
+## 2. Automated discovery implementation
+
+Two configured sources are active in the staging environment:
+
+- **Brabble.ai** documented hackathon listings API.
+- **Hackalendar** documented public JSON API.
+
+The repository includes source adapters, bounded pagination, canonical URL handling, validation, normalization, deduplication, source attribution, conservative field mapping and ingestion run tracking.
+
+The scheduled `refresh-events` function calls the ingestion engine for each enabled source. A separate new ingestion cron is not required for the current design.
+
+The staging schedule inspected on 2 December 2026 is:
+
+| Job | Schedule | State |
+|---|---|---|
+| Source refresh and ingestion | Hourly | Active |
+| Event enrichment | Every 5 minutes | Active |
+| Event expiry | Daily | Active |
+
+Four Supabase Edge Functions are active in staging: `ingest-events`, `refresh-events`, `enrich-events` and `expire-events`. The updated `enrich-events` function is deployed as **version 19**. Production Supabase has not been changed by this feature work.
+
+## 3. Controlled staging refresh — 2 December 2026
+
+A controlled authenticated request to the staging `refresh-events` function returned HTTP 200 (request ID 73).
+
+| Result | Brabble.ai | Hackalendar | Total |
+|---|---:|---:|---:|
+| Records discovered in the source response | 395 | 12 | 407 |
+| Existing records updated | 345 | 12 | 357 |
+| Failed records | 0 | 0 | 0 |
+
+The remaining 50 Brabble records were routed to review. No new hackathon row was created in this particular refresh, because the returned source records were already represented in the database. **The genuinely new-event creation path still needs a separate test with a newly appearing source record or a safe controlled fixture.**
+
+The last inspected published external-event inventory contained 362 records: 350 attributed to Brabble.ai and 12 to Hackalendar. A separate check also found 53 Brabble draft records. Treat these as the last inspected inventory counts, not as guaranteed live counts.
+
+## 4. Data quality still incomplete
+
+The pipeline is operational for the two configured sources, but discovery quality is not complete:
+
+- In the last Brabble description audit, 242 of 350 published Brabble records had metadata-summary descriptions; 108 had fuller extracted event-page text.
+- Many source pages do not expose enough details, block fetching, or return content that cannot confidently be matched to the event.
+- Registration URL fields often repeat the event-page URL. Only two registration destinations were independently verified in the last link audit.
+- The new extraction fix has been deployed, but its improvement on subsequent enrichment runs still needs measurement.
+- Imported source records remain subject to verification/review rules. Successful ingestion is not the same as organizer verification.
+
+Unknown event facts must remain unknown. Do not infer prizes, eligibility, deadlines, locations or registration destinations.
+
+## 5. Local checks and CI
+
+On the latest pulled feature commit, the owner ran:
+
+- Vitest: **76/76 passed**.
+- Google Apps Script discovery tests: **7/7 passed**.
+- Total local tests: **83 passed, 0 failed**.
+
+The npm audit previously reported **0 vulnerabilities** after the normal `npm audit fix`; `cross-spawn` resolved to 7.1.2. ESLint and the Vite/TypeScript production build also passed locally before the latest checklist commit.
+
+GitHub Actions CI for commit `1866478` passed in run [#300](https://github.com/Omkar-Biranje/code-nexus/actions/runs/46747239629). All three jobs succeeded:
+
+1. Application tests, lint and production build/TypeScript checks.
+2. Edge Function import/type checks, Edge Function unit tests, fresh database migrations and pgTAP tests.
+3. Pinned-egress proxy formatting, security tests, static analysis, binary build and Docker image build.
+
+The Vite bundle still emits a non-blocking chunk-size warning (the main JavaScript asset is approximately 719 KB minified).
+
+## 6. Remaining work
+
+1. **New-event creation test:** prove that a genuinely new source record creates exactly one appropriate candidate/public record and is correctly deduplicated on the next run.
+2. **Registration URL validation:** verify that enrichment extracts and persists an evidenced direct registration destination without replacing stronger existing data.
+3. **Description completeness:** improve extraction for pages that are permitted and accessible; preserve review/block reasons for inaccessible or ambiguous pages.
+4. **Source coverage:** add only documented, permitted APIs or feeds. Do not enable undocumented direct crawlers or bypass access controls for Devpost, MLH, Hack2Skill, Unstop or Reskilll.
+5. **Operations:** monitor source freshness, run failures, retries, blocked hosts and review backlog.
+6. **Frontend QA:** visually inspect Explore cards and detail pages on desktop and mobile, including missing/unverified-data states.
+7. **Product features:** student profiles, saved events, teammate matching, team workflows, project tracking and submissions remain future work.
+8. **Release:** PR #3 is still draft and unmerged. The public frontend is not confirmed as deployed. Keep production untouched until the full review and release gates pass.
+
+## 7. Next working session
+
+1. Check the local Git working tree, then pull the latest feature branch.
+2. Run `npm.cmd test`, `npm.cmd run lint` and `npm.cmd run build`.
+3. Create or identify a safe, newly appearing source fixture and test the new-event path end to end.
+4. Compare source response, `discovered_events`, `ingestion_runs` and `hackathons` to prove idempotency and correct publication/review status.
+
+## Presentation-safe summary
+
+> CODE NEXUS has a working staging discovery pipeline for Brabble.ai and Hackalendar. It automatically refreshes sources, normalizes and deduplicates event records, stores them in Supabase, and runs scheduled enrichment and expiry. A controlled staging refresh processed 407 source records with zero failures. The next focus is proving genuinely new-event creation, improving event-detail completeness and validating direct registration links. Records with incomplete or unverified facts are identified rather than filled with guesses.
+
+**Do not claim** that all hackathons on the internet are covered, every imported event is verified, the new-event insertion path is fully proven, or production is deployed.
