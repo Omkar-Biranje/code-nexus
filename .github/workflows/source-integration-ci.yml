@@ -97,6 +97,7 @@ jobs:
           deno check --config supabase/functions/ingest-events/deno.json supabase/functions/ingest-events/index.ts
           deno check --config supabase/functions/refresh-events/deno.json supabase/functions/refresh-events/index.ts
           deno check --config supabase/functions/expire-events/deno.json supabase/functions/expire-events/index.ts
+          deno check --config supabase/functions/enrich-events/deno.json supabase/functions/enrich-events/index.ts
 
       - name: Run Edge Function unit tests
         run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
