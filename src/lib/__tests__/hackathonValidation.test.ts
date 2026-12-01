@@ -21,6 +21,7 @@ const baseRecord: HackathonRecord = {
   title: 'Sample Event',
   slug: 'sample-event',
   description: null,
+  description_source: null,
   organizer_name: null,
   official_url: null,
   organizer_website_url: null,
