@@ -518,6 +518,38 @@ describe('Brabble curated API adapter', () => {
     expect(discovered.events).toHaveLength(2)
   })
 
+  it('accepts changing Brabble page timestamps when total, origin and IDs remain stable', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 3,
+      maxRecords: 10,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        return {
+          origin: 'store',
+          refreshedAt: new Date(Date.now() + offset * 1_000).toISOString(),
+          total: 2,
+          offset,
+          listings: [{
+            ...competition,
+            id: offset === 0 ? 'store-time-1' : 'store-time-2',
+            title: offset === 0 ? 'Store Timestamp One' : 'Store Timestamp Two',
+          }],
+        }
+      },
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('healthy')
+    expect(discovered.errors).toEqual([])
+    expect(discovered.events).toHaveLength(2)
+  })
+
   it('rejects Brabble pagination when the total changes between pages', async () => {
     const adapter = new BrabbleJsonApiAdapter({
       name: 'Brabble.ai',
