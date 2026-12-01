@@ -483,6 +483,7 @@ describe('Brabble curated API adapter', () => {
     expect(normalized.prizeDescription).toBe('Upto $100 Credits')
     expect(normalized.prizeAmount).toBeNull()
     expect(normalized.entryFee).toBeNull()
+    expect(normalized.currency).toBeNull()
   })
 
   it('does not reinterpret a contest start deadline as a registration deadline', async () => {
