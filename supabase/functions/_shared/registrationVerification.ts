@@ -2,6 +2,7 @@ const genericAccountRegistrationRoutes: Record<string, RegExp[]> = {
   'internshala.com': [
     /^\/registration\/student\/?$/i,
     /^\/registration\/college\/?$/i,
+    /^\/college_registration\/associate\/?$/i,
   ],
   'unstop.com': [
     /^\/login\/?$/i,
