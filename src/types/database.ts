@@ -432,6 +432,107 @@ export type Database = {
           },
         ]
       }
+      hackathon_enrichment: {
+        Row: {
+          hackathon_id: string
+          status: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts: number
+          attempted_at: string | null
+          enriched_at: string | null
+          page_url: string | null
+          page_title: string | null
+          extracted_fields: Json
+          field_sources: Json
+          issues: Json
+          error_code: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          hackathon_id: string
+          status?: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts?: number
+          attempted_at?: string | null
+          enriched_at?: string | null
+          page_url?: string | null
+          page_title?: string | null
+          extracted_fields?: Json
+          field_sources?: Json
+          issues?: Json
+          error_code?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          hackathon_id?: string
+          status?: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts?: number
+          attempted_at?: string | null
+          enriched_at?: string | null
+          page_url?: string | null
+          page_title?: string | null
+          extracted_fields?: Json
+          field_sources?: Json
+          issues?: Json
+          error_code?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hackathon_enrichment_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_link_history: {
+        Row: {
+          id: string
+          hackathon_id: string
+          actor_user_id: string | null
+          field_name: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value: string | null
+          new_value: string | null
+          change_note: string | null
+          changed_at: string
+        }
+        Insert: {
+          id?: string
+          hackathon_id: string
+          actor_user_id?: string | null
+          field_name: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value?: string | null
+          new_value?: string | null
+          change_note?: string | null
+          changed_at?: string
+        }
+        Update: {
+          id?: string
+          hackathon_id?: string
+          actor_user_id?: string | null
+          field_name?: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value?: string | null
+          new_value?: string | null
+          change_note?: string | null
+          changed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_link_history_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_link_history_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_hackathons: {
         Row: {
           user_id: string
