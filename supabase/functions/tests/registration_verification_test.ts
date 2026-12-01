@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import {
+  isGenericAccountRegistrationUrl,
   registrationUrlMatchesFetchedPage,
   resolveRegistrationUrlVerifiedAt,
   sameHttpsPageUrl,
@@ -78,4 +79,18 @@ Deno.test('unchanged previously verified links retain their verification timesta
     }),
     '2026-11-30T10:00:00.000Z',
   )
+})
+
+Deno.test('generic platform account routes are not treated as event registration URLs', () => {
+  assert.equal(
+    isGenericAccountRegistrationUrl('https://internshala.com/registration/student?utm_source=is_competitions'),
+    true,
+  )
+  assert.equal(isGenericAccountRegistrationUrl('https://unstop.com/login'), true)
+  assert.equal(isGenericAccountRegistrationUrl('https://devpost.com/users/sign_up'), true)
+  assert.equal(
+    isGenericAccountRegistrationUrl('https://internshala.com/competitions/global-appathon-2027/'),
+    false,
+  )
+  assert.equal(isGenericAccountRegistrationUrl('https://hack.telost.org/register'), false)
 })
