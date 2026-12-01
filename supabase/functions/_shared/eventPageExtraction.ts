@@ -72,7 +72,7 @@ export function extractEventDescription(html: string): string | null {
     totalLength += paragraph.length
     if (selected.length >= 3) break
   }
-  const description = selected.join('\\n\\n').trim()
+  const description = selected.join('\n\n').trim()
   return description.length >= 45 && !isBoilerplateDescription(description) ? description : null
 }
 
