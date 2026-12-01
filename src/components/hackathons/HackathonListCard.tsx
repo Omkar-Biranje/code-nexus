@@ -137,7 +137,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
         ) : (
           <span className="text-sm text-[#65738B]">Registration link: Not specified</span>
         )}
-        {eventInfoLink ? (
+        {eventInfoLink && !eventAndRegistrationSame ? (
           <a href={eventInfoLink} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033]">
             Event information
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
