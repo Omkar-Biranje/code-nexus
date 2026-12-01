@@ -100,7 +100,8 @@ function HackathonDetailsPage() {
 
   const hasIncompleteDetails = Boolean(
     record &&
-    (!record.description ||
+    (record.description_source === 'metadata_summary' ||
+      !record.description ||
       !record.eligibility ||
       record.team_size_min == null ||
       record.team_size_max == null ||
