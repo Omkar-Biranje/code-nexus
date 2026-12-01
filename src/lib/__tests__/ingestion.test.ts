@@ -486,6 +486,69 @@ describe('Brabble curated API adapter', () => {
     expect(normalized.currency).toBeNull()
   })
 
+  it('accepts Brabble live-fallback pages with a stable total and unique IDs', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 3,
+      maxRecords: 10,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        return {
+          origin: 'live',
+          refreshedAt: new Date(Date.now() + offset * 1_000).toISOString(),
+          total: 2,
+          offset,
+          listings: [{
+            ...competition,
+            id: offset === 0 ? 'live-1' : 'live-2',
+            title: offset === 0 ? 'Live Listing One' : 'Live Listing Two',
+          }],
+        }
+      },
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('healthy')
+    expect(discovered.errors).toEqual([])
+    expect(discovered.events).toHaveLength(2)
+  })
+
+  it('rejects Brabble pagination when the total changes between pages', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 3,
+      maxRecords: 10,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        return {
+          origin: 'store',
+          refreshedAt: '2026-12-01T00:00:00.000Z',
+          total: offset === 0 ? 2 : 3,
+          offset,
+          listings: [{
+            ...competition,
+            id: offset === 0 ? 'store-1' : 'store-2',
+          }],
+        }
+      },
+    })
+
+    const discovered = await adapter.discover()
+    expect(discovered.sourceHealth).toBe('degraded')
+    expect(discovered.events).toHaveLength(1)
+    expect(discovered.errors[0]).toContain('totalChanged=true')
+  })
+
   it('does not reinterpret a contest start deadline as a registration deadline', async () => {
     const adapter = new BrabbleJsonApiAdapter({
       name: 'Brabble.ai',
