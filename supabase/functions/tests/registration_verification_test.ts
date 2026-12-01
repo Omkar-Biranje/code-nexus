@@ -87,6 +87,10 @@ Deno.test('generic platform account routes are not treated as event registration
     true,
   )
   assert.equal(isGenericAccountRegistrationUrl('https://unstop.com/login'), true)
+  assert.equal(
+    isGenericAccountRegistrationUrl('https://internshala.com/college_registration/associate/?utm_source=is_competitions'),
+    true,
+  )
   assert.equal(isGenericAccountRegistrationUrl('https://devpost.com/users/sign_up'), true)
   assert.equal(
     isGenericAccountRegistrationUrl('https://internshala.com/competitions/global-appathon-2027/'),
