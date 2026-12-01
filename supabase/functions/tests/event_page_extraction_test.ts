@@ -4,6 +4,7 @@ import {
   extractPrizeFromText,
   isBoilerplateDescription,
   titlesMatch,
+  unstopEventPageUrl,
 } from '../_shared/eventPageExtraction.ts'
 
 Deno.test('extracts visible event description paragraphs from main content', () => {
@@ -35,6 +36,15 @@ Deno.test('does not accept thin aggregator promotion as an event description', (
   const html = '<html><head><meta name="description" content="Quad AI via Unstop. Register before the deadline. Free to browse, no account."></head><body><p>Log in to continue.</p></body></html>'
   assert.equal(extractEventDescription(html), null)
   assert.equal(isBoilerplateDescription('Via Unstop. Register before the deadline. Free to browse, no account.'), true)
+})
+
+Deno.test('builds a public Unstop event detail candidate without changing registration URLs', () => {
+  assert.equal(
+    unstopEventPageUrl('https://unstop.com/hackathons/hack-devengers-20-devengers-1749441'),
+    'https://api.unstop.com/hackathons/hack-devengers-20-devengers-1749441',
+  )
+  assert.equal(unstopEventPageUrl('https://devpost.com/hackathons/example'), null)
+  assert.equal(unstopEventPageUrl('https://unstop.com/jobs/example'), null)
 })
 
 Deno.test('matches event titles with aggregator deadline suffixes', () => {
