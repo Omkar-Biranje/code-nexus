@@ -253,7 +253,7 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusTooManyRequests, "source_rate_limited")
 			return
 		}
-		writeError(w, http.StatusBadGateway, "source_upstream_failed")
+		writeError(w, http.StatusBadGateway, "source_upstream_status_"+strconv.Itoa(response.StatusCode))
 		return
 	}
 	if !hasExpectedContentType(response.Header.Get("Content-Type"), input.Kind) {
