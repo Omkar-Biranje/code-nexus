@@ -614,14 +614,15 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const pageCanonicalUrl = safePageLink(canonicalHref ?? ogUrl, pageUrl)
   const jsonEventUrl = safePageLink(readString(event?.url), pageUrl)
   const pageText = htmlToText(html).slice(0, MAX_PAGE_TEXT)
+  const detailText = [pageTitle, metaTitle, metaDescription, pageText].filter((part): part is string => Boolean(part)).join(' ')
   const jsonStart = readString(event?.startDate)
   const jsonEnd = readString(event?.endDate)
   const eventStartAt = normalizeIsoDate(jsonStart)
   const eventEndAt = normalizeIsoDate(jsonEnd)
-  const pageYears = extractEventYears(pageText, eventStartAt, eventEndAt)
+  const pageYears = extractEventYears(detailText, eventStartAt, eventEndAt)
   const dateYears = pageYears
-  const team = extractTeamSize(pageText)
-  const prize = extractPrize(pageText)
+  const team = extractTeamSize(detailText)
+  const prize = extractPrize(detailText)
   const links = extractLinks(html, pageUrl)
   const registration = links.find((link) =>
     /\b(register|registration|apply now|application|join hackathon|sign up)\b/i.test(link.text) ||
@@ -643,11 +644,12 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const canonicalUrl = isDiscoveryPage
     ? [jsonEventUrl, externalEventLink?.href ?? null].find((value) => value && isExternalPageUrl(value, pageUrl)) ?? null
     : pageCanonicalUrl ?? jsonEventUrl ?? externalEventLink?.href ?? null
-  const eventMode = normalizeMode(readString(event?.eventAttendanceMode), pageText)
+  const eventMode = normalizeMode(readString(event?.eventAttendanceMode), detailText)
   const keywords = readStringArray(event?.keywords) ?? readStringArrayFromText(readMeta(html, 'keywords'))
   const audience = firstObject(event?.audience)
-  const eligibility = readString(event?.audience) ?? readString(audience?.audienceType) ?? extractEligibility(pageText)
-  const registrationDeadline = normalizeIsoDate(readString(offer?.validThrough) ?? readString(offer?.availabilityEnds))
+  const eligibility = readString(event?.audience) ?? readString(audience?.audienceType) ?? extractEligibility(detailText)
+  const jsonRegistrationDeadline = normalizeIsoDate(readString(offer?.validThrough) ?? readString(offer?.availabilityEnds))
+  const registrationDeadline = jsonRegistrationDeadline ?? extractRegistrationDeadline(detailText)
   const methods: Record<string, string> = {}
   if (eventDescription || metaDescription) methods.description = eventDescription ? 'jsonld.description' : 'meta.description'
   if (organizerName) methods.organizerName = 'jsonld.organizer'
@@ -672,7 +674,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   if (prize.currency) methods.currency = 'page_text.prize'
   if (eventStartAt) methods.eventStartAt = 'jsonld.startDate'
   if (eventEndAt) methods.eventEndAt = 'jsonld.endDate'
-  if (registrationDeadline) methods.registrationDeadline = 'jsonld.offers.validThrough'
+  if (registrationDeadline) methods.registrationDeadline = jsonRegistrationDeadline ? 'jsonld.offers.validThrough' : 'page_text.registration_deadline'
   return {
     pageTitle: pageTitle ?? metaTitle ?? null,
     title: eventName ?? metaTitle ?? null,
@@ -720,7 +722,7 @@ function extractEventYears(text: string, startAt: string | null, endAt: string |
     if (Number.isInteger(year) && year >= 2000 && year <= 2100) years.add(year)
   }
 
-  const explicitDatePattern = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+20\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/gi
+  const explicitDatePattern = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+20\d{2}\b|\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day)?\s+\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/gi
   for (const match of text.matchAll(explicitDatePattern)) {
     const year = Number(match[0].match(/20\d{2}/)?.[0])
     if (Number.isInteger(year)) years.add(year)
@@ -732,6 +734,23 @@ function extractEventYears(text: string, startAt: string | null, endAt: string |
     if (Number.isInteger(year)) years.add(year)
   }
   return [...years].sort((a, b) => a - b)
+}
+
+function extractRegistrationDeadline(text: string): string | null {
+  const month = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+  const weekday = '(?:(?:mon|tue|wed|thu|fri|sat|sun)(?:day)?\\s+)?'
+  const patterns = [
+    new RegExp('\\b(?:closes?|deadline|register(?:ation)? by|apply by|applications? (?:close|end)|registration closes?)\\s*(?:(?:on|by|:)\\s*)?(' + weekday + '\\d{1,2}\\s+' + month + '\\s+20\\d{2})\\b', 'i'),
+    new RegExp('\\b(?:closes?|deadline|register(?:ation)? by|apply by|applications? (?:close|end)|registration closes?)\\s*(?:(?:on|by|:)\\s*)?(' + month + '\\s+\\d{1,2}(?:,)?\\s+20\\d{2})\\b', 'i'),
+    new RegExp('\\b(?:closes?|deadline|register(?:ation)? by|apply by|applications? (?:close|end)|registration closes?)\\s*(?:(?:on|by|:)\\s*)?(20\\d{2}-\\d{2}-\\d{2})\\b', 'i'),
+  ]
+  for (const pattern of patterns) {
+    const match = text.match(pattern)
+    const value = match?.[1]?.trim()
+    const normalized = value ? normalizeIsoDate(value) : null
+    if (normalized) return normalized
+  }
+  return null
 }
 
 function isExternalPageUrl(value: string, pageUrl: string): boolean {
