@@ -478,7 +478,7 @@ describe('Brabble curated API adapter', () => {
     expect(second.entryFee).toBe(500)
     expect(second.prizeDescription).toBeNull()
     expect(second.prizeAmount).toBeNull()
-    expect(second.country).toBeNull()
+    expect(second.country).toBe('India')
   })
 
   it('maps explicit countries and rejects placeholder organizer values', () => {
@@ -508,6 +508,36 @@ describe('Brabble curated API adapter', () => {
     expect(normalized.country).toBe('Canada')
     expect(normalized.location).toBe('Toronto, Ontario')
     expect(normalized.organizerName).toBeNull()
+
+    const indianCity = adapter.normalize({
+      sourceRecordId: 'country-test-india',
+      externalUrl: 'https://brabble.ai/s/country-test-india',
+      title: 'India Country Mapping Test',
+      rawPayload: {
+        id: 'country-test-india',
+        title: 'India Country Mapping Test',
+        city: 'Pune Division',
+        url: 'https://example.com/india-hackathon',
+        shareUrl: 'https://brabble.ai/s/country-test-india',
+        kind: 'competition',
+      },
+    })
+    expect(indianCity.country).toBe('India')
+
+    const remote = adapter.normalize({
+      sourceRecordId: 'country-test-remote',
+      externalUrl: 'https://brabble.ai/s/country-test-remote',
+      title: 'Remote Country Mapping Test',
+      rawPayload: {
+        id: 'country-test-remote',
+        title: 'Remote Country Mapping Test',
+        city: 'Remote',
+        url: 'https://example.com/remote-hackathon',
+        shareUrl: 'https://brabble.ai/s/country-test-remote',
+        kind: 'competition',
+      },
+    })
+    expect(remote.country).toBeNull()
   })
 
   it('uses a source-provided description when present without fabricating one', () => {
