@@ -294,7 +294,7 @@ async function enrichOne(
 
   try {
     const candidateIssues: EnrichmentIssue[] = []
-    let selectedPage: { parsed: URL; facts: EventFacts; isDiscoveryPage: boolean } | null = null
+    let selectedPage: { parsed: URL; facts: EventFacts } | null = null
     let mismatchFacts: EventFacts | null = null
     let mismatchPageUrl: string | null = null
     let lastFetchError: unknown = null
@@ -327,7 +327,7 @@ async function enrichOne(
           continue
         }
 
-        selectedPage = { parsed, facts, isDiscoveryPage }
+        selectedPage = { parsed, facts }
         break
       } catch (error) {
         lastFetchError = error
@@ -372,7 +372,7 @@ async function enrichOne(
       throw new Error('event_page_fetch_failed')
     }
 
-    const { parsed, facts, isDiscoveryPage } = selectedPage
+    const { parsed, facts } = selectedPage
     const issues: EnrichmentIssue[] = [...candidateIssues]
     if (facts.yearsOnPage.length > 1) {
       issues.push({
