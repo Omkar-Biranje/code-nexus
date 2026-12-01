@@ -281,6 +281,7 @@ async function enrichOne(
   if (!pageUrl) {
     await finishEnrichment(client, row.id, {
       status: 'partial',
+      attempts,
       pageUrl: null,
       extracted: {},
       fieldSources: {},
@@ -307,6 +308,7 @@ async function enrichOne(
       issues.push({ code: 'event_title_mismatch', fields: ['title'] })
       await finishEnrichment(client, row.id, {
         status: 'needs_review',
+        attempts,
         pageUrl: parsed.toString(),
         pageTitle: facts.pageTitle,
         extracted: safeFacts(facts),
@@ -379,6 +381,7 @@ async function enrichOne(
     const status = issues.length > 0 ? 'needs_review' : Object.keys(patch).length > 0 ? 'succeeded' : 'partial'
     await finishEnrichment(client, row.id, {
       status,
+      attempts,
       pageUrl: parsed.toString(),
       pageTitle: facts.pageTitle,
       extracted: safeFacts(facts),
@@ -399,6 +402,7 @@ async function enrichOne(
     const status = code === 'blocked_host' || code === 'redirect' ? 'blocked' : 'failed'
     await finishEnrichment(client, row.id, {
       status,
+      attempts,
       pageUrl,
       extracted: {},
       fieldSources: {},
@@ -488,6 +492,7 @@ async function finishEnrichment(
   hackathonId: string,
   input: {
     status: EnrichmentStatus
+    attempts: number
     pageUrl: string | null
     pageTitle?: string | null
     extracted: Record<string, unknown>
@@ -500,6 +505,7 @@ async function finishEnrichment(
   const { error } = await client.from('hackathon_enrichment').upsert({
     hackathon_id: hackathonId,
     status: input.status,
+    attempts: input.attempts,
     attempted_at: now,
     enriched_at: input.status === 'succeeded' ? now : null,
     page_url: input.pageUrl,
