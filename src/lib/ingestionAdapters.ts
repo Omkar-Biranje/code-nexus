@@ -104,7 +104,6 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
   private readonly apiUrl: string
   private readonly transport?: AdapterTransport
   private readonly pageSize: number
-  private readonly maxPages: number
   private readonly maxRecords: number
 
   constructor(config: AdapterConfig, transport?: AdapterTransport) {
@@ -114,68 +113,49 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
     this.transport = transport
     this.trustLevel = config.trustedCurated === true ? 'trusted_curated' : 'untrusted'
     this.pageSize = clampInteger(config.pageSize, 1, 200, 100)
-    this.maxPages = clampInteger(config.maxPages, 1, 10, 5)
     this.maxRecords = clampInteger(config.maxRecords, 1, 1_000, 500)
   }
 
   async discover(signal?: AbortSignal): Promise<SourceAdapterResult> {
     if (!this.transport) return unavailableTransportResult()
 
-    const events: RawDiscoveredEvent[] = []
-    const errors: string[] = []
-    let offset = 0
-    let sourceHealth: SourceAdapterResult['sourceHealth'] = 'healthy'
-
     try {
-      for (let pageNumber = 0; pageNumber < this.maxPages; pageNumber += 1) {
-        if (signal?.aborted) throw new Error('Source discovery was cancelled.')
-        const pageUrl = new URL(this.apiUrl)
-        pageUrl.searchParams.set('limit', String(Math.min(this.pageSize, this.maxRecords - events.length)))
-        pageUrl.searchParams.set('offset', String(offset))
+      if (signal?.aborted) throw new Error('Source discovery was cancelled.')
 
-        const response = await this.transport.fetchJson(pageUrl.toString(), signal)
-        if (!isRecord(response) || !Array.isArray(response.data) || !response.data.every(isRecord)) {
-          throw new Error('Hackalendar returned an invalid event page.')
-        }
+      // Hackalendar's documented REST v1 endpoint returns one page only.
+      // It accepts a limit up to 200 and does not support offset pagination.
+      const requestUrl = new URL(this.apiUrl)
+      requestUrl.searchParams.set('limit', String(Math.min(this.pageSize, this.maxRecords)))
 
-        const pageEvents = response.data.map(mapHackalendarRecord)
-        if (events.length + pageEvents.length > this.maxRecords) {
-          throw new Error('Hackalendar page exceeded the configured record limit.')
-        }
-        events.push(...pageEvents)
-
-        const meta = asRecord(response.meta)
-        if (!meta || typeof meta.hasMore !== 'boolean') {
-          throw new Error('Hackalendar pagination metadata is missing or invalid.')
-        }
-        if (meta.hasMore === false) break
-        const nextOffset = asNumber(meta.nextOffset)
-        if (nextOffset === undefined || !Number.isInteger(nextOffset) || nextOffset <= offset) {
-          throw new Error('Hackalendar pagination metadata is invalid.')
-        }
-        if (pageEvents.length === 0) {
-          throw new Error('Hackalendar indicated another page but returned no events.')
-        }
-        if (events.length >= this.maxRecords) {
-          errors.push('Hackalendar pagination stopped at the configured record limit; more events may remain.')
-          sourceHealth = 'degraded'
-          break
-        }
-        if (pageNumber === this.maxPages - 1) {
-          errors.push('Hackalendar pagination reached the configured page limit; more events may remain.')
-          sourceHealth = 'degraded'
-          break
-        }
-        offset = nextOffset
+      const response = await this.transport.fetchJson(requestUrl.toString(), signal)
+      if (!isRecord(response) || !Array.isArray(response.data) || !response.data.every(isRecord)) {
+        throw new Error('Hackalendar returned an invalid event response.')
+      }
+      if (response.data.length > this.maxRecords) {
+        throw new Error('Hackalendar response exceeded the configured record limit.')
       }
 
-      return { events, errors, sourceHealth }
-    } catch (error) {
-      errors.push(safeAdapterError(error))
+      // In REST v1, meta.total is the number of rows actually returned,
+      // not a catalogue-wide total or a pagination cursor.
+      const meta = asRecord(response.meta)
+      const reportedCount = meta ? asNumber(meta.total) : undefined
+      if (
+        reportedCount !== undefined &&
+        (!Number.isInteger(reportedCount) || reportedCount < response.data.length)
+      ) {
+        throw new Error('Hackalendar returned invalid response metadata.')
+      }
+
       return {
-        events,
-        errors,
-        sourceHealth: events.length > 0 ? 'degraded' : 'failed',
+        events: response.data.map(mapHackalendarRecord),
+        errors: [],
+        sourceHealth: 'healthy',
+      }
+    } catch (error) {
+      return {
+        events: [],
+        errors: [safeAdapterError(error)],
+        sourceHealth: 'failed',
       }
     }
   }
