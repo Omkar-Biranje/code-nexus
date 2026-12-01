@@ -740,7 +740,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const pageYears = extractEventYears(detailText, eventStartAt, eventEndAt)
   const dateYears = pageYears
   const team = extractTeamSize(detailText)
-  const prize = extractPrizeFromText(detailText)
+  const prize = extractPrizeFromText(detailText) ?? { description: null, amount: null, currency: null }
   const links = extractLinks(html, pageUrl)
   const registration = links.find((link) =>
     (
