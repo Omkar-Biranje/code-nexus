@@ -381,7 +381,7 @@ async function enrichOne(
     }
   } catch (error) {
     const code = error instanceof SafeFetchError ? error.code : 'event_page_fetch_failed'
-    const safeDetail = error instanceof SafeFetchError ? error.message : 'unexpected_fetch_error'
+    const safeDetail = error instanceof SafeFetchError ? (error.upstreamCode ?? error.message) : 'unexpected_fetch_error'
     const status = code === 'blocked_host' || code === 'redirect' ? 'blocked' : 'failed'
     await finishEnrichment(client, row.id, {
       status,
