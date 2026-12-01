@@ -187,7 +187,7 @@ function HackathonDetailsPage() {
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
             {registrationLink ? (
               <a href={registrationLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('primary')}>
-                Registration link
+                {registrationLinkLabel}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
