@@ -23,6 +23,14 @@ Deno.test('extracts visible event description paragraphs from main content', () 
   assert.ok(!description?.includes('Privacy policy'))
 })
 
+Deno.test('rejects generic aggregator listing instructions from event descriptions', () => {
+  const template = 'Take the date with you and get a reminder a day before. Save a story, square or wide image for this listing.'
+  assert.equal(isBoilerplateDescription(template), true)
+  const html = '<main><p>Take the date with you and get a reminder a day before. Save a story, square or wide image for this listing.</p></main>'
+  assert.equal(extractEventDescription(html), null)
+  assert.equal(extractEventDescription('<main><p>A real event overview that explains what participants will build and why the challenge matters.</p></main>', false), null)
+})
+
 Deno.test('does not accept thin aggregator promotion as an event description', () => {
   const html = '<html><head><meta name="description" content="Quad AI via Unstop. Register before the deadline. Free to browse, no account."></head><body><p>Log in to continue.</p></body></html>'
   assert.equal(extractEventDescription(html), null)
