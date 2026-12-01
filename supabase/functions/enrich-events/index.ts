@@ -720,7 +720,7 @@ function extractEventYears(text: string, startAt: string | null, endAt: string |
     if (Number.isInteger(year) && year >= 2000 && year <= 2100) years.add(year)
   }
 
-  const explicitDatePattern = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+20\d{2}\b|\b\d{1,2}[\/.\-]\d{1,2}[\/.\-]20\d{2}\b/gi
+  const explicitDatePattern = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+20\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/gi
   for (const match of text.matchAll(explicitDatePattern)) {
     const year = Number(match[0].match(/20\d{2}/)?.[0])
     if (Number.isInteger(year)) years.add(year)
