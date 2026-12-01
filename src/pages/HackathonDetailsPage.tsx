@@ -162,7 +162,7 @@ function HackathonDetailsPage() {
                 Registration link: Not specified
               </span>
             )}
-            {officialEventLink ? (
+            {officialEventLink && officialEventLink !== registrationLink ? (
               <a href={officialEventLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
                 Official event page
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -217,9 +217,7 @@ function HackathonDetailsPage() {
           </DetailSection>
 
           <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Source name" value={displayText(record.source_name)} />
-            <DetailRow label="Event listing" value={isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.discovery_source_url)} />
-            <DetailRow label="Feed / API source" value={isSafeExternalHttpUrl(record.source_url) ? record.source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.source_url)} />
+            <DetailRow label="Discovered via" value={displayText(record.source_name)} />
             <DetailRow label="Registration host" value={displayText(record.registration_host_name)} />
             <DetailRow label="Registration host type" value={displayText(record.registration_host_type)} />
             <DetailRow label="Verification status" value={formatVerificationStatus(record.verification_status)} />
