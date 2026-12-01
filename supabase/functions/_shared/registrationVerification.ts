@@ -1,4 +1,5 @@
 export function sameHttpsPageUrl(left: string | null, right: string | null): boolean {
+  if (left === null || right === null) return left === right
   const normalize = (value: string | null): string | null => {
     if (!value) return null
     try {
