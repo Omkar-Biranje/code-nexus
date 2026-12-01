@@ -19,6 +19,7 @@ import {
   extractPrizeFromText,
   isBoilerplateDescription,
   titlesMatch,
+  unstopEventPageUrl,
 } from '../_shared/eventPageExtraction.ts'
 import {
   createHostRateLimiter,
@@ -592,16 +593,23 @@ async function enrichOne(
 }
 
 function choosePageUrls(row: HackathonRow): string[] {
-  const candidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  const sourceCandidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  const candidates: string[] = []
+  for (const value of sourceCandidates) {
+    if (typeof value !== 'string' || !value.trim()) continue
+    const alternate = unstopEventPageUrl(value.trim())
+    if (alternate) candidates.push(alternate)
+    candidates.push(value.trim())
+  }
+
   const seen = new Set<string>()
   const result: string[] = []
   for (const value of candidates) {
-    if (typeof value !== 'string' || !value.trim()) continue
-    const normalized = normalizeUrlForCompare(value.trim())
+    const normalized = normalizeUrlForCompare(value)
     if (seen.has(normalized)) continue
     seen.add(normalized)
-    result.push(value.trim())
-    if (result.length >= 4) break
+    result.push(value)
+    if (result.length >= 6) break
   }
   return result
 }
