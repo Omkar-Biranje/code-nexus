@@ -90,6 +90,13 @@ function HackathonDetailsPage() {
     () => (record && isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : null),
     [record],
   )
+  const descriptionSourceLabel = record?.description_source === 'metadata_summary'
+    ? 'Metadata overview · generated from source listing details'
+    : record?.description_source === 'enriched_page'
+      ? 'Event details extracted from the event page'
+      : record?.description_source === 'source_listing'
+        ? 'Description supplied by the source listing'
+        : 'Event description'
 
   const hasIncompleteDetails = Boolean(
     record &&
@@ -200,7 +207,15 @@ function HackathonDetailsPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
+        <section className="mt-6 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">{descriptionSourceLabel}</p>
+          <p className="mt-2 whitespace-pre-line text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
+          {record.description_source === 'metadata_summary' ? (
+            <p className="mt-3 text-xs leading-5 text-[#65738B]">
+              This is a transparent summary of available listing metadata, not the organiser’s full event brief. Open the source listing for the original details.
+            </p>
+          ) : null}
+        </section>
 
         {hasIncompleteDetails ? (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
@@ -239,6 +254,7 @@ function HackathonDetailsPage() {
           <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
             <DetailRow label="Discovered via" value={displayText(record.source_name)} />
             <DetailRow label="Original listing" value={discoverySourceLink ?? NOT_SPECIFIED} isLink />
+            <DetailRow label="Description source" value={descriptionSourceLabel} />
             <DetailRow
               label="Registration link verification"
               value={
