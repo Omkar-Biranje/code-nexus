@@ -455,7 +455,7 @@ const BRABBLE_INDIAN_CITY_NAMES = new Set([
   'ooty', 'indore', 'mohali', 'greater noida', 'patiala', 'vadodara',
   'kharghar', 'jaipur', 'navi mumbai', 'thane', 'hamirpur', 'yelahanka',
   'boisar', 'thiruvallur', 'tiruchengode', 'thrissur', 'hadapsar pune',
-  'challakere rural', 'patna',
+  'challakere rural', 'patna', 'ernakulam', 'gurgaon', 'gurugram', 'bhopal', 'bidhannagar',
 ])
 
 const BRABBLE_COUNTRY_ALIASES: Record<string, string> = {
