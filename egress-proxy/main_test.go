@@ -171,6 +171,27 @@ func TestFetchRejectsRedirectInsteadOfFollowingIt(t *testing.T) {
 	}
 }
 
+func TestFetchReportsUpstreamStatusWithoutExposingBody(t *testing.T) {
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, "private origin response body must not be returned")
+	}))
+	defer upstream.Close()
+
+	p := testProxyWithLocalTLS(roots, upstream)
+	response := callProxy(t, p, testFetchRequest("https://events.example.test/event", "html", 1024), testProxyToken)
+	if response.Code != http.StatusBadGateway {
+		t.Fatalf("expected safe 502 response, got %d: %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), "source_upstream_status_403") {
+		t.Fatalf("expected numeric upstream status label, got %s", response.Body.String())
+	}
+	if strings.Contains(response.Body.String(), "private origin response body") {
+		t.Fatal("proxy leaked the upstream response body")
+	}
+}
+
 func TestFetchEnforcesResponseSizeAndContentType(t *testing.T) {
 	t.Run("size limit", func(t *testing.T) {
 		upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
