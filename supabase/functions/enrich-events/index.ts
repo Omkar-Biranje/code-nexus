@@ -729,11 +729,16 @@ function extractEventYears(text: string, startAt: string | null, endAt: string |
 
   const explicitDatePattern = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+20\d{2}\b|\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day)?\s+\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+20\d{2}\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/gi
   for (const match of text.matchAll(explicitDatePattern)) {
+    const matchStart = match.index ?? 0
+    const prefix = text.slice(Math.max(0, matchStart - 50), matchStart)
+    if (/(?:clos(?:e|es|ed|ing)|deadline|registration|register|application|apply)\b[^.!?]{0,45}$/i.test(prefix)) {
+      continue
+    }
     const year = Number(match[0].match(/20\d{2}/)?.[0])
     if (Number.isInteger(year)) years.add(year)
   }
 
-  const contextPattern = /\b(?:event\s+dates?|dates?|schedule|registration deadline|application deadline|submission deadline|takes place|event runs)\b[^.!?]{0,120}\b(20\d{2})\b/gi
+  const contextPattern = /\b(?:event\s+dates?|event\s+schedule|hackathon\s+dates?|takes place|event runs)\b[^.!?]{0,120}\b(20\d{2})\b/gi
   for (const match of text.matchAll(contextPattern)) {
     const year = Number(match[1])
     if (Number.isInteger(year)) years.add(year)
