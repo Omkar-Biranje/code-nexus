@@ -213,39 +213,32 @@ describe('configured source trust', () => {
 })
 
 describe('Hackalendar curated API adapter', () => {
-  it('follows nextOffset pages and keeps listing and registration URLs distinct', async () => {
+  it('uses the documented single-page API and keeps listing and registration URLs distinct', async () => {
     const requestedUrls: string[] = []
     const transport = {
       fetchText: async () => '',
       fetchJson: async (url: string) => {
         requestedUrls.push(url)
-        const offset = Number(new URL(url).searchParams.get('offset'))
-        if (offset === 0) {
-          return {
-            meta: { hasMore: true, nextOffset: 1 },
-            data: [{
-              id: 'event-1',
-              slug: 'a51-ai-bio-hackathon',
-              name: 'A51 AI x Bio Hackathon',
-              url: 'https://hackalendar.com/e/a51-ai-bio-hackathon',
-              description: 'A curated event description.',
-              startsAt: '2026-12-01T09:00:00.000Z',
-              endsAt: '2026-12-02T18:00:00.000Z',
-              timezone: 'Europe/Paris',
-              location: 'Paris',
-              countryCode: 'FR',
-              mode: 'in_person',
-              themes: ['ai', 'health'],
-              isFree: true,
-              organizer: 'A51',
-              registrationUrl: 'https://lu.ma/example',
-              cancelled: false,
-            }],
-          }
-        }
         return {
-          meta: { hasMore: false, nextOffset: null },
+          meta: { total: 2 },
           data: [{
+            id: 'event-1',
+            slug: 'a51-ai-bio-hackathon',
+            name: 'A51 AI x Bio Hackathon',
+            url: 'https://hackalendar.com/e/a51-ai-bio-hackathon',
+            description: 'A curated event description.',
+            startsAt: '2026-12-01T09:00:00.000Z',
+            endsAt: '2026-12-02T18:00:00.000Z',
+            timezone: 'Europe/Paris',
+            location: 'Paris',
+            countryCode: 'FR',
+            mode: 'in_person',
+            themes: ['ai', 'health'],
+            isFree: true,
+            organizer: 'A51',
+            registrationUrl: 'https://lu.ma/example',
+            cancelled: false,
+          }, {
             id: 'event-2',
             name: 'Second Hackathon',
             url: 'https://hackalendar.com/e/second',
@@ -261,17 +254,17 @@ describe('Hackalendar curated API adapter', () => {
       baseUrl: 'https://hackalendar.com/api/events',
       apiUrl: 'https://hackalendar.com/api/events',
       trustedCurated: true,
-      pageSize: 1,
-      maxPages: 5,
-      maxRecords: 500,
+      pageSize: 2,
+      maxRecords: 200,
     }, transport)
 
     const discovered = await adapter.discover()
     expect(discovered.sourceHealth).toBe('healthy')
     expect(discovered.errors).toEqual([])
     expect(discovered.events).toHaveLength(2)
-    expect(new URL(requestedUrls[0]!).searchParams.get('offset')).toBe('0')
-    expect(new URL(requestedUrls[1]!).searchParams.get('offset')).toBe('1')
+    expect(requestedUrls).toHaveLength(1)
+    expect(new URL(requestedUrls[0]!).searchParams.get('limit')).toBe('2')
+    expect(new URL(requestedUrls[0]!).searchParams.has('offset')).toBe(false)
 
     const normalized = adapter.normalize(discovered.events[0]!)
     expect(normalized.title).toBe('A51 AI x Bio Hackathon')
