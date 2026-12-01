@@ -338,7 +338,10 @@ async function enrichOne(
           normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
         const facts = extractEventFacts(html, parsed.toString(), isDiscoveryPage)
 
-        if (!facts.title || !titlesMatch(row.title, facts.title)) {
+        const titleMatches =
+          Boolean(facts.title && titlesMatch(row.title, facts.title)) ||
+          Boolean(facts.pageTitle && titlesMatch(row.title, facts.pageTitle))
+        if (!titleMatches) {
           mismatchFacts = facts
           mismatchPageUrl = parsed.toString()
           candidateIssues.push({
@@ -730,7 +733,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const pageCanonicalUrl = safePageLink(canonicalHref ?? ogUrl, pageUrl)
   const jsonEventUrl = safePageLink(readString(event?.url), pageUrl)
   const pageText = htmlToText(html).slice(0, MAX_PAGE_TEXT)
-  const bodyDescription = extractEventDescription(html)
+  const bodyDescription = extractEventDescription(html, !isDiscoveryPage)
   const detailText = [pageTitle, metaTitle, metaDescription, pageText].filter((part): part is string => Boolean(part)).join(' ')
   const description = eventDescription ?? bodyDescription ?? metaDescription
   const jsonStart = readString(event?.startDate)
