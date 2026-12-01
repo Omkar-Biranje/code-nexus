@@ -259,7 +259,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 async function enrichOne(
   client: ReturnType<typeof createClient>,
   row: HackathonRow,
-  prior?: { status: string; attempted_at: string | null; enriched_at: string | null },
+  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrl = choosePageUrl(row)
@@ -650,7 +650,7 @@ function extractPrize(text: string): { description?: string; amount?: number; cu
   const match = text.match(/((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?)/i) ??
     text.match(/\bprize(?:\s+pool)?\s*[:-]\s*((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)/i)
   if (!match) return {}
-  const description = cleanText(match[1])
+  const description = cleanText(match[1]) ?? match[1].trim()
   const currency =
     description.startsWith('₹') || /^INR/i.test(description) ? 'INR' :
     description.startsWith('€') ? 'EUR' :
