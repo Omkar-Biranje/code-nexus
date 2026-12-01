@@ -266,7 +266,8 @@ async function enrichOne(
   prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
-  const pageUrl = choosePageUrl(row)
+  const pageUrls = choosePageUrls(row)
+  const pageUrl = pageUrls[0] ?? null
   const attempts = (prior?.attempts ?? 0) + 1
   await client.from('hackathon_enrichment').upsert({
     hackathon_id: row.id,
@@ -278,7 +279,7 @@ async function enrichOne(
     updated_at: now,
   }, { onConflict: 'hackathon_id' })
 
-  if (!pageUrl) {
+  if (pageUrls.length === 0) {
     await finishEnrichment(client, row.id, {
       status: 'partial',
       attempts,
@@ -292,33 +293,87 @@ async function enrichOne(
   }
 
   try {
-    const parsed = validatePageUrl(pageUrl)
-    const html = await fetchSecureSource({
-      url: parsed.toString(),
-      allowedHosts: [parsed.hostname],
-      kind: 'html',
-      maxBytes: MAX_HTML_BYTES,
-      timeoutMs: 10_000,
-      maxAttempts: 1,
-    }, fetchDependencies)
-    const isDiscoveryPage = normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
-    const facts = extractEventFacts(html, parsed.toString(), isDiscoveryPage)
-    const issues: EnrichmentIssue[] = []
-    if (!facts.title || !titlesMatch(row.title, facts.title)) {
-      issues.push({ code: 'event_title_mismatch', fields: ['title'] })
-      await finishEnrichment(client, row.id, {
-        status: 'needs_review',
-        attempts,
-        pageUrl: parsed.toString(),
-        pageTitle: facts.pageTitle,
-        extracted: safeFacts(facts),
-        fieldSources: {},
-        issues,
-        errorCode: null,
-      })
-      return { id: row.id, title: row.title, status: 'needs_review', updatedFields: [], issues: issues.map((i) => i.code) }
+    const candidateIssues: EnrichmentIssue[] = []
+    let selectedPage: { parsed: URL; facts: EventFacts; isDiscoveryPage: boolean } | null = null
+    let mismatchFacts: EventFacts | null = null
+    let mismatchPageUrl: string | null = null
+    let lastFetchError: unknown = null
+
+    // Try the event-specific page first, then the registration page, then the source's
+    // event-specific record. This stays within the configured exact-host allowlist.
+    for (const candidateUrl of pageUrls) {
+      try {
+        const parsed = validatePageUrl(candidateUrl)
+        const html = await fetchSecureSource({
+          url: parsed.toString(),
+          allowedHosts: [parsed.hostname],
+          kind: 'html',
+          maxBytes: MAX_HTML_BYTES,
+          timeoutMs: 10_000,
+          maxAttempts: 1,
+        }, fetchDependencies)
+        const isDiscoveryPage =
+          normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
+        const facts = extractEventFacts(html, parsed.toString(), isDiscoveryPage)
+
+        if (!facts.title || !titlesMatch(row.title, facts.title)) {
+          mismatchFacts = facts
+          mismatchPageUrl = parsed.toString()
+          candidateIssues.push({
+            code: 'event_title_mismatch',
+            fields: ['title'],
+            detail: parsed.hostname,
+          })
+          continue
+        }
+
+        selectedPage = { parsed, facts, isDiscoveryPage }
+        break
+      } catch (error) {
+        lastFetchError = error
+        const code = error instanceof SafeFetchError ? error.code : 'event_page_fetch_failed'
+        const detail = error instanceof SafeFetchError
+          ? (error.upstreamCode ?? error.message)
+          : 'unexpected_fetch_error'
+        let host = 'unknown_host'
+        try {
+          host = new URL(candidateUrl).hostname
+        } catch {
+          // The URL validator rejects malformed candidates.
+        }
+        candidateIssues.push({
+          code: 'page_candidate_unavailable',
+          detail: `${host}:${code}:${detail}`.slice(0, 240),
+        })
+      }
     }
 
+    if (!selectedPage) {
+      if (mismatchFacts) {
+        await finishEnrichment(client, row.id, {
+          status: 'needs_review',
+          attempts,
+          pageUrl: mismatchPageUrl,
+          pageTitle: mismatchFacts.pageTitle,
+          extracted: safeFacts(mismatchFacts),
+          fieldSources: {},
+          issues: candidateIssues,
+          errorCode: null,
+        })
+        return {
+          id: row.id,
+          title: row.title,
+          status: 'needs_review',
+          updatedFields: [],
+          issues: candidateIssues.map((issue) => issue.code),
+        }
+      }
+      if (lastFetchError) throw lastFetchError
+      throw new Error('event_page_fetch_failed')
+    }
+
+    const { parsed, facts, isDiscoveryPage } = selectedPage
+    const issues: EnrichmentIssue[] = [...candidateIssues]
     if (facts.yearsOnPage.length > 1) {
       issues.push({
         code: 'conflicting_years_on_event_page',
@@ -338,9 +393,10 @@ async function enrichOne(
     applyTextField(patch, fieldSources, 'location', row.location, facts.location, facts.methods.location, parsed.toString())
     applyTextField(patch, fieldSources, 'country', row.country, facts.country, facts.methods.country, parsed.toString())
     applyTextField(patch, fieldSources, 'mode', row.mode, facts.mode, facts.methods.mode, parsed.toString())
-    applyTextField(patch, fieldSources, 'event_start_at', row.event_start_at, facts.eventStartAt, facts.methods.eventStartAt, parsed.toString(), false, false, undefined, issues.length === 0)
-    applyTextField(patch, fieldSources, 'event_end_at', row.event_end_at, facts.eventEndAt, facts.methods.eventEndAt, parsed.toString(), false, false, undefined, issues.length === 0)
-    applyTextField(patch, fieldSources, 'registration_deadline', row.registration_deadline, facts.registrationDeadline, facts.methods.registrationDeadline, parsed.toString(), false, false, undefined, issues.length === 0)
+    const datesAreConsistent = !issues.some((issue) => issue.code === 'conflicting_years_on_event_page')
+    applyTextField(patch, fieldSources, 'event_start_at', row.event_start_at, facts.eventStartAt, facts.methods.eventStartAt, parsed.toString(), false, false, undefined, datesAreConsistent)
+    applyTextField(patch, fieldSources, 'event_end_at', row.event_end_at, facts.eventEndAt, facts.methods.eventEndAt, parsed.toString(), false, false, undefined, datesAreConsistent)
+    applyTextField(patch, fieldSources, 'registration_deadline', row.registration_deadline, facts.registrationDeadline, facts.methods.registrationDeadline, parsed.toString(), false, false, undefined, datesAreConsistent)
 
     if (row.team_size_min == null && facts.teamSizeMin != null) {
       patch.team_size_min = facts.teamSizeMin
@@ -378,7 +434,14 @@ async function enrichOne(
     }
 
     await recordLinkHistory(client, row, patch)
-    const status = issues.length > 0 ? 'needs_review' : Object.keys(patch).length > 0 ? 'succeeded' : 'partial'
+    const requiresReview = issues.some((issue) =>
+      issue.code === 'event_title_mismatch' || issue.code === 'conflicting_years_on_event_page'
+    )
+    const status = requiresReview
+      ? 'needs_review'
+      : Object.keys(patch).length > 0 && issues.length === 0
+        ? 'succeeded'
+        : 'partial'
     await finishEnrichment(client, row.id, {
       status,
       attempts,
@@ -394,7 +457,7 @@ async function enrichOne(
       title: row.title,
       status,
       updatedFields: Object.keys(patch).filter((key) => key !== 'last_updated_at'),
-      issues: issues.map((i) => i.code),
+      issues: issues.map((issue) => issue.code),
     }
   } catch (error) {
     const code = error instanceof SafeFetchError ? error.code : 'event_page_fetch_failed'
@@ -414,14 +477,19 @@ async function enrichOne(
   }
 }
 
-function choosePageUrl(row: HackathonRow): string | null {
-  const candidates = row.source_name === 'Hackalendar'
-    ? [row.official_event_url, row.official_url, row.discovery_source_url, row.registration_url]
-    : [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+function choosePageUrls(row: HackathonRow): string[] {
+  const candidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  const seen = new Set<string>()
+  const result: string[] = []
   for (const value of candidates) {
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (typeof value !== 'string' || !value.trim()) continue
+    const normalized = normalizeUrlForCompare(value.trim())
+    if (seen.has(normalized)) continue
+    seen.add(normalized)
+    result.push(value.trim())
+    if (result.length >= 4) break
   }
-  return null
+  return result
 }
 
 function validatePageUrl(value: string): URL {
@@ -530,6 +598,10 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const eventDescription = readString(event?.description)
   const organizerObject = firstObject(event?.organizer)
   const organizerName = readString(event?.organizer) ?? readString(organizerObject?.name)
+  const structuredOrganizerUrl = safePageLink(
+    readString(organizerObject?.url) ?? readStringArray(organizerObject?.sameAs)[0] ?? null,
+    pageUrl,
+  )
   const place = firstObject(event?.location)
   const address = firstObject(place?.address)
   const location =
@@ -539,13 +611,14 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const country = readString(address?.addressCountry) ?? readString(place?.addressCountry)
   const canonicalHref = readLinkRel(html, 'canonical')
   const ogUrl = readMeta(html, 'og:url')
-  const canonicalUrl = safePageLink(canonicalHref ?? ogUrl ?? readString(event?.url), pageUrl)
+  const pageCanonicalUrl = safePageLink(canonicalHref ?? ogUrl, pageUrl)
+  const jsonEventUrl = safePageLink(readString(event?.url), pageUrl)
   const pageText = htmlToText(html).slice(0, MAX_PAGE_TEXT)
-  const pageYears = [...new Set((pageText.match(/\b20\d{2}\b/g) ?? []).map(Number))].sort((a, b) => a - b)
   const jsonStart = readString(event?.startDate)
   const jsonEnd = readString(event?.endDate)
   const eventStartAt = normalizeIsoDate(jsonStart)
   const eventEndAt = normalizeIsoDate(jsonEnd)
+  const pageYears = extractEventYears(pageText, eventStartAt, eventEndAt)
   const dateYears = pageYears
   const team = extractTeamSize(pageText)
   const prize = extractPrize(pageText)
@@ -554,26 +627,44 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     /\b(register|registration|apply now|application|join hackathon|sign up)\b/i.test(link.text) ||
     /\bregistration\s+link\b/i.test(link.context),
   )
+  const offer = firstObject(event?.offers)
+  const offerUrl = safePageLink(readString(offer?.url), pageUrl)
   const organizerWebsite = links.find((link) =>
-    /\b(organizer website|organiser website|official website|visit website|website|homepage|official site)\b/i.test(link.text),
+    /\b(organizer website|organiser website|official website|visit website|website|homepage|official site)\b/i.test(link.text) &&
+    isLikelyOrganizerWebsite(link.href, pageUrl),
   )
+  const structuredOrganizerWebsite = structuredOrganizerUrl && isLikelyOrganizerWebsite(structuredOrganizerUrl, pageUrl)
+    ? structuredOrganizerUrl
+    : null
+  const externalEventLink = links.find((link) =>
+    /\b(official event|official hackathon|event page|hackathon page)\b/i.test(link.text) &&
+    isExternalPageUrl(link.href, pageUrl),
+  )
+  const canonicalUrl = isDiscoveryPage
+    ? [jsonEventUrl, externalEventLink?.href ?? null].find((value) => value && isExternalPageUrl(value, pageUrl)) ?? null
+    : pageCanonicalUrl ?? jsonEventUrl ?? externalEventLink?.href ?? null
   const eventMode = normalizeMode(readString(event?.eventAttendanceMode), pageText)
   const keywords = readStringArray(event?.keywords) ?? readStringArrayFromText(readMeta(html, 'keywords'))
   const audience = firstObject(event?.audience)
-  const eligibility = readString(event?.audience) ?? readString(audience?.audienceType)
-  const offer = firstObject(event?.offers)
+  const eligibility = readString(event?.audience) ?? readString(audience?.audienceType) ?? extractEligibility(pageText)
   const registrationDeadline = normalizeIsoDate(readString(offer?.validThrough) ?? readString(offer?.availabilityEnds))
   const methods: Record<string, string> = {}
   if (eventDescription || metaDescription) methods.description = eventDescription ? 'jsonld.description' : 'meta.description'
   if (organizerName) methods.organizerName = 'jsonld.organizer'
-  if (organizerWebsite) methods.organizerWebsiteUrl = 'event_page.link'
-  if (canonicalUrl && !isDiscoveryPage) methods.canonicalUrl = canonicalHref ? 'link[rel=canonical]' : ogUrl ? 'og:url' : 'jsonld.url'
-  if (registration) methods.registrationUrl = 'event_page.registration_anchor'
+  if (organizerWebsite || structuredOrganizerWebsite) {
+    methods.organizerWebsiteUrl = structuredOrganizerWebsite ? 'jsonld.organizer.url' : 'event_page.organizer_link'
+  }
+  if (canonicalUrl) {
+    methods.canonicalUrl = isDiscoveryPage
+      ? (jsonEventUrl ? 'jsonld.event.url' : 'event_page.official_event_link')
+      : canonicalHref ? 'link[rel=canonical]' : ogUrl ? 'og:url' : 'jsonld.url'
+  }
+  if (registration || offerUrl) methods.registrationUrl = registration ? 'event_page.registration_anchor' : 'jsonld.offers.url'
   if (eventMode) methods.mode = jsonLd ? 'jsonld.eventAttendanceMode' : 'page_text'
   if (location) methods.location = 'jsonld.location'
   if (country) methods.country = 'jsonld.addressCountry'
   if (keywords.length > 0) methods.themes = 'jsonld.keywords_or_meta'
-  if (eligibility) methods.eligibility = 'jsonld.audience'
+  if (eligibility) methods.eligibility = (readString(event?.audience) || readString(audience?.audienceType)) ? 'jsonld.audience' : 'page_text.eligibility'
   if (team.min != null) methods.teamSizeMin = 'page_text.team_size'
   if (team.max != null) methods.teamSizeMax = 'page_text.team_size'
   if (prize.description) methods.prizeDescription = 'page_text.prize'
@@ -587,9 +678,9 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     title: eventName ?? metaTitle ?? null,
     description: eventDescription ?? metaDescription ?? null,
     organizerName: organizerName ?? null,
-    organizerWebsiteUrl: organizerWebsite ? safePageLink(organizerWebsite.href, pageUrl) : null,
+    organizerWebsiteUrl: structuredOrganizerWebsite ?? (organizerWebsite ? safePageLink(organizerWebsite.href, pageUrl) : null),
     canonicalUrl,
-    registrationUrl: registration ? safePageLink(registration.href, pageUrl) : null,
+    registrationUrl: (registration ? safePageLink(registration.href, pageUrl) : null) ?? offerUrl,
     mode: eventMode,
     location: location ?? null,
     country: country ?? null,
@@ -605,6 +696,66 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     registrationDeadline,
     yearsOnPage: dateYears,
     methods,
+  }
+}
+
+function extractEligibility(text: string): string | null {
+  const patterns = [
+    /\\b(?:eligibility|eligible participants|who can apply|who can participate)\\s*[:\\-–]?\\s*([^.!?]{12,600}[.!?]?)/i,
+    /\\bopen to\\s+([^.!?]{12,600}[.!?]?)/i,
+  ]
+  for (const pattern of patterns) {
+    const match = text.match(pattern)
+    const candidate = match?.[0] ? cleanText(match[0]) : null
+    if (candidate) return candidate.slice(0, 1_000)
+  }
+  return null
+}
+
+function extractEventYears(text: string, startAt: string | null, endAt: string | null): number[] {
+  const years = new Set<number>()
+  for (const dateValue of [startAt, endAt]) {
+    if (!dateValue) continue
+    const year = new Date(dateValue).getUTCFullYear()
+    if (Number.isInteger(year) && year >= 2000 && year <= 2100) years.add(year)
+  }
+
+  const explicitDatePattern = /\\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?[,]?\\s+20\\d{2}\\b|\\b\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]20\\d{2}\\b/gi
+  for (const match of text.matchAll(explicitDatePattern)) {
+    const year = Number(match[0].match(/20\\d{2}/)?.[0])
+    if (Number.isInteger(year)) years.add(year)
+  }
+
+  const contextPattern = /\\b(?:event\\s+dates?|dates?|schedule|registration deadline|application deadline|submission deadline|takes place|event runs)\\b[^.!?]{0,120}\\b(20\\d{2})\\b/gi
+  for (const match of text.matchAll(contextPattern)) {
+    const year = Number(match[1])
+    if (Number.isInteger(year)) years.add(year)
+  }
+  return [...years].sort((a, b) => a - b)
+}
+
+function isExternalPageUrl(value: string, pageUrl: string): boolean {
+  try {
+    return new URL(value).hostname.toLowerCase() !== new URL(pageUrl).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+}
+
+function isLikelyOrganizerWebsite(value: string, pageUrl: string): boolean {
+  const platformHosts = [
+    'hackalendar.com', 'brabble.ai', 'devpost.com', 'devfolio.co', 'unstop.com',
+    'hack2skill.com', 'hack2skill.in', 'lu.ma', 'luma.com', 'ethglobal.com',
+    'mlh.io', 'agorize.com', 'apartresearch.com', 'eventbrite.com',
+    'linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
+    'discord.com', 'github.com',
+  ]
+  try {
+    const hostname = new URL(value).hostname.toLowerCase()
+    if (hostname === new URL(pageUrl).hostname.toLowerCase()) return false
+    return !platformHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
+  } catch {
+    return false
   }
 }
 
@@ -658,15 +809,213 @@ function extractTeamSize(text: string): { min?: number; max?: number } {
 }
 
 function extractPrize(text: string): { description?: string; amount?: number; currency?: string } {
-  const match = text.match(/((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?)/i) ??
-    text.match(/\bprize(?:\s+pool)?\s*[:-]\s*((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)/i)
+  const currencyAmount = '(?:₹|INR\\s?|USD\\s?|US\\$|\\$|€|£)\\s?[\\d,]+(?:\\.\\d{1,2})?|[\\d,]+(?:\\.\\d{1,2})?\\s?(?:INR|USD|EUR|GBP|₹|\\$|€|£)'
+  const patterns = [
+    new RegExp('(' + currencyAmount + ')\\s*(?:in\\s+(?:cash\\s+)?prizes?|prize\\s+pool|cash\\s+prizes?)', 'i'),
+    new RegExp('\\b(?:first\\s+place|1st\\s+place|grand\\s+prize|prize(?:\\s+pool)?)\\s*[:-]\\s*(' + currencyAmount + ')', 'i'),
+    new RegExp('(' + currencyAmount + ')\\s*(?:first\\s+place|1st\\s+place|grand\\s+prize|award)', 'i'),
+  ]
+  const match = patterns.map((pattern) => text.match(pattern)).find(Boolean)
   if (!match) return {}
   const description = cleanText(match[1]) ?? match[1].trim()
   const currency =
     description.startsWith('₹') || /^INR/i.test(description) ? 'INR' :
-    description.startsWith('€') ? 'EUR' :
-    description.startsWith('£') ? 'GBP' : description.startsWith('$') || /^(?:US\$|USD)/i.test(description) ? 'USD' : null
-  const amountMatch = description.match(/[\d,]+(?:\.\d{1,2})?/)
+    description.startsWith('€') || /EUR$/i.test(description) ? 'EUR' :
+    description.startsWith('£') || /GBP$/i.test(description) ? 'GBP' :
+    description.startsWith('
+
+function extractLinks(html: string, pageUrl: string) {
+  const links: Array<{ href: string; text: string; context: string }> = []
+  const pattern = /<a\b[^>]*>[\s\S]*?<\/a>/gi
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(html)) !== null) {
+    const tag = match[0]
+    const href = readAttribute(tag.slice(0, tag.indexOf('>') + 1), 'href')
+    if (!href) continue
+    const safe = safePageLink(href, pageUrl)
+    if (!safe) continue
+    const text = cleanText(tag.replace(/<[^>]*>/g, '')) ?? ''
+    const context = cleanText(html.slice(Math.max(0, match.index - 100), match.index)) ?? ''
+    links.push({ href: safe, text, context })
+  }
+  return links
+}
+
+function safePageLink(value: string | null, pageUrl: string): string | null {
+  if (!value) return null
+  try {
+    const url = new URL(value, pageUrl)
+    if (url.protocol !== 'https:' || url.username || url.password || isSensitiveQuery(url)) return null
+    if (url.port && url.port !== '443') return null
+    url.hash = ''
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
+function isSensitiveQuery(url: URL) {
+  return [...url.searchParams.keys()].some((key) =>
+    /(?:api[_-]?key|access[_-]?token|auth(?:orization)?(?:[_-]?token)?|client[_-]?secret|oauth[_-]?token|password|secret|signature|token)/i.test(key),
+  )
+}
+
+function readMeta(html: string, name: string): string | null {
+  const tags = html.match(/<meta\b[^>]*>/gi) ?? []
+  for (const tag of tags) {
+    const key = readAttribute(tag, 'name') ?? readAttribute(tag, 'property')
+    if (key?.toLowerCase() === name.toLowerCase()) {
+      const content = readAttribute(tag, 'content')
+      if (content) return cleanText(content)
+    }
+  }
+  return null
+}
+
+function readLinkRel(html: string, rel: string): string | null {
+  const tags = html.match(/<link\b[^>]*>/gi) ?? []
+  for (const tag of tags) {
+    if ((readAttribute(tag, 'rel') ?? '').toLowerCase().split(/\s+/).includes(rel.toLowerCase())) {
+      return readAttribute(tag, 'href')
+    }
+  }
+  return null
+}
+
+function readAttribute(tag: string, name: string): string | null {
+  const pattern = new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i")
+  const match = tag.match(pattern)
+  return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : null
+}
+
+function readTagText(html: string, name: string): string | null {
+  const pattern = new RegExp("<" + name + "\\b[^>]*>([\\s\\S]*?)</" + name + ">", "i")
+  const match = html.match(pattern)
+  return match ? cleanText(match[1].replace(/<[^>]*>/g, '')) : null
+}
+
+function htmlToText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' '),
+  )
+}
+
+function cleanText(value: string | null | undefined): string | null {
+  if (!value) return null
+  const cleaned = decodeEntities(value.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+  return cleaned.length > 0 ? cleaned.slice(0, 20_000) : null
+}
+
+function decodeEntities(value: string): string {
+  const named: Record<string, string> = {
+    '&amp;': '&', '&quot;': '"', '&#39;': "'", '&apos;': "'", '&lt;': '<', '&gt;': '>',
+    '&nbsp;': ' ', '&ndash;': '–', '&mdash;': '—', '&rsquo;': '’', '&lsquo;': '‘',
+    '&rdquo;': '”', '&ldquo;': '“', '&euro;': '€', '&pound;': '£',
+  }
+  return value.replace(/&(?:amp|quot|#39|apos|lt|gt|nbsp|ndash|mdash|rsquo|lsquo|rdquo|ldquo|euro|pound);|&#\d+;|&#x[0-9a-f]+;/gi, (entity) => {
+    const key = entity.toLowerCase()
+    if (named[key]) return named[key]
+    if (key.startsWith('&#x')) return String.fromCodePoint(Number.parseInt(key.slice(3, -1), 16))
+    if (key.startsWith('&#')) return String.fromCodePoint(Number.parseInt(key.slice(2, -1), 10))
+    return entity
+  })
+}
+
+function normalizeMode(attendance: string | null | undefined, text: string): 'online' | 'in_person' | 'hybrid' | null {
+  const value = (attendance ?? '').toLowerCase()
+  if (value.includes('online')) return 'online'
+  if (value.includes('offline') || value.includes('inperson')) return 'in_person'
+  if (value.includes('mixed') || value.includes('hybrid')) return 'hybrid'
+  if (/\bonline\s+(?:hackathon|event)\b/i.test(text)) return 'online'
+  if (/\bin[- ]person\s+(?:hackathon|event)\b/i.test(text)) return 'in_person'
+  return null
+}
+
+function normalizeIsoDate(value: string | null | undefined): string | null {
+  if (!value) return null
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return null
+  return date.toISOString()
+}
+
+function readString(value: unknown): string | null {
+  if (typeof value === 'string' && value.trim()) return cleanText(value)
+  if (typeof value === 'number') return String(value)
+  return null
+}
+
+function readStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(readString).filter((item): item is string => Boolean(item)).slice(0, 30)
+  const scalar = readString(value)
+  return scalar ? scalar.split(/[,;|]/).map((item) => item.trim()).filter(Boolean).slice(0, 30) : []
+}
+
+function readStringArrayFromText(value: string | null): string[] {
+  return value ? value.split(/[,;|]/).map((item) => cleanText(item)).filter((item): item is string => Boolean(item)).slice(0, 20) : []
+}
+
+function firstObject(value: unknown): Record<string, unknown> | null {
+  if (Array.isArray(value)) return value.length > 0 && isRecord(value[0]) ? value[0] : null
+  return isRecord(value) ? value : null
+}
+
+function titlesMatch(a: string, b: string): boolean {
+  const left = normalizeTitle(a)
+  const right = normalizeTitle(b)
+  if (!left || !right) return false
+  if (left === right || left.includes(right) || right.includes(left)) return true
+  const leftTokens = new Set(left.split(' '))
+  const rightTokens = new Set(right.split(' '))
+  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length
+  return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.7
+}
+
+function normalizeTitle(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function normalizeUrlForCompare(value: string): string {
+  try {
+    const url = new URL(value)
+    return url.origin + url.pathname.replace(/\/+$/, '')
+  } catch {
+    return value.trim()
+  }
+}
+
+function safeFacts(facts: EventFacts): Record<string, unknown> {
+  return {
+    ...facts,
+    yearsOnPage: facts.yearsOnPage,
+    methods: facts.methods,
+  }
+}
+
+function isBlank(value: unknown): boolean {
+  return typeof value !== 'string' || value.trim().length === 0
+}
+
+function hasArrayValues(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0
+}
+
+function parseHackathonIds(value: unknown): string[] | null {
+  if (value === undefined) return null
+  if (!Array.isArray(value) || value.length === 0 || value.length > 20) return null
+  return value.every((item) => typeof item === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item))
+    ? value
+    : null
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+) || /^(?:US\\$|USD)/i.test(description) || /USD$/i.test(description) ? 'USD' : null
+  const amountMatch = description.match(/[\\d,]+(?:\\.\\d{1,2})?/)
   const amount = amountMatch ? Number(amountMatch[0].replace(/,/g, '')) : NaN
   return {
     description,
