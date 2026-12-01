@@ -454,6 +454,37 @@ describe('Brabble curated API adapter', () => {
     expect(second.country).toBeNull()
   })
 
+  it('ignores Brabble money values that exceed the database numeric range', async () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async () => ({
+        refreshedAt: new Date().toISOString(),
+        total: 1,
+        offset: 0,
+        listings: [{
+          ...competition,
+          id: 'credit-prize-1',
+          title: 'Credits Prize Hackathon',
+          url: 'https://example.org/credits-prize',
+          shareUrl: 'https://brabble.ai/s/credit-prize-1',
+          prize: { label: 'Upto $100 Credits', inr: 88_000_000_000 },
+          fee: '₹10,000,000,000',
+        }],
+      }),
+    })
+
+    const discovered = await adapter.discover()
+    const normalized = adapter.normalize(discovered.events[0]!)
+
+    expect(normalized.prizeDescription).toBe('Upto $100 Credits')
+    expect(normalized.prizeAmount).toBeNull()
+    expect(normalized.entryFee).toBeNull()
+  })
+
   it('does not reinterpret a contest start deadline as a registration deadline', async () => {
     const adapter = new BrabbleJsonApiAdapter({
       name: 'Brabble.ai',
