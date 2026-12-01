@@ -28,6 +28,12 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
     ? hackathon.organizer_website_url
     : null
   const registrationLink = isSafeExternalHttpUrl(hackathon.registration_url) ? hackathon.registration_url : null
+  const eventAndRegistrationSame = Boolean(eventInfoLink && registrationLink && eventInfoLink === registrationLink)
+  const registrationLinkLabel = eventAndRegistrationSame
+    ? 'Event page / registration'
+    : hackathon.registration_url_verified_at
+      ? 'Registration link'
+      : 'Registration destination (unverified)'
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
