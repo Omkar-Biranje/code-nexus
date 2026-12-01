@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import MainLayout from '../components/layout/MainLayout'
+import RequireAuth from './RequireAuth'
 import AdminDashboardPage from '../pages/AdminDashboardPage'
 import ComparePage from '../pages/ComparePage'
 import DashboardPage from '../pages/DashboardPage'
@@ -23,11 +24,13 @@ function AppRoutes() {
         <Route path="compare" element={<ComparePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="teams" element={<TeamFinderPage />} />
-        <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
-        <Route path="organizer" element={<OrganizerDashboardPage />} />
-        <Route path="admin" element={<AdminDashboardPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="teams" element={<TeamFinderPage />} />
+          <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
+          <Route path="organizer" element={<OrganizerDashboardPage />} />
+          <Route path="admin" element={<AdminDashboardPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
