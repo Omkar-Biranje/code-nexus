@@ -383,10 +383,17 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const prizeLabel = cleanListingText(asString(prize.label))
     const prizeInr = safeDatabaseMoney(asNumber(prize.inr))
     const registrationUrl = toHttpsUrl(organiserUrl)
+    const sourceDescription = cleanBrabbleDescription(asString(p.description))
+    const metadataSummary = buildBrabbleMetadataSummary(p)
+    const eligibilityTags = asStringArray(p.eligibility) ?? []
+    const audienceTags = eligibilityTags.filter(isBrabbleAudienceTag)
+    const difficultyTag = eligibilityTags.find((tag) => /\b(beginner|intermediate|advanced)\b/i.test(tag))
+    const topicTags = eligibilityTags.filter((tag) => !audienceTags.includes(tag) && tag !== difficultyTag)
 
     return normalizeEvent({
       title: asString(p.title) ?? raw.title,
-      description: cleanListingText(asString(p.description)),
+      description: sourceDescription ?? metadataSummary ?? null,
+      descriptionSource: sourceDescription ? 'source_listing' : metadataSummary ? 'metadata_summary' : null,
       organizerName: cleanListingText(asString(p.organiser)),
       // Brabble documents the URL as the outbound organiser/platform page, not its own share page.
       officialUrl: registrationUrl,
@@ -399,9 +406,11 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
       sourceUrl: this.apiUrl,
       sourceRecordId: raw.sourceRecordId,
       mode: normalizeEventMode(asString(p.mode)),
-      location: cleanListingText(asString(p.city)),
+      location: normalizeBrabbleLocation(asString(p.city)),
       country: resolveBrabbleCountry(p, asString(p.city)),
-      eligibility: asStringArray(p.eligibility)?.join('; '),
+      themes: topicTags.length > 0 ? topicTags : undefined,
+      difficulty: difficultyTag,
+      eligibility: audienceTags.length > 0 ? audienceTags.join('; ') : undefined,
       teamSizeMin: team.min,
       teamSizeMax: team.max,
       prizeDescription: prizeLabel,
@@ -507,8 +516,23 @@ function resolveBrabbleCountry(
 
 function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: number } {
   if (!value) return {}
-  if (/^(individual|solo|single participant)$/i.test(value.trim())) return { min: 1, max: 1 }
-  const range = value.match(/^\s*(\d+)\s*(?:-|–|to)\s*(\d+)\s*$/i)
+  const cleaned = value.trim()
+  if (/^(individual|solo|single participant)$/i.test(cleaned)) return { min: 1, max: 1 }
+
+  const soloOrTeams = cleaned.match(/solo\s+or\s+teams?\s+of\s+up\s+to\s+(\d{1,2})/i)
+  const upTo = cleaned.match(/(?:up\s+to|at\s+most|maximum\s+of|max\.?\s*)(\d{1,2})/i)
+  if (soloOrTeams || upTo) {
+    const max = Number((soloOrTeams ?? upTo)![1])
+    return Number.isInteger(max) && max >= 1 && max <= 100 ? { min: 1, max } : {}
+  }
+
+  const single = cleaned.match(/^(\d{1,2})$/)
+  if (single) {
+    const size = Number(single[1])
+    return size >= 1 && size <= 100 ? { min: size, max: size } : {}
+  }
+
+  const range = cleaned.match(/^\s*(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:members|people|participants|persons)?\s*$/i)
   if (!range) return {}
   const min = Number(range[1])
   const max = Number(range[2])
@@ -516,7 +540,53 @@ function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: 
   return { min, max }
 }
 
-function parseBrabbleFee(value: string | undefined): { amount?: number; currency?: string } {
+function cleanBrabbleDescription(value: string | undefined): string | undefined {
+  const cleaned = cleanListingText(value)
+  if (!cleaned || cleaned.length < 45) return undefined
+  if (/(?:via\s+(?:unstop|devpost|hack2skill|brabble)|register before the deadline|free to browse|no account|put it in your calendar)/i.test(cleaned)) return undefined
+  return cleaned
+}
+
+function normalizeBrabbleLocation(value: string | undefined): string | undefined {
+  const cleaned = cleanListingText(value)
+  if (!cleaned) return undefined
+  if (/^(?:remote|online|virtual|worldwide|global)$/i.test(cleaned)) return undefined
+  if (/^[a-z][a-z0-9-]*20\d{2}$/i.test(cleaned.replace(/\s+/g, ''))) return undefined
+  return cleaned
+}
+
+function isBrabbleAudienceTag(value: string): boolean {
+  return /\b(?:open to|students?|professionals?|school|college|university|undergraduates?|graduates?|developers?|anyone|everyone|ages?\s+\d|women|female|male|residents?|citizens?|high school|teams? only|individuals? only)\b/i.test(value)
+}
+
+function buildBrabbleMetadataSummary(payload: Record<string, unknown>): string | undefined {
+  const lines = [
+    'Metadata overview: Brabble.ai does not provide a full organiser-written event brief in this listing. The points below are limited to information supplied by the source.',
+  ]
+  const organizer = cleanListingText(asString(payload.organiser))
+  const platform = cleanListingText(asString(payload.platform))
+  const mode = normalizeEventMode(asString(payload.mode))
+  const location = normalizeBrabbleLocation(asString(payload.city))
+  const team = cleanListingText(asString(payload.team))
+  const prize = isRecord(payload.prize) ? payload.prize : {}
+  const prizeLabel = cleanListingText(asString(prize.label))
+  const fee = cleanListingText(asString(payload.fee))
+  const tags = asStringArray(payload.eligibility)?.filter((tag) => cleanListingText(tag)) ?? []
+
+  if (organizer) lines.push(`Organizer: ${organizer}`)
+  if (platform) lines.push(`Listed on: ${platform}`)
+  if (mode) lines.push(`Format: ${mode === 'online' ? 'Online' : mode === 'in_person' ? 'In person' : mode === 'hybrid' ? 'Hybrid' : 'Unknown'}`)
+  if (location) lines.push(`Location or venue: ${location}`)
+  if (team) lines.push(`Team requirement shown by the source: ${team}`)
+  if (prizeLabel) lines.push(`Prize shown by the source: ${prizeLabel}`)
+  if (!prizeLabel && asNumber(prize.inr) != null) lines.push(`Prize amount shown by the source: ₹${asNumber(prize.inr)!.toLocaleString('en-IN')}`)
+  if (fee) lines.push(`Entry fee shown by the source: ${fee}`)
+  if (tags.length > 0) lines.push(`Source tags: ${tags.join(', ')}`)
+
+  return lines.length > 1 ? lines.join('\n') : undefined
+}
+
+function parseBrabbleFee(function parseBrabbleFee(value: string | undefined): { amount?: number; currency?: string } {
   if (!value) return {}
   if (/^free$/i.test(value.trim())) return { amount: 0, currency: 'INR' }
   const match = value.match(/^\s*(?:₹|INR\s*)\s*([\d,]+(?:\.\d+)?)\s*$/i)
