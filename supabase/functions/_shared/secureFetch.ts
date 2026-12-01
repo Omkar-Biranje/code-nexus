@@ -26,6 +26,7 @@ export interface PinnedEgressRequest {
   timeoutMs: number
   accept: string
   authorization?: string
+  redirect?: 'error' | 'same_host'
 }
 
 export type PinnedEgressFetch = (
@@ -63,7 +64,7 @@ export function createPinnedEgressProxyFetch(
         timeoutMs: request.timeoutMs,
         accept: request.accept,
         authorization: request.authorization,
-        redirect: 'error',
+        redirect: request.redirect ?? 'error',
       }),
     })
 }
@@ -226,6 +227,7 @@ async function fetchOnce(
         timeoutMs: dependencies.timeoutMs,
         accept: headers.get('accept') ?? '',
         authorization: headers.get('authorization') ?? undefined,
+        redirect: options.kind === 'html' ? 'same_host' : 'error',
       },
       controller.signal,
     )
