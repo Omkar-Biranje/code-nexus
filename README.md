@@ -25,7 +25,7 @@ The Supabase ingestion pipeline contains source adapters for:
 
 Every imported record keeps its source and discovery link. Brabble listings also require visible attribution and a link to its listing page. The participant is sent to the outbound organiser/platform page; CODE NEXUS does not collect registrations on behalf of an external source.
 
-Sources are disabled by default. Before any source is enabled, its documented access requirements and terms must be reviewed, its API credentials stored only as server-side secrets, and its end-to-end ingestion verified in staging. The ingestion engine also requires the separately deployed, tested pinned-egress proxy. A source adapter existing in the repository does not mean that source is live.
+Source registrations are disabled by default in migrations. Enabling a source is environment-specific: its documented access requirements and terms must be reviewed, credentials stored only as server-side secrets, and the complete ingestion path verified in staging. As of 2 December 2026, Brabble.ai and Hackalendar are enabled in the staging project only. Production has not been changed. A source adapter existing in the repository does not, by itself, mean that the source is live.
 
 Direct crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll are not enabled. Do not bypass platform access controls or invent API integrations. Add additional sources only through documented, permitted APIs or feeds.
 
@@ -35,7 +35,7 @@ A standalone Go proxy is included in `egress-proxy/`. It applies exact source-ho
 
 A Render Blueprint is included at the repository root as `render.yaml`. It provisions only the proxy service on the Free plan; it does not create or modify Supabase resources. Follow `egress-proxy/README.md` to create it and copy the generated token into the staging Supabase Function secrets.
 
-Render's free Web Services sleep after 15 minutes idle and can take about a minute to wake. Use this Blueprint only for manual staging verification, not for production availability or scheduled ingestion. Keep all sources disabled until the staging end-to-end test succeeds. [Render free service limitations](https://render.com/docs/free).
+Render's free Web Services sleep after 15 minutes idle and can take about a minute to wake; this is not a production availability guarantee. The staging discovery path has been exercised with a controlled refresh, but coverage, new-event creation and direct registration-link quality still require validation. [Render free service limitations](https://render.com/docs/free).
 
 ## Run the frontend
 
@@ -50,7 +50,7 @@ The browser must contain only the public anon key. Service-role credentials, sou
 
 ## Current deployment status
 
-The repository contains the ingestion migrations, Edge Functions and source adapters. The Brabble source migration registers the source as disabled; no Brabble API key is committed or stored in the database. The production Supabase project has not been modified by this feature branch. No statement that ingestion is live should be made until staging and production deployments have been independently verified.
+As of 2 December 2026, the staging Supabase project has Brabble.ai and Hackalendar enabled, with active hourly source refresh/ingestion, five-minute enrichment and daily expiry schedules. Four Edge Functions are active; `enrich-events` is deployed as version 19. A controlled staging refresh returned HTTP 200 and processed 407 source records (395 Brabble.ai and 12 Hackalendar): 357 existing records were updated, 50 were routed for review, and zero failed. That run created no new event rows, so new-event insertion still needs a separate test. Staging contains incomplete event details and many registration URLs still duplicate event pages. Production has not been modified, the frontend is not confirmed as publicly deployed, and draft PR #3 remains unmerged. See `docs/DEVELOPMENT_STATUS_2026-12-02.md` for the complete verified status.
 
 ## Project documentation
 
@@ -59,3 +59,4 @@ The repository contains the ingestion migrations, Edge Functions and source adap
 - `docs/BUILD_PLAN.md` — phased implementation plan.
 - `supabase/PHASE5B_DEPLOYMENT.md` — ingestion, source policy and safe deployment requirements.
 - `CONTEXT.md` — current decisions and validation state.
+- `docs/DEVELOPMENT_STATUS_2026-12-02.md` — verified staging, CI, test results and next tasks as of 2 December 2026.
