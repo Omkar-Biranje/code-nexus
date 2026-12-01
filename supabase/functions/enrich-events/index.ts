@@ -26,6 +26,8 @@ type HackathonRow = Record<string, unknown> & {
   source_name: string | null
 }
 
+type ServiceClient = ReturnType<typeof createClient<any>>
+
 type EnrichmentIssue = { code: string; fields?: string[]; detail?: string }
 
 type EventFacts = {
@@ -169,7 +171,7 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
   return addresses
 }
 
-async function loadEnrichmentState(client: ReturnType<typeof createClient>) {
+async function loadEnrichmentState(client: ServiceClient) {
   const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
@@ -181,7 +183,7 @@ async function loadEnrichmentState(client: ReturnType<typeof createClient>) {
 }
 
 async function loadCandidates(
-  client: ReturnType<typeof createClient>,
+  client: ServiceClient,
   limit: number,
   hackathonIds: string[] | null,
   existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>,
@@ -257,7 +259,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 }
 
 async function enrichOne(
-  client: ReturnType<typeof createClient>,
+  client: ServiceClient,
   row: HackathonRow,
   prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number },
 ): Promise<Record<string, unknown>> {
@@ -458,7 +460,7 @@ function sourceEvidence(url: string, method?: string) {
   return { url, method: method ?? 'event_page', retrievedAt: new Date().toISOString() }
 }
 
-async function recordLinkHistory(client: ReturnType<typeof createClient>, row: HackathonRow, patch: Record<string, unknown>) {
+async function recordLinkHistory(client: ServiceClient, row: HackathonRow, patch: Record<string, unknown>) {
   const mappings = [
     ['official_event_url', row.official_event_url],
     ['organizer_website_url', row.organizer_website_url],
@@ -480,7 +482,7 @@ async function recordLinkHistory(client: ReturnType<typeof createClient>, row: H
 }
 
 async function finishEnrichment(
-  client: ReturnType<typeof createClient>,
+  client: ServiceClient,
   hackathonId: string,
   input: {
     status: string
@@ -674,8 +676,8 @@ function extractLinks(html: string, pageUrl: string) {
     if (!href) continue
     const safe = safePageLink(href, pageUrl)
     if (!safe) continue
-    const text = cleanText(tag.replace(/<[^>]*>/g, ''))
-    const context = cleanText(html.slice(Math.max(0, match.index - 100), match.index))
+    const text = cleanText(tag.replace(/<[^>]*>/g, '')) ?? ''
+    const context = cleanText(html.slice(Math.max(0, match.index - 100), match.index)) ?? ''
     links.push({ href: safe, text, context })
   }
   return links
