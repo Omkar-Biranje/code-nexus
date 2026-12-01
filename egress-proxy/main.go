@@ -54,6 +54,7 @@ type proxyConfig struct {
 	rootCAs        *tls.Config
 	isPublicIP     func(net.IP) bool
 	testDialPort   string
+	allowSameHostRedirects bool
 }
 
 type hostRateState struct {
@@ -93,6 +94,7 @@ func main() {
 		resolver:       net.DefaultResolver,
 		minHostSpacing: time.Second,
 		maxConcurrent:  8,
+		allowSameHostRedirects: strings.EqualFold(strings.TrimSpace(os.Getenv("EGRESS_ALLOW_SAME_HOST_REDIRECTS")), "true"),
 	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", p.healthHandler)
@@ -214,8 +216,10 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 		Transport: transport,
 		Timeout:   time.Duration(input.TimeoutMS) * time.Millisecond,
 		CheckRedirect: func(next *http.Request, via []*http.Request) error {
-			if input.Redirect != "same_host" || len(via) >= 4 ||
-				next.URL.Scheme != "https" || normalizeHost(next.URL.Hostname()) != host {
+			if !p.config.allowSameHostRedirects || input.Redirect != "same_host" || len(via) >= 4 ||
+				next.URL.Scheme != "https" || normalizeHost(next.URL.Hostname()) != host ||
+				next.URL.User != nil || (next.URL.Port() != "" && next.URL.Port() != "443") ||
+				next.URL.Fragment != "" || hasSensitiveQueryKey(next.URL.Query()) {
 				return http.ErrUseLastResponse
 			}
 			return nil
