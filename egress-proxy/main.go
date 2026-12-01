@@ -213,8 +213,12 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 	client := &http.Client{
 		Transport: transport,
 		Timeout:   time.Duration(input.TimeoutMS) * time.Millisecond,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
+		CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if input.Redirect != "same_host" || len(via) >= 4 ||
+				next.URL.Scheme != "https" || normalizeHost(next.URL.Hostname()) != host {
+				return http.ErrUseLastResponse
+			}
+			return nil
 		},
 	}
 
@@ -281,8 +285,8 @@ func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{})
 	if input.TimeoutMS < 1000 || time.Duration(input.TimeoutMS)*time.Millisecond > maxTimeout {
 		return nil, "", errors.New("timeout is outside the allowed range")
 	}
-	if input.Redirect != "" && input.Redirect != "error" {
-		return nil, "", errors.New("redirects must be rejected")
+	if input.Redirect != "" && input.Redirect != "error" && input.Redirect != "same_host" {
+		return nil, "", errors.New("unsupported redirect mode")
 	}
 	if len(input.Authorization) > maxAuthorizationLength ||
 		(input.Authorization != "" && !strings.HasPrefix(input.Authorization, "Bearer ")) ||
