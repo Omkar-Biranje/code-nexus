@@ -75,7 +75,8 @@ set description = summaries.summary,
     last_updated_at = now()
 from summaries
 where h.id = summaries.id
-  and summaries.summary is not null;
+  and summaries.summary is not null
+  and nullif(trim(h.description), '') is null;
 
 comment on column public.hackathons.description_source is
   'Provenance for the description: source_listing, metadata_summary, or enriched_page. Metadata summaries are explicitly labelled and can be replaced by event-page extraction.';
