@@ -387,7 +387,7 @@ async function enrichOne(
     applyTextField(patch, fieldSources, 'description', row.description, facts.description, facts.methods.description, parsed.toString())
     applyTextField(patch, fieldSources, 'organizer_name', row.organizer_name, facts.organizerName, facts.methods.organizerName, parsed.toString(), true)
     applyTextField(patch, fieldSources, 'organizer_website_url', row.organizer_website_url, facts.organizerWebsiteUrl, facts.methods.organizerWebsiteUrl, parsed.toString())
-    applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, isDiscoveryPage ? null : facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
+    applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
     applyTextField(patch, fieldSources, 'registration_url', row.registration_url, facts.registrationUrl, facts.methods.registrationUrl, parsed.toString(), false, true, pageUrl)
     applyTextField(patch, fieldSources, 'eligibility', row.eligibility, facts.eligibility, facts.methods.eligibility, parsed.toString())
     applyTextField(patch, fieldSources, 'location', row.location, facts.location, facts.methods.location, parsed.toString())
