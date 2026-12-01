@@ -586,7 +586,7 @@ function buildBrabbleMetadataSummary(payload: Record<string, unknown>): string |
   return lines.length > 1 ? lines.join('\n') : undefined
 }
 
-function parseBrabbleFee(function parseBrabbleFee(value: string | undefined): { amount?: number; currency?: string } {
+function parseBrabbleFee(value: string | undefined): { amount?: number; currency?: string } {
   if (!value) return {}
   if (/^free$/i.test(value.trim())) return { amount: 0, currency: 'INR' }
   const match = value.match(/^\s*(?:₹|INR\s*)\s*([\d,]+(?:\.\d+)?)\s*$/i)
