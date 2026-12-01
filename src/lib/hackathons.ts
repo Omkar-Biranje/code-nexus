@@ -13,7 +13,7 @@ export interface HackathonDataResult<T> {
 }
 
 const HACKATHON_SELECT = `
-  id, title, slug, description, organizer_name, official_url, organizer_website_url,
+  id, title, slug, description, description_source, organizer_name, official_url, organizer_website_url,
   official_event_url, discovery_source_url, registration_url, registration_host_type,
   registration_host_name, event_origin, is_cancelled,
   source_name, source_url, source_record_id, mode, location, country,
