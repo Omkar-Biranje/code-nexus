@@ -18,6 +18,7 @@ import {
   NOT_SPECIFIED,
 } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
+import { getHackathonDetailsToConfirm } from '../lib/hackathonCompleteness'
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not_configured' | 'not_found'
 
@@ -110,14 +111,9 @@ function HackathonDetailsPage() {
         ? 'Description supplied by the source listing'
         : 'Event description'
 
-  const hasIncompleteDetails = Boolean(
-    record &&
-    (record.description_source === 'metadata_summary' ||
-      !record.description ||
-      !record.eligibility ||
-      record.team_size_min == null ||
-      record.team_size_max == null ||
-      !record.prize_description),
+  const detailsToConfirm = useMemo(
+    () => (record ? getHackathonDetailsToConfirm(record) : []),
+    [record],
   )
 
   if (state === 'loading') {
@@ -230,10 +226,32 @@ function HackathonDetailsPage() {
           ) : null}
         </section>
 
-        {hasIncompleteDetails ? (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-            Some event details are not available from the source. Confirm eligibility, team size, prizes and current deadlines on the official event page before registering.
-          </p>
+        {detailsToConfirm.length > 0 ? (
+          <section
+            className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6"
+            aria-labelledby="details-to-confirm-heading"
+            role="note"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="details-to-confirm-heading" className="text-base font-semibold text-amber-950">
+                Check these details before applying
+              </h2>
+              <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                {detailsToConfirm.length} {detailsToConfirm.length === 1 ? 'item' : 'items'} to confirm
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-amber-900">
+              The source did not provide enough evidence for the following information. Check the event organiser’s page before making a registration decision.
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {detailsToConfirm.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm leading-6 text-amber-950">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
