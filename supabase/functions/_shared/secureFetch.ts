@@ -94,14 +94,17 @@ export function createHostRateLimiter(
 
 export class SafeFetchError extends Error {
   readonly code: 'invalid_url' | 'blocked_host' | 'redirect' | 'http_status' | 'content_type' | 'too_large' | 'timeout' | 'invalid_body'
+  readonly upstreamCode?: string
 
   constructor(
     code: SafeFetchError['code'],
     message: string,
+    upstreamCode?: string,
   ) {
     super(message)
     this.name = 'SafeFetchError'
     this.code = code
+    this.upstreamCode = upstreamCode
   }
 }
 
@@ -231,8 +234,17 @@ async function fetchOnce(
       throw new SafeFetchError('redirect', 'Source redirects are not permitted.')
     }
     if (!response.ok) {
-      await response.body?.cancel()
-      throw new SafeFetchError('http_status', `HTTP ${response.status}`)
+      let upstreamCode: string | undefined
+      try {
+        const body = await response.text()
+        const parsed = JSON.parse(body) as { error?: unknown }
+        if (typeof parsed.error === 'string' && /^[a-z0-9_]{1,80}$/.test(parsed.error)) {
+          upstreamCode = parsed.error
+        }
+      } catch {
+        // Keep proxy response bodies out of logs; retain only a known error code.
+      }
+      throw new SafeFetchError('http_status', `HTTP ${response.status}`, upstreamCode)
     }
     if (!hasExpectedContentType(response.headers.get('content-type'), options.kind)) {
       await response.body?.cancel()
