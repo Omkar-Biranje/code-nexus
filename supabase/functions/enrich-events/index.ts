@@ -243,9 +243,14 @@ function shouldSkip(prior?: { status: string; attempted_at: string | null; enric
 function hasEnrichmentGaps(row: HackathonRow): boolean {
   return (
     isBlank(row.description) ||
+    isBlank(row.organizer_name) ||
     isBlank(row.organizer_website_url) ||
     isBlank(row.official_event_url) ||
+    isBlank(row.registration_url) ||
+    isBlank(row.registration_deadline) ||
     isBlank(row.country) ||
+    isBlank(row.location) ||
+    isBlank(row.mode) ||
     isBlank(row.eligibility) ||
     isBlank(row.registration_start_at) ||
     isBlank(row.event_start_at) ||
