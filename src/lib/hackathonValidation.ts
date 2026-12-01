@@ -55,11 +55,17 @@ export function normalizeOrganizerName(name: string | null | undefined): string 
   if (!normalized) return null
 
   // Treat source placeholders as missing data; they must not boost confidence or match identities.
-  const placeholder = normalized.toLocaleLowerCase().replace(/[.\\s_-]+/g, '')
-  if (new Set(['na', 'none', 'null', 'unknown', 'tbd', 'tba', 'notavailable', 'notdisclosed', 'undisclosed', 'notspecified']).has(placeholder)) {
-    return null
-  }
-  if (/^(?:to be announced|to be decided|organizer tbd)$/i.test(normalized)) return null
+  const placeholder = normalized.toLocaleLowerCase()
+    .replaceAll(' ', '')
+    .replaceAll('.', '')
+    .replaceAll('/', '')
+    .replaceAll('_', '')
+    .replaceAll('-', '')
+  if (new Set([
+    'na', 'none', 'null', 'unknown', 'tbd', 'tba',
+    'notavailable', 'notdisclosed', 'undisclosed', 'notspecified',
+    'tobeannounced', 'tobedecided', 'organizertbd',
+  ]).has(placeholder)) return null
   return normalized
 }
 
