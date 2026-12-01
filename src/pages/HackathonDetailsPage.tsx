@@ -86,6 +86,20 @@ function HackathonDetailsPage() {
     [record],
   )
 
+  const discoverySourceLink = useMemo(
+    () => (record && isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : null),
+    [record],
+  )
+
+  const hasIncompleteDetails = Boolean(
+    record &&
+    (!record.description ||
+      !record.eligibility ||
+      record.team_size_min == null ||
+      record.team_size_max == null ||
+      !record.prize_description),
+  )
+
   if (state === 'loading') {
     return (
       <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -188,6 +202,12 @@ function HackathonDetailsPage() {
 
         <p className="mt-6 text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
 
+        {hasIncompleteDetails ? (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+            Some event details are not available from the source. Confirm eligibility, team size, prizes and current deadlines on the official event page before registering.
+          </p>
+        ) : null}
+
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
             <DetailRow label="Mode" value={formatMode(record.mode)} />
@@ -218,6 +238,17 @@ function HackathonDetailsPage() {
 
           <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
             <DetailRow label="Discovered via" value={displayText(record.source_name)} />
+            <DetailRow label="Original listing" value={discoverySourceLink ?? NOT_SPECIFIED} isLink />
+            <DetailRow
+              label="Registration link verification"
+              value={
+                record.registration_url
+                  ? record.registration_url_verified_at
+                    ? formatDateTime(record.registration_url_verified_at)
+                    : 'Not independently verified'
+                  : NOT_SPECIFIED
+              }
+            />
             <DetailRow label="Registration host" value={displayText(record.registration_host_name)} />
             <DetailRow label="Registration host type" value={displayText(record.registration_host_type)} />
             <DetailRow label="Verification status" value={formatVerificationStatus(record.verification_status)} />
