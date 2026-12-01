@@ -29,6 +29,7 @@ function makeRecord(overrides: Partial<HackathonRecord>): HackathonRecord {
     title: 'Hackathon',
     slug: null,
     description: null,
+    description_source: null,
     organizer_name: null,
     official_url: null,
     organizer_website_url: null,
