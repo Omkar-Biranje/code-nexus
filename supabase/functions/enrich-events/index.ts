@@ -9,6 +9,7 @@ import {
   readJsonRequest,
 } from '../_shared/http.ts'
 import {
+  isGenericAccountRegistrationUrl,
   registrationUrlMatchesFetchedPage,
   resolveRegistrationUrlVerifiedAt,
   sameHttpsPageUrl,
@@ -453,10 +454,14 @@ async function enrichOne(
     const finalRegistrationUrl =
       typeof patch.registration_url === 'string' ? patch.registration_url : row.registration_url
     const registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
-    let fetchedRegistrationPageUrl: string | null = registrationUrlMatchesFetchedPage(
-      finalRegistrationUrl,
-      parsed.toString(),
-      row.discovery_source_url,
+    let fetchedRegistrationPageUrl: string | null = (
+      facts.registrationUrl &&
+      sameHttpsPageUrl(facts.registrationUrl, finalRegistrationUrl) &&
+      registrationUrlMatchesFetchedPage(
+        finalRegistrationUrl,
+        parsed.toString(),
+        row.discovery_source_url,
+      )
     ) ? parsed.toString() : null
     const existingRegistrationVerifiedAt =
       typeof row.registration_url_verified_at === 'string' ? row.registration_url_verified_at : null
@@ -725,11 +730,15 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const prize = extractPrize(detailText)
   const links = extractLinks(html, pageUrl)
   const registration = links.find((link) =>
-    /\b(register|registration|apply now|application|join hackathon|sign up)\b/i.test(link.text) ||
-    /\bregistration\s+link\b/i.test(link.context),
+    (
+      /\b(register|registration|apply now|application|join hackathon|sign up)\b/i.test(link.text) ||
+      /\bregistration\s+link\b/i.test(link.context)
+    ) &&
+    !isGenericAccountRegistrationUrl(link.href)
   )
   const offer = firstObject(event?.offers)
-  const offerUrl = safePageLink(readString(offer?.url), pageUrl)
+  const rawOfferUrl = safePageLink(readString(offer?.url), pageUrl)
+  const offerUrl = rawOfferUrl && !isGenericAccountRegistrationUrl(rawOfferUrl) ? rawOfferUrl : null
   const organizerWebsite = links.find((link) =>
     /\b(organizer website|organiser website|official website|visit website|website|homepage|official site)\b/i.test(link.text) &&
     isLikelyOrganizerWebsite(link.href, pageUrl),
