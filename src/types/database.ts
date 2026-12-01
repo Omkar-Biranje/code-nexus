@@ -30,6 +30,7 @@ export type Database = {
           title: string
           slug: string | null
           description: string | null
+          description_source: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
           organizer_name: string | null
           official_url: string | null
           organizer_website_url: string | null
@@ -80,6 +81,7 @@ export type Database = {
           title: string
           slug?: string | null
           description?: string | null
+          description_source?: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
           organizer_name?: string | null
           official_url?: string | null
           organizer_website_url?: string | null
