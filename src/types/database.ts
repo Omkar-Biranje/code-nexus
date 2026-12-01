@@ -525,12 +525,6 @@ export type Database = {
             referencedRelation: "hackathons"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "event_link_history_actor_user_id_fkey"
-            columns: ["actor_user_id"]
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
         ]
       }
       saved_hackathons: {
