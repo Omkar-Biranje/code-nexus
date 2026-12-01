@@ -344,7 +344,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const fee = parseBrabbleFee(asString(p.fee))
     const prize = isRecord(p.prize) ? p.prize : {}
     const prizeLabel = cleanListingText(asString(prize.label))
-    const prizeInr = asNumber(prize.inr)
+    const prizeInr = safeDatabaseMoney(asNumber(prize.inr))
     const registrationUrl = toHttpsUrl(organiserUrl)
 
     return normalizeEvent({
@@ -418,7 +418,15 @@ function parseBrabbleFee(value: string | undefined): { amount?: number; currency
   const match = value.match(/^\s*(?:₹|INR\s*)\s*([\d,]+(?:\.\d+)?)\s*$/i)
   if (!match) return {}
   const amount = Number(match[1].replace(/,/g, ''))
-  return Number.isFinite(amount) && amount >= 0 ? { amount, currency: 'INR' } : {}
+  const safeAmount = safeDatabaseMoney(amount)
+  return safeAmount !== undefined ? { amount: safeAmount, currency: 'INR' } : {}
+}
+
+const MAX_DATABASE_MONEY = 9_999_999_999.99
+
+function safeDatabaseMoney(value: number | undefined): number | undefined {
+  if (value === undefined || value < 0 || value > MAX_DATABASE_MONEY) return undefined
+  return Math.round(value * 100) / 100
 }
 
 export class ConfiguredJsonApiAdapter implements SourceAdapter {
