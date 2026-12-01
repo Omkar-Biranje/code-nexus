@@ -232,6 +232,35 @@ func TestSameHostRedirectsAreDisabledByDefault(t *testing.T) {
 	}
 }
 
+func TestSameHostRedirectsAreDisabledByDefault(t *testing.T) {
+	var requestCount atomic.Int32
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestCount.Add(1)
+		http.Redirect(w, r, "/event-page", http.StatusFound)
+	}))
+	defer upstream.Close()
+
+	p := newEgressProxy(proxyConfig{
+		token:          testProxyToken,
+		allowedHosts:   map[string]struct{}{"events.example.test": {}},
+		resolver:       &staticResolver{ips: []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}},
+		minHostSpacing: 0,
+		maxConcurrent:  2,
+		rootCAs:        roots,
+		testDialPort:   strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
+		isPublicIP:     func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
+	})
+	input := testFetchRequest("https://events.example.test/start", "html", 1024)
+	input.Redirect = "same_host"
+	response := callProxy(t, p, input, testProxyToken)
+	if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "source_redirect_blocked") {
+		t.Fatalf("expected redirect to be blocked by default, got %d: %s", response.Code, response.Body.String())
+	}
+	if requestCount.Load() != 1 {
+		t.Fatalf("expected one request without following redirect, got %d", requestCount.Load())
+	}
+}
+
 func TestFetchFollowsSameHostRedirectForHtml(t *testing.T) {
 	var requestCount atomic.Int32
 	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -368,9 +397,10 @@ func testProxyWithLocalTLS(roots *tls.Config, upstream *httptest.Server) *egress
 		resolver:       &staticResolver{ips: []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}},
 		minHostSpacing: 0,
 		maxConcurrent:  2,
-		rootCAs:        roots,
-		testDialPort:   strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
-		isPublicIP:     func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
+		rootCAs:               roots,
+		testDialPort:          strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
+		allowSameHostRedirects: true,
+		isPublicIP:            func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
 	})
 }
 
