@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
-import type { Database } from '../../../src/types/database.ts'
+import type { Database, Json } from '../../../src/types/database.ts'
 import {
   authorizeAdminOrCron,
   corsHeaders,
@@ -28,6 +28,7 @@ type HackathonRow = Record<string, unknown> & {
 }
 
 type ServiceClient = ReturnType<typeof createClient<Database>>
+type EnrichmentStatus = Database['public']['Tables']['hackathon_enrichment']['Row']['status']
 
 type EnrichmentIssue = { code: string; fields?: string[]; detail?: string }
 
@@ -370,7 +371,7 @@ async function enrichOne(
 
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
-      const { error } = await client.from('hackathons').update(patch).eq('id', row.id)
+      const { error } = await client.from('hackathons').update(patch as Database['public']['Tables']['hackathons']['Update']).eq('id', row.id)
       if (error) throw new Error('hackathon_enrichment_update_failed')
     }
 
@@ -486,7 +487,7 @@ async function finishEnrichment(
   client: ServiceClient,
   hackathonId: string,
   input: {
-    status: string
+    status: EnrichmentStatus
     pageUrl: string | null
     pageTitle?: string | null
     extracted: Record<string, unknown>
@@ -503,8 +504,8 @@ async function finishEnrichment(
     enriched_at: input.status === 'succeeded' ? now : null,
     page_url: input.pageUrl,
     page_title: input.pageTitle ?? null,
-    extracted_fields: input.extracted,
-    field_sources: input.fieldSources,
+    extracted_fields: input.extracted as Json,
+    field_sources: input.fieldSources as Json,
     issues: input.issues,
     error_code: input.errorCode,
     updated_at: now,
