@@ -265,7 +265,8 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
     row.team_size_min == null ||
     row.team_size_max == null ||
     row.prize_description == null ||
-    (row.registration_url != null && row.registration_url === (row.official_event_url ?? row.official_url))
+    (row.registration_url != null && normalizeUrlForCompare(row.registration_url) === normalizeUrlForCompare(row.discovery_source_url ?? '')) ||
+    (row.registration_url != null && row.registration_url_verified_at == null)
   )
 }
 
@@ -382,6 +383,7 @@ async function enrichOne(
     }
 
     const { parsed, facts } = selectedPage
+    const isDiscoveryPage = normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
     const issues: EnrichmentIssue[] = [...candidateIssues]
     if (facts.yearsOnPage.length > 1) {
       issues.push({
@@ -443,6 +445,15 @@ async function enrichOne(
     if (row.mode == null && facts.mode) {
       patch.mode = facts.mode
       fieldSources.mode = sourceEvidence(parsed.toString(), facts.methods.mode)
+    }
+    const registrationPageWasMatched = Boolean(
+      row.registration_url &&
+      !isDiscoveryPage &&
+      normalizeUrlForCompare(row.registration_url) === normalizeUrlForCompare(parsed.toString())
+    )
+    if (registrationPageWasMatched && row.registration_url_verified_at == null) {
+      patch.registration_url_verified_at = now
+      fieldSources.registration_url_verified_at = sourceEvidence(parsed.toString(), 'http_200_title_match')
     }
 
     if (Object.keys(patch).length > 0) {
@@ -541,7 +552,7 @@ function applyTextField(
   ) {
     shouldSet = true
   }
-  if (field === 'event_start_at' || field === 'event_end_at' || field === 'registration_deadline') {
+  if (field === 'event_start_at' || field === 'event_end_at' || field === 'registration_start_at' || field === 'registration_deadline') {
     if (!allowDate) return
   }
   if (!shouldSet) return
