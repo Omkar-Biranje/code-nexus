@@ -15,7 +15,7 @@ export interface HackathonDataResult<T> {
 const HACKATHON_SELECT = `
   id, title, slug, description, description_source, organizer_name, official_url, organizer_website_url,
   official_event_url, discovery_source_url, registration_url, registration_host_type,
-  registration_host_name, event_origin, is_cancelled,
+  registration_host_name, registration_url_verified_at, event_origin, is_cancelled,
   source_name, source_url, source_record_id, mode, location, country,
   themes, skills, technologies, difficulty, eligibility, eligible_branches, eligible_years,
   team_size_min, team_size_max, prize_description, prize_amount, currency, entry_fee,
