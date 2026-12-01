@@ -65,6 +65,8 @@ export function normalizeOrganizerName(name: string | null | undefined): string 
     'na', 'none', 'null', 'unknown', 'tbd', 'tba',
     'notavailable', 'notdisclosed', 'undisclosed', 'notspecified',
     'tobeannounced', 'tobedecided', 'organizertbd',
+    'seelisting', 'listedoninternshala', 'listedondevpost',
+    'listedondevfolio', 'listedonunstop',
   ]).has(placeholder)) return null
   return normalized
 }

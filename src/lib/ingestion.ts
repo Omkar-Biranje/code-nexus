@@ -122,6 +122,7 @@ export interface ExistingHackathonIdentity {
   source_name: string | null
   source_record_id: string | null
   publication_status?: 'draft' | 'published' | 'archived' | null
+  verification_status?: string | null
 }
 
 const AUTO_PUBLISH_THRESHOLD = 85

@@ -149,7 +149,7 @@ describe('duplicate detection and normalization', () => {
   })
 
   it('normalizes source placeholder organizer values to null', () => {
-    for (const placeholder of ['N/A', 'na', 'Unknown', 'TBD', 'Not Available', 'None']) {
+    for (const placeholder of ['N/A', 'na', 'Unknown', 'TBD', 'Not Available', 'None', 'See listing', 'Listed on Internshala', 'Listed on Devpost']) {
       expect(normalizeOrganizerName(placeholder)).toBeNull()
     }
     expect(normalizeOrganizerName('Open Source Club')).toBe('Open Source Club')

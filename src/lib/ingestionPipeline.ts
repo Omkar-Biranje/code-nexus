@@ -11,6 +11,19 @@ import {
   type RawDiscoveredEvent,
   type SourceAdapter,
 } from './ingestion.ts'
+import { normalizeOrganizerName } from './hackathonValidation.ts'
+
+export function shouldDemoteForPlaceholderOrganizer(
+  existing: ExistingHackathonIdentity | undefined,
+): boolean {
+  return Boolean(
+    existing &&
+    existing.publication_status === 'published' &&
+    existing.verification_status !== 'verified' &&
+    existing.organizer_name?.trim() &&
+    normalizeOrganizerName(existing.organizer_name) === null
+  )
+}
 
 export interface PipelineDependencies {
   listExistingHackathons: () => Promise<ExistingHackathonIdentity[]>
@@ -209,7 +222,29 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
       }
 
       if (dedup.action === 'review' || confidence.requiresReview) {
-        const historyNotes = dedup.matchedHackathonId ? `Queued for review: ${dedup.reason}` : undefined
+        const matchedExisting = dedup.matchedHackathonId
+          ? existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
+          : undefined
+        const shouldDemote = shouldDemoteForPlaceholderOrganizer(matchedExisting)
+        const demotionPayload = shouldDemote
+          ? {
+              organizer_name: null,
+              confidence_score: confidence.score,
+              publication_status: 'draft',
+              last_checked_at: new Date().toISOString(),
+              last_updated_at: new Date().toISOString(),
+            }
+          : undefined
+        const historyNotes = shouldDemote
+          ? 'Demoted from public listing: placeholder organizer; queued for review.'
+          : dedup.matchedHackathonId ? `Queued for review: ${dedup.reason}` : undefined
+        const hackathonAction = shouldDemote && dedup.matchedHackathonId
+          ? {
+              type: 'update' as const,
+              hackathonId: dedup.matchedHackathonId,
+              payload: demotionPayload!,
+            }
+          : undefined
         let discoveredEventId: string
         if (deps.persistRecord) {
           const persisted = await deps.persistRecord({
@@ -219,6 +254,7 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             status: 'review',
             confidenceScore: confidence.score,
             linkedHackathonId: dedup.matchedHackathonId,
+            hackathonAction,
             historyNotes,
           })
           discoveredEventId = persisted.discoveredEventId
@@ -232,6 +268,13 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             linkedHackathonId: dedup.matchedHackathonId,
           })
           discoveredEventId = discovered.id
+          if (shouldDemote && dedup.matchedHackathonId && demotionPayload) {
+            await deps.updateHackathon(dedup.matchedHackathonId, demotionPayload)
+            if (matchedExisting) {
+              matchedExisting.organizer_name = null
+              matchedExisting.publication_status = 'draft'
+            }
+          }
         }
         if (dedup.matchedHackathonId && !deps.persistRecord) {
           await deps.recordSourceHistory({
@@ -242,7 +285,7 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             sourceUrl: normalized.sourceUrl,
             sourceRecordId: normalized.sourceRecordId,
             confidenceScore: confidence.score,
-            notes: `Queued for review: ${dedup.reason}`,
+            notes: historyNotes ?? `Queued for review: ${dedup.reason}`,
           })
         }
         review += 1
@@ -251,7 +294,9 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
           hackathonId: dedup.matchedHackathonId ?? undefined,
           confidenceScore: confidence.score,
           issues: validation.issues,
-          reason: confidence.requiresReview ? `Review required: ${confidence.reasons.join(', ')}` : dedup.reason,
+          reason: shouldDemote
+            ? 'Published record demoted to draft because its organizer was a source placeholder; queued for review.'
+            : confidence.requiresReview ? `Review required: ${confidence.reasons.join(', ')}` : dedup.reason,
         })
         continue
       }

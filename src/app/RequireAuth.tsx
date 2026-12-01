@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { getSupabaseClient } from '../../lib/supabase'
-import { isSupabaseConfigured } from '../../lib/env'
+import { getSupabaseClient } from '../lib/supabase'
+import { isSupabaseConfigured } from '../lib/env'
 
 type AuthState = 'loading' | 'signed-in' | 'signed-out'
 

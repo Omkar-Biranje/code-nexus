@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeEvent, type RawDiscoveredEvent, type SourceAdapter, type SourceTrust } from '../ingestion'
-import { runSourceIngestion, type PipelineDependencies } from '../ingestionPipeline'
+import { runSourceIngestion, shouldDemoteForPlaceholderOrganizer, type PipelineDependencies } from '../ingestionPipeline'
 
 const completeEvent = normalizeEvent({
   title: 'Nexus Challenge',
@@ -69,6 +69,53 @@ function dependencies(options: {
 }
 
 describe('shared ingestion pipeline execution', () => {
+it('only demotes published, unverified rows with placeholder organizers', () => {
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'published-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'pending',
+    })).toBe(true)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'verified-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'verified',
+    })).toBe(false)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'draft-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'draft',
+      verification_status: 'pending',
+    })).toBe(false)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'published-real-organizer',
+      title: 'Nexus Challenge',
+      organizer_name: 'Nexus Foundation',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'pending',
+    })).toBe(false)
+  })
+
+
   it('routes untrusted records to review without creating hackathons', async () => {
     const deps = dependencies()
     const result = await runSourceIngestion({
