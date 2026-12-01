@@ -1,6 +1,6 @@
 # CODE NEXUS — Working Context
 
-Last updated: 2026-11-30
+Last updated: 2026-12-02
 
 ## Confirmed product decisions
 
@@ -111,3 +111,36 @@ The current Supabase Edge Function egress path is fail-closed until the required
 
 For each step: state the scope, make repository changes, report exact files/commits, run tests only when actually executable, give one clear local command/check at a time, and stop before account/security-sensitive actions or a major irreversible deployment. Never tell the owner to paste secrets into chat.
 
+
+
+## Latest verified implementation state — 2026-12-02
+
+This section is authoritative and supersedes the historical deployment/status statements above where they conflict. See `docs/DEVELOPMENT_STATUS_2026-12-02.md` for the complete status and presentation-safe wording.
+
+### Branch and CI
+- Active feature branch: `automation/brabble-source-adapter`; draft PR #3 remains open and unmerged.
+- Latest feature commit before this status update: `1866478f4db955633d13027b1d24e47db08797f4`.
+- GitHub Actions run #300 passed on that commit. The application job (tests, lint, TypeScript/production build), edge/database job (Deno checks/tests, fresh migrations and pgTAP), and pinned-egress proxy job (security tests, static analysis, binary and Docker build) all succeeded.
+- On the owner's Windows checkout, the latest `npm.cmd test` run reported 76 Vitest tests and 7 Google Apps Script Node tests passing (83 total). `npm.cmd audit` reported zero vulnerabilities after `cross-spawn` resolved to 7.1.2.
+
+### Frontend features
+- Explore directory, filters, event cards and event detail page are implemented against real Supabase records.
+- Link mapping distinguishes organiser website, official event page, registration destination and discovery source.
+- Registration extraction was corrected so a clearly evidenced distinct destination can replace a duplicated event-page URL, without overwriting an independent registration URL.
+- Event detail pages now have a “Check these details before applying” checklist for missing organizer, full event brief, eligibility, team size, prizes, dates, official event page, registration destination/verification, and event mode/location.
+- `src/lib/hackathonCompleteness.ts` and its four unit tests were added; the owner pulled this feature and its 4 tests passed.
+
+### Supabase staging — verified
+- Staging project is active; production has not been changed.
+- Brabble.ai and Hackalendar are enabled in staging.
+- Active functions: `ingest-events`, `refresh-events`, `enrich-events`, `expire-events`; `enrich-events` is deployed as version 19.
+- Active schedules: hourly source refresh/ingestion, five-minute enrichment and daily expiry. The hourly refresh function invokes the ingestion engine for each enabled source.
+- A controlled authenticated staging refresh returned HTTP 200 (request ID 73): Brabble.ai reported 395 records and Hackalendar 12 (407 total); 357 existing records were updated, 50 were sent to review, and zero failed. No net-new event row was created in that particular run, so the new-event creation path remains to be proven separately.
+- The last inspected published external inventory contained 350 Brabble.ai and 12 Hackalendar records; a separate query found 53 Brabble draft records.
+
+### Known quality gaps and next tasks
+- Last Brabble description audit: 242 of 350 published records were metadata summaries and 108 had fuller event-page text.
+- Only two registration destinations were independently verified in the last link audit; many stored registration URLs still repeat their event-page URL.
+- Next: test genuinely new event insertion and idempotency; verify the v19 registration extraction on subsequent runs; improve permitted page extraction; add only documented/approved sources; review stale/failed-source monitoring; complete desktop/mobile UI QA.
+- Additional source crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll remain disabled unless a documented, permitted API/feed or explicit approval is available.
+- Do not claim all events are covered, all imported events are verified, or the feature is production deployed.
