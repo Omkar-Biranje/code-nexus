@@ -542,7 +542,7 @@ function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: 
 
 function cleanBrabbleDescription(value: string | undefined): string | undefined {
   const cleaned = cleanListingText(value)
-  if (!cleaned || cleaned.length < 45) return undefined
+  if (!cleaned || cleaned.length < 20) return undefined
   if (/(?:via\s+(?:unstop|devpost|hack2skill|brabble)|register before the deadline|free to browse|no account|put it in your calendar)/i.test(cleaned)) return undefined
   return cleaned
 }
