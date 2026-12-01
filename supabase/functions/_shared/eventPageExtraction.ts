@@ -1,5 +1,5 @@
 const BOILERPLATE_MARKERS = [
-  /via\\s+(?:unstop|devpost|hack2skill|brabble)/i,
+  /via\s+(?:unstop|devpost|hack2skill|brabble)/i,
   /register before the deadline/i,
   /free to browse/i,
   /no account(?: required)?/i,
@@ -17,16 +17,16 @@ export type ExtractedPrize = {
 
 export function isBoilerplateDescription(value: string | null | undefined): boolean {
   if (!value) return true
-  const text = value.replace(/\\s+/g, ' ').trim()
+  const text = value.replace(/\s+/g, ' ').trim()
   if (text.length < 45) return true
   const markerCount = BOILERPLATE_MARKERS.filter((pattern) => pattern.test(text)).length
-  return markerCount >= 2 || /^(?:register now|sign up|learn more|read more|click here)\\.?$/i.test(text)
+  return markerCount >= 2 || /^(?:register now|sign up|learn more|read more|click here)\.?$/i.test(text)
 }
 
 export function extractEventDescription(html: string): string | null {
   const cleanedHtml = html
-    .replace(/<!--[\\s\\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|button|template)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|button|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
 
   const focusedSections: string[] = []
   for (const tag of ['main', 'article']) {
@@ -37,14 +37,14 @@ export function extractEventDescription(html: string): string | null {
   }
 
   const semanticBlocks = cleanedHtml.match(
-    /<(?:section|div)\\b(?=[^>]*(?:class|id|itemprop)\\s*=\\s*["'][^"']*(?:description|overview|about|event-content|event-details|hackathon-details)[^"']*["'])[^>]*>[\\s\\S]{0,16000}/gi,
+    /<(?:section|div)\b(?=[^>]*(?:class|id|itemprop)\s*=\s*["'][^"']*(?:description|overview|about|event-content|event-details|hackathon-details)[^"']*["'])[^>]*>[\s\S]{0,16000}/gi,
   ) ?? []
   focusedSections.push(...semanticBlocks)
 
   const sources = focusedSections.length > 0 ? focusedSections : [cleanedHtml]
   const paragraphs: string[] = []
   for (const source of sources) {
-    const matches = source.matchAll(/<p\\b[^>]*>([\\s\\S]*?)<\\/p>/gi)
+    const matches = source.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)
     for (const match of matches) {
       const text = cleanHtmlText(match[1] ?? '')
       if (isUsefulParagraph(text) && !paragraphs.includes(text)) paragraphs.push(text)
@@ -80,16 +80,16 @@ function isUsefulParagraph(value: string): boolean {
   return value.length >= 65 &&
     value.length <= 1_800 &&
     !isBoilerplateDescription(value) &&
-    !/^(?:home|about us|contact|sponsors?|organizers?|judges?|faq|login|sign in|register|apply now)\\b/i.test(value)
+    !/^(?:home|about us|contact|sponsors?|organizers?|judges?|faq|login|sign in|register|apply now)\b/i.test(value)
 }
 
 function cleanHtmlText(value: string): string {
   return decodeEntities(
     value
-      .replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|button)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
-      .replace(/<br\\s*\\/?\\s*>/gi, ' ')
+      .replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|button)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?\s*>/gi, ' ')
       .replace(/<[^>]*>/g, ' '),
-  ).replace(/\\s+/g, ' ').trim()
+  ).replace(/\s+/g, ' ').trim()
 }
 
 function decodeEntities(value: string): string {
@@ -98,7 +98,7 @@ function decodeEntities(value: string): string {
     '&nbsp;': ' ', '&ndash;': '–', '&mdash;': '—', '&rsquo;': '’', '&lsquo;': '‘',
     '&rdquo;': '”', '&ldquo;': '“', '&euro;': '€', '&pound;': '£',
   }
-  return value.replace(/&(?:amp|quot|#39|apos|lt|gt|nbsp|ndash|mdash|rsquo|lsquo|rdquo|ldquo|euro|pound);|&#\\d+;|&#x[0-9a-f]+;/gi, (entity) => {
+  return value.replace(/&(?:amp|quot|#39|apos|lt|gt|nbsp|ndash|mdash|rsquo|lsquo|rdquo|ldquo|euro|pound);|&#\d+;|&#x[0-9a-f]+;/gi, (entity) => {
     const key = entity.toLowerCase()
     if (named[key]) return named[key]
     if (key.startsWith('&#x')) return String.fromCodePoint(Number.parseInt(key.slice(3, -1), 16))
@@ -109,11 +109,11 @@ function decodeEntities(value: string): string {
 
 export function normalizeEventTitle(value: string): string {
   return value
-    .replace(/\\s*(?:[-–—|·]\\s*)(?:closes?|deadline|registration\\s+(?:closes?|ends?)|apply\\s+by|register\\s+by)\\b[\\s\\S]*$/i, '')
-    .replace(/\\s*\\|\\s*(?:unstop|devpost|hack2skill|hackalendar)\\s*$/i, '')
+    .replace(/\s*(?:[-–—|·]\s*)(?:closes?|deadline|registration\s+(?:closes?|ends?)|apply\s+by|register\s+by)\b[\s\S]*$/i, '')
+    .replace(/\s*\|\s*(?:unstop|devpost|hack2skill|hackalendar)\s*$/i, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
@@ -136,8 +136,8 @@ export function extractPrizeFromText(text: string): ExtractedPrize | null {
   ]
   const match = patterns.map((pattern) => text.match(pattern)).find(Boolean)
   if (!match?.[1]) return null
-  const description = match[1].replace(/\\s+/g, ' ').trim()
-  const numeric = description.match(/(\\d[\\d,]*(?:\\.\\d{1,2})?)\\s*(k|m|b|lakh|lakhs|lac|lacs|crore|cr)?/i)
+  const description = match[1].replace(/\s+/g, ' ').trim()
+  const numeric = description.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(k|m|b|lakh|lakhs|lac|lacs|crore|cr)?/i)
   if (!numeric) return { description, amount: null, currency: detectCurrency(description) }
   const base = Number(numeric[1].replace(/,/g, ''))
   const multiplierLabel = (numeric[2] ?? '').toLowerCase()
@@ -158,9 +158,9 @@ export function extractPrizeFromText(text: string): ExtractedPrize | null {
 }
 
 function detectCurrency(value: string): ExtractedPrize['currency'] {
-  if (value.includes('₹') || /\\bINR\\b/i.test(value)) return 'INR'
-  if (value.includes('€') || /\\bEUR\\b/i.test(value)) return 'EUR'
-  if (value.includes('£') || /\\bGBP\\b/i.test(value)) return 'GBP'
-  if (value.includes('$') || /\\b(?:USD|US\\$)\\b/i.test(value)) return 'USD'
+  if (value.includes('₹') || /\bINR\b/i.test(value)) return 'INR'
+  if (value.includes('€') || /\bEUR\b/i.test(value)) return 'EUR'
+  if (value.includes('£') || /\bGBP\b/i.test(value)) return 'GBP'
+  if (value.includes('$') || /\b(?:USD|US\$)\b/i.test(value)) return 'USD'
   return null
 }
