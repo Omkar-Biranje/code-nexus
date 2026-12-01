@@ -54,6 +54,7 @@ export interface RunSummary {
   duplicate: number
   skipped: number
   failed: number
+  errors: string[]
 }
 
 export interface EngineRuntime {
@@ -463,6 +464,7 @@ async function finishRun(
         failed: summary.failed,
         sourceHealth,
         errorCount,
+        errors: summary.errors.slice(0, 5),
       },
     })
     .eq('id', summary.runId)
@@ -525,6 +527,7 @@ function toRunSummary(
     duplicate: result?.duplicate ?? 0,
     skipped: result?.skipped ?? 0,
     failed: result?.failed ?? 1,
+    errors: result?.errors.slice(0, 5) ?? [],
   }
 }
 
