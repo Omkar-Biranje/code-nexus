@@ -272,7 +272,7 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{}) (*url.URL, string, error) {
-	if input.Kind != "json" && input.Kind != "xml" {
+	if input.Kind != "json" && input.Kind != "xml" && input.Kind != "html" {
 		return nil, "", errors.New("unsupported response kind")
 	}
 	if input.MaxBytes < 1 || input.MaxBytes > maxResponseSize {
@@ -308,7 +308,7 @@ func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{})
 	if hasSensitiveQueryKey(target.Query()) {
 		return nil, "", errors.New("credentials must not be placed in source URLs")
 	}
-	if _, allowed := serverAllowed[host]; !allowed {
+	if !hostMatchesAllowlist(host, serverAllowed) {
 		return nil, "", errors.New("source host is not in the server allowlist")
 	}
 
@@ -395,19 +395,40 @@ func (p *egressProxy) waitHostSlot(ctx context.Context, host string) error {
 func parseHostAllowlist(raw string) (map[string]struct{}, error) {
 	hosts := make(map[string]struct{})
 	for _, item := range strings.Split(raw, ",") {
-		host := normalizeHost(strings.TrimSpace(item))
-		if host == "" {
+		entry := strings.TrimSpace(item)
+		if entry == "" {
 			continue
 		}
-		if !validHostname(host) || strings.Contains(host, "*") {
-			return nil, fmt.Errorf("hostnames must be exact DNS names")
+		wildcard := strings.HasPrefix(entry, "*.")
+		host := normalizeHost(strings.TrimPrefix(entry, "*."))
+		if !validHostname(host) || strings.Contains(entry, "*") && !wildcard {
+			return nil, fmt.Errorf("hostnames must be exact DNS names or leading subdomain wildcards")
 		}
-		hosts[host] = struct{}{}
+		if wildcard {
+			hosts["*."+host] = struct{}{}
+		} else {
+			hosts[host] = struct{}{}
+		}
 	}
 	if len(hosts) == 0 {
-		return nil, errors.New("at least one exact host is required")
+		return nil, errors.New("at least one host is required")
 	}
 	return hosts, nil
+}
+
+func hostMatchesAllowlist(host string, allowed map[string]struct{}) bool {
+	if _, ok := allowed[host]; ok {
+		return true
+	}
+	for entry := range allowed {
+		if strings.HasPrefix(entry, "*.") {
+			suffix := strings.TrimPrefix(entry, "*")
+			if strings.HasSuffix(host, suffix) && len(host) > len(suffix) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func validHostname(host string) bool {
@@ -447,6 +468,9 @@ func expectedAccept(kind string) string {
 	if kind == "json" {
 		return "application/json, application/*+json"
 	}
+	if kind == "html" {
+		return "text/html, application/xhtml+xml"
+	}
 	return "application/rss+xml, application/atom+xml, application/xml, text/xml"
 }
 
@@ -454,6 +478,9 @@ func hasExpectedContentType(value, kind string) bool {
 	mediaType := strings.ToLower(strings.TrimSpace(strings.SplitN(value, ";", 2)[0]))
 	if kind == "json" {
 		return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
+	}
+	if kind == "html" {
+		return mediaType == "text/html" || mediaType == "application/xhtml+xml"
 	}
 	return mediaType == "application/rss+xml" || mediaType == "application/atom+xml" ||
 		mediaType == "application/xml" || mediaType == "text/xml"
