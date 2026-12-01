@@ -9,6 +9,11 @@ import {
   readJsonRequest,
 } from '../_shared/http.ts'
 import {
+  registrationUrlMatchesFetchedPage,
+  resolveRegistrationUrlVerifiedAt,
+  sameHttpsPageUrl,
+} from '../_shared/registrationVerification.ts'
+import {
   createHostRateLimiter,
   createPinnedEgressProxyFetch,
   fetchSecureSource,
@@ -383,7 +388,6 @@ async function enrichOne(
     }
 
     const { parsed, facts } = selectedPage
-    const isDiscoveryPage = normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
     const issues: EnrichmentIssue[] = [...candidateIssues]
     if (facts.yearsOnPage.length > 1) {
       issues.push({
@@ -446,14 +450,81 @@ async function enrichOne(
       patch.mode = facts.mode
       fieldSources.mode = sourceEvidence(parsed.toString(), facts.methods.mode)
     }
-    const registrationPageWasMatched = Boolean(
-      row.registration_url &&
-      !isDiscoveryPage &&
-      normalizeUrlForCompare(row.registration_url) === normalizeUrlForCompare(parsed.toString())
+    const finalRegistrationUrl =
+      typeof patch.registration_url === 'string' ? patch.registration_url : row.registration_url
+    const registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
+    let fetchedRegistrationPageUrl: string | null = registrationUrlMatchesFetchedPage(
+      finalRegistrationUrl,
+      parsed.toString(),
+      row.discovery_source_url,
+    ) ? parsed.toString() : null
+    const existingRegistrationVerifiedAt =
+      typeof row.registration_url_verified_at === 'string' ? row.registration_url_verified_at : null
+    const mayNeedRegistrationFetch = Boolean(
+      finalRegistrationUrl &&
+      !fetchedRegistrationPageUrl &&
+      !sameHttpsPageUrl(finalRegistrationUrl, parsed.toString()) &&
+      !sameHttpsPageUrl(finalRegistrationUrl, row.discovery_source_url) &&
+      (registrationUrlChanged || !existingRegistrationVerifiedAt)
     )
-    if (registrationPageWasMatched && row.registration_url_verified_at == null) {
-      patch.registration_url_verified_at = now
-      fieldSources.registration_url_verified_at = sourceEvidence(parsed.toString(), 'http_200_title_match')
+
+    if (mayNeedRegistrationFetch && finalRegistrationUrl) {
+      try {
+        const registrationPage = validatePageUrl(finalRegistrationUrl)
+        const registrationHtml = await fetchSecureSource({
+          url: registrationPage.toString(),
+          allowedHosts: [registrationPage.hostname],
+          kind: 'html',
+          maxBytes: MAX_HTML_BYTES,
+          timeoutMs: 10_000,
+          maxAttempts: 1,
+        }, fetchDependencies)
+        const registrationFacts = extractEventFacts(registrationHtml, registrationPage.toString())
+        if (registrationFacts.title && titlesMatch(row.title, registrationFacts.title)) {
+          fetchedRegistrationPageUrl = registrationPage.toString()
+        } else {
+          issues.push({
+            code: 'registration_page_title_mismatch',
+            fields: ['registration_url'],
+            detail: registrationPage.hostname,
+          })
+        }
+      } catch (error) {
+        const code = error instanceof SafeFetchError ? error.code : 'registration_page_fetch_failed'
+        const detail = error instanceof SafeFetchError
+          ? (error.upstreamCode ?? error.message)
+          : 'unexpected_fetch_error'
+        let host = 'unknown_host'
+        try {
+          host = new URL(finalRegistrationUrl).hostname
+        } catch {
+          // The URL validator rejects malformed registration URLs.
+        }
+        issues.push({
+          code: 'registration_page_unavailable',
+          detail: `${host}:${code}:${detail}`.slice(0, 240),
+        })
+      }
+    }
+
+    const resolvedRegistrationVerifiedAt = resolveRegistrationUrlVerifiedAt({
+      currentRegistrationUrl: row.registration_url,
+      finalRegistrationUrl,
+      currentVerifiedAt: existingRegistrationVerifiedAt,
+      fetchedRegistrationPageUrl,
+      discoverySourceUrl: row.discovery_source_url,
+      now,
+    })
+    if (resolvedRegistrationVerifiedAt !== existingRegistrationVerifiedAt || registrationUrlChanged) {
+      patch.registration_url_verified_at = resolvedRegistrationVerifiedAt
+      if (resolvedRegistrationVerifiedAt && fetchedRegistrationPageUrl) {
+        fieldSources.registration_url_verified_at = sourceEvidence(
+          fetchedRegistrationPageUrl,
+          'http_200_title_match',
+        )
+      } else {
+        delete fieldSources.registration_url_verified_at
+      }
     }
 
     if (Object.keys(patch).length > 0) {
