@@ -25,6 +25,25 @@ select ok(
   'organizer verification changes synchronize hosted event publication'
 );
 
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'hackathons'
+      and policyname = 'hackathons_organizer_create_verified_published'
+  ),
+  'verified organizers have the dedicated complete-event insert policy'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'hackathons'
+      and policyname = 'hackathons_organizer_update_verified_published'
+  ),
+  'verified organizers have the dedicated published-event update policy'
+);
+
 insert into auth.users (id, aud, role, email)
 values
   ('c5d50000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'pgtap-auto-owner@example.invalid'),
