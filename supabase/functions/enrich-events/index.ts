@@ -44,6 +44,8 @@ type EventFacts = {
   location: string | null
   country: string | null
   themes: string[]
+  skills: string[]
+  technologies: string[]
   eligibility: string | null
   teamSizeMin: number | null
   teamSizeMax: number | null
@@ -52,6 +54,7 @@ type EventFacts = {
   currency: string | null
   eventStartAt: string | null
   eventEndAt: string | null
+  registrationStartAt: string | null
   registrationDeadline: string | null
   yearsOnPage: number[]
   methods: Record<string, string>
@@ -257,6 +260,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
     isBlank(row.event_end_at) ||
     isBlank(row.submission_deadline) ||
     !hasArrayValues(row.themes) ||
+    !hasArrayValues(row.skills) ||
     !hasArrayValues(row.technologies) ||
     row.team_size_min == null ||
     row.team_size_max == null ||
@@ -401,6 +405,7 @@ async function enrichOne(
     const datesAreConsistent = !issues.some((issue) => issue.code === 'conflicting_years_on_event_page')
     applyTextField(patch, fieldSources, 'event_start_at', row.event_start_at, facts.eventStartAt, facts.methods.eventStartAt, parsed.toString(), false, false, undefined, datesAreConsistent)
     applyTextField(patch, fieldSources, 'event_end_at', row.event_end_at, facts.eventEndAt, facts.methods.eventEndAt, parsed.toString(), false, false, undefined, datesAreConsistent)
+    applyTextField(patch, fieldSources, 'registration_start_at', row.registration_start_at, facts.registrationStartAt, facts.methods.registrationStartAt, parsed.toString())
     applyTextField(patch, fieldSources, 'registration_deadline', row.registration_deadline, facts.registrationDeadline, facts.methods.registrationDeadline, parsed.toString(), false, false, undefined, datesAreConsistent)
 
     if (row.team_size_min == null && facts.teamSizeMin != null) {
@@ -414,6 +419,14 @@ async function enrichOne(
     if (!hasArrayValues(row.themes) && facts.themes.length > 0) {
       patch.themes = facts.themes.slice(0, 20)
       fieldSources.themes = sourceEvidence(parsed.toString(), facts.methods.themes)
+    }
+    if (!hasArrayValues(row.skills) && facts.skills.length > 0) {
+      patch.skills = facts.skills.slice(0, 20)
+      fieldSources.skills = sourceEvidence(parsed.toString(), facts.methods.skills)
+    }
+    if (!hasArrayValues(row.technologies) && facts.technologies.length > 0) {
+      patch.technologies = facts.technologies.slice(0, 20)
+      fieldSources.technologies = sourceEvidence(parsed.toString(), facts.methods.technologies)
     }
     if (row.prize_description == null && facts.prizeDescription) {
       patch.prize_description = facts.prizeDescription
@@ -650,10 +663,17 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     ? [jsonEventUrl, externalEventLink?.href ?? null].find((value) => value && isExternalPageUrl(value, pageUrl)) ?? null
     : pageCanonicalUrl ?? jsonEventUrl ?? externalEventLink?.href ?? null
   const eventMode = normalizeMode(readString(event?.eventAttendanceMode), detailText)
-  const keywords = readStringArray(event?.keywords) ?? readStringArrayFromText(readMeta(html, 'keywords'))
+  const structuredKeywords = readStringArray(event?.keywords)
+  const metaKeywords = readStringArrayFromText(readMeta(html, 'keywords'))
+  const keywords = structuredKeywords.length > 0 ? structuredKeywords : metaKeywords
+  const themes = keywords.length > 0 ? keywords : extractLabeledItems(detailText, /\b(?:themes?|tracks?|focus areas?)\s*[:\-–]\s*([^.!?]{3,350})/i)
+  const skills = extractLabeledItems(detailText, /\b(?:required skills|skills required|skills)\s*[:\-–]\s*([^.!?]{3,350})/i)
+  const technologies = extractLabeledItems(detailText, /\b(?:technology stack|tech stack|tools and technologies|technologies used|technologies required|tools used)\s*[:\-–]\s*([^.!?]{3,350})/i)
   const audience = firstObject(event?.audience)
   const eligibility = readString(event?.audience) ?? readString(audience?.audienceType) ?? extractEligibility(detailText)
+  const jsonRegistrationStartAt = normalizeIsoDate(readString(offer?.validFrom) ?? readString(offer?.availabilityStarts))
   const jsonRegistrationDeadline = normalizeIsoDate(readString(offer?.validThrough) ?? readString(offer?.availabilityEnds))
+  const registrationStartAt = jsonRegistrationStartAt
   const registrationDeadline = jsonRegistrationDeadline ?? extractRegistrationDeadline(detailText)
   const methods: Record<string, string> = {}
   if (eventDescription || metaDescription) methods.description = eventDescription ? 'jsonld.description' : 'meta.description'
@@ -670,7 +690,9 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   if (eventMode) methods.mode = jsonLd ? 'jsonld.eventAttendanceMode' : 'page_text'
   if (location) methods.location = 'jsonld.location'
   if (country) methods.country = 'jsonld.addressCountry'
-  if (keywords.length > 0) methods.themes = 'jsonld.keywords_or_meta'
+  if (themes.length > 0) methods.themes = keywords.length > 0 ? 'jsonld.keywords_or_meta' : 'page_text.themes'
+  if (skills.length > 0) methods.skills = 'page_text.skills'
+  if (technologies.length > 0) methods.technologies = 'page_text.technologies'
   if (eligibility) methods.eligibility = (readString(event?.audience) || readString(audience?.audienceType)) ? 'jsonld.audience' : 'page_text.eligibility'
   if (team.min != null) methods.teamSizeMin = 'page_text.team_size'
   if (team.max != null) methods.teamSizeMax = 'page_text.team_size'
@@ -679,6 +701,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   if (prize.currency) methods.currency = 'page_text.prize'
   if (eventStartAt) methods.eventStartAt = 'jsonld.startDate'
   if (eventEndAt) methods.eventEndAt = 'jsonld.endDate'
+  if (registrationStartAt) methods.registrationStartAt = 'jsonld.offers.validFrom'
   if (registrationDeadline) methods.registrationDeadline = jsonRegistrationDeadline ? 'jsonld.offers.validThrough' : 'page_text.registration_deadline'
   return {
     pageTitle: pageTitle ?? metaTitle ?? null,
@@ -691,7 +714,9 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     mode: eventMode,
     location: location ?? null,
     country: country ?? null,
-    themes: keywords,
+    themes,
+    skills,
+    technologies,
     eligibility: eligibility ?? null,
     teamSizeMin: team.min ?? null,
     teamSizeMax: team.max ?? null,
@@ -700,10 +725,22 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     currency: prize.currency ?? null,
     eventStartAt,
     eventEndAt,
+    registrationStartAt,
     registrationDeadline,
     yearsOnPage: dateYears,
     methods,
   }
+}
+
+function extractLabeledItems(text: string, pattern: RegExp): string[] {
+  const match = text.match(pattern)
+  const value = match?.[1] ? cleanText(match[1]) : null
+  if (!value) return []
+  return value
+    .split(/[,;|•]|\s+(?:and|or)\s+/i)
+    .map((item) => item.replace(/^[\s:–—-]+|[\s.]+$/g, '').trim())
+    .filter((item) => item.length > 1 && item.length <= 80)
+    .slice(0, 20)
 }
 
 function extractEligibility(text: string): string | null {
