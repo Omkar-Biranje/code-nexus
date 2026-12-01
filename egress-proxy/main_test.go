@@ -202,6 +202,29 @@ func TestFetchEnforcesResponseSizeAndContentType(t *testing.T) {
 	})
 }
 
+
+func TestFetchAcceptsHtmlEventPages(t *testing.T) {
+	var sawHtmlAccept atomic.Bool
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawHtmlAccept.Store(strings.Contains(r.Header.Get("Accept"), "text/html"))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, "<html><head><title>Example Hackathon</title></head><body>Build something useful</body></html>")
+	}))
+	defer upstream.Close()
+
+	p := testProxyWithLocalTLS(roots, upstream)
+	response := callProxy(t, p, testFetchRequest("https://events.example.test/hackathon", "html", 1024), testProxyToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected 200 for HTML page, got %d: %s", response.Code, response.Body.String())
+	}
+	if !sawHtmlAccept.Load() {
+		t.Fatal("proxy did not request HTML content")
+	}
+	if !strings.Contains(response.Body.String(), "Example Hackathon") {
+		t.Fatalf("unexpected HTML response: %s", response.Body.String())
+	}
+}
+
 func TestHealthAndMethodRestrictions(t *testing.T) {
 	p := testProxy()
 
@@ -247,19 +270,28 @@ func TestIsPublicIPBlocksNonGlobalRanges(t *testing.T) {
 	}
 }
 
-func TestParseHostAllowlistRequiresExactHosts(t *testing.T) {
-	if _, err := parseHostAllowlist("*.example.test"); err == nil {
-		t.Fatal("expected wildcard host to be rejected")
+func TestParseHostAllowlistSupportsExactHostsAndSubdomainEntries(t *testing.T) {
+	if _, err := parseHostAllowlist("*example.test"); err == nil {
+		t.Fatal("expected malformed wildcard host to be rejected")
 	}
 	if _, err := parseHostAllowlist("localhost"); err == nil {
 		t.Fatal("expected single-label localhost to be rejected")
 	}
-	hosts, err := parseHostAllowlist("hackalendar.com, brabble.ai")
+	hosts, err := parseHostAllowlist("hackalendar.com, brabble.ai, *.devpost.com")
 	if err != nil {
 		t.Fatalf("unexpected allowlist error: %v", err)
 	}
-	if len(hosts) != 2 {
-		t.Fatalf("expected two host entries, got %d", len(hosts))
+	if len(hosts) != 3 {
+		t.Fatalf("expected three host entries, got %d", len(hosts))
+	}
+	if !hostMatchesAllowlist("brewing-codes-4-0.devpost.com", hosts) {
+		t.Fatal("expected event-specific Devpost subdomain to be allowed")
+	}
+	if hostMatchesAllowlist("devpost.com.attacker.example", hosts) {
+		t.Fatal("unexpected suffix match for an unrelated host")
+	}
+	if hostMatchesAllowlist("devpost.com", hosts) {
+		t.Fatal("wildcard must not allow the apex domain")
 	}
 }
 
