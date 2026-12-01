@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
+import type { Database } from '../../../src/types/database.ts'
 import {
   authorizeAdminOrCron,
   corsHeaders,
@@ -26,7 +27,7 @@ type HackathonRow = Record<string, unknown> & {
   source_name: string | null
 }
 
-type ServiceClient = ReturnType<typeof createClient<any>>
+type ServiceClient = ReturnType<typeof createClient<Database>>
 
 type EnrichmentIssue = { code: string; fields?: string[]; detail?: string }
 
@@ -120,7 +121,7 @@ Deno.serve(async (request: Request) => {
       return jsonResponse(request, allowedOrigins, { error: 'Secure event-page egress is not configured' }, 503)
     }
 
-    const client = createClient(supabaseUrl, serviceRoleKey, {
+    const client = createClient<Database>(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     })
     const existingState = await loadEnrichmentState(client)
