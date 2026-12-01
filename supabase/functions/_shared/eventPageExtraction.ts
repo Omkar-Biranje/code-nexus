@@ -118,6 +118,21 @@ function decodeEntities(value: string): string {
   })
 }
 
+export function unstopEventPageUrl(value: string): string | null {
+  try {
+    const url = new URL(value)
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname.toLowerCase() !== 'unstop.com' ||
+      !/^\/hackathons\/[^/]+\/?$/i.test(url.pathname)
+    ) return null
+    url.hostname = 'api.unstop.com'
+    return url.toString()
+  } catch {
+    return null
+  }
+}
+
 export function normalizeEventTitle(value: string): string {
   return value
     .replace(/\s*(?:[-–—|·]\s*)(?:closes?|deadline|registration\s+(?:closes?|ends?)|apply\s+by|register\s+by)\b[\s\S]*$/i, '')
