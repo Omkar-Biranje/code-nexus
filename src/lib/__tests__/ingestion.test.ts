@@ -471,6 +471,9 @@ describe('Brabble curated API adapter', () => {
     expect(first.prizeAmount).toBe(100000)
     expect(first.currency).toBe('INR')
     expect(first.eligibility).toBe('Open to all college students')
+    expect(first.descriptionSource).toBe('metadata_summary')
+    expect(first.description).toContain('not provide a full organiser-written event brief')
+    expect(first.description).toContain('Listed on: Unstop')
 
     const second = adapter.normalize(discovered.events[1]!)
     expect(second.registrationDeadline).toBeNull()
@@ -479,6 +482,31 @@ describe('Brabble curated API adapter', () => {
     expect(second.prizeDescription).toBeNull()
     expect(second.prizeAmount).toBeNull()
     expect(second.country).toBe('India')
+  })
+
+  it('parses single-person and maximum team sizes and separates source tags from eligibility', () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    })
+    const makeEvent = (team: string, eligibility: string[]) => adapter.normalize({
+      sourceRecordId: 'team-test',
+      externalUrl: 'https://brabble.ai/s/team-test',
+      title: 'Team Size Test',
+      rawPayload: { ...competition, id: 'team-test', title: 'Team Size Test', team, eligibility },
+    })
+
+    expect(makeEvent('1', []).teamSizeMin).toBe(1)
+    expect(makeEvent('1', []).teamSizeMax).toBe(1)
+    expect(makeEvent('Up to 4', []).teamSizeMin).toBe(1)
+    expect(makeEvent('Up to 4', []).teamSizeMax).toBe(4)
+    expect(makeEvent('Solo or teams of up to 5', []).teamSizeMax).toBe(5)
+
+    const tagged = makeEvent('2 to 4', ['Beginner Friendly', 'Machine Learning/AI', 'Quantum'])
+    expect(tagged.difficulty).toBe('Beginner Friendly')
+    expect(tagged.themes).toEqual(['Machine Learning/AI', 'Quantum'])
+    expect(tagged.eligibility).toBeNull()
   })
 
   it('maps explicit countries and rejects placeholder organizer values', () => {
