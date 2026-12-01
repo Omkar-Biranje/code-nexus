@@ -520,7 +520,7 @@ function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: 
   if (/^(individual|solo|single participant)$/i.test(cleaned)) return { min: 1, max: 1 }
 
   const soloOrTeams = cleaned.match(/solo\s+or\s+teams?\s+of\s+up\s+to\s+(\d{1,2})/i)
-  const upTo = cleaned.match(/(?:up\s+to|at\s+most|maximum\s+of|max\.?\s*)(\d{1,2})/i)
+  const upTo = cleaned.match(/(?:up\s+to|at\s+most|maximum\s+of|max\.?\s*)\s*(\d{1,2})/i)
   if (soloOrTeams || upTo) {
     const max = Number((soloOrTeams ?? upTo)![1])
     return Number.isInteger(max) && max >= 1 && max <= 100 ? { min: 1, max } : {}
