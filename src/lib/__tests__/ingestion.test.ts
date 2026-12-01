@@ -507,6 +507,9 @@ describe('Brabble curated API adapter', () => {
     expect(tagged.difficulty).toBe('Beginner Friendly')
     expect(tagged.themes).toEqual(['Machine Learning/AI', 'Quantum'])
     expect(tagged.eligibility).toBeNull()
+
+    const audience = makeEvent('2 to 4', ['Engineering Students', 'Postgraduate', 'Undergraduate', 'Management'])
+    expect(audience.eligibility).toBe('Engineering Students; Postgraduate; Undergraduate; Management')
   })
 
   it('maps explicit countries and rejects placeholder organizer values', () => {
@@ -594,6 +597,14 @@ describe('Brabble curated API adapter', () => {
 
     expect(normalized.description).toBe('Build useful tools for local communities.')
     expect(normalized.country).toBe('Canada')
+
+    const indianCity = adapter.normalize({
+      sourceRecordId: 'country-test-bidar',
+      externalUrl: 'https://brabble.ai/s/country-test-bidar',
+      title: 'Bidar Test',
+      rawPayload: { id: 'country-test-bidar', title: 'Bidar Test', city: 'Bidar', kind: 'competition' },
+    })
+    expect(indianCity.country).toBe('India')
   })
 
   it('ignores Brabble money values that exceed the database numeric range', async () => {
