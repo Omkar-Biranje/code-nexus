@@ -410,7 +410,19 @@ async function enrichOne(
 
     const patch: Record<string, unknown> = {}
     const fieldSources: Record<string, unknown> = {}
-    applyTextField(patch, fieldSources, 'description', row.description, facts.description, facts.methods.description, parsed.toString())
+    if (
+      row.description_source === 'metadata_summary' &&
+      facts.description &&
+      facts.methods.description &&
+      !isBoilerplateDescription(facts.description)
+    ) {
+      patch.description = facts.description
+      patch.description_source = 'enriched_page'
+      fieldSources.description = sourceEvidence(parsed.toString(), facts.methods.description)
+    } else {
+      applyTextField(patch, fieldSources, 'description', row.description, facts.description, facts.methods.description, parsed.toString())
+      if (typeof patch.description === 'string') patch.description_source = 'enriched_page'
+    }
     applyTextField(patch, fieldSources, 'organizer_name', row.organizer_name, facts.organizerName, facts.methods.organizerName, parsed.toString(), true)
     applyTextField(patch, fieldSources, 'organizer_website_url', row.organizer_website_url, facts.organizerWebsiteUrl, facts.methods.organizerWebsiteUrl, parsed.toString())
     applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
