@@ -465,6 +465,7 @@ const BRABBLE_INDIAN_CITY_NAMES = new Set([
   'kharghar', 'jaipur', 'navi mumbai', 'thane', 'hamirpur', 'yelahanka',
   'boisar', 'thiruvallur', 'tiruchengode', 'thrissur', 'hadapsar pune',
   'challakere rural', 'patna', 'ernakulam', 'gurgaon', 'gurugram', 'bhopal', 'bidhannagar',
+  'bidar', 'bhilai', 'erode', 'aurangabad',
 ])
 
 const BRABBLE_COUNTRY_ALIASES: Record<string, string> = {
@@ -556,7 +557,7 @@ function normalizeBrabbleLocation(value: string | undefined): string | undefined
 }
 
 function isBrabbleAudienceTag(value: string): boolean {
-  return /\b(?:open to|students?|professionals?|school|college|university|undergraduates?|graduates?|developers?|anyone|everyone|ages?\s+\d|women|female|male|residents?|citizens?|high school|teams? only|individuals? only)\b/i.test(value)
+  return /^all$/i.test(value) || /\b(?:open to|students?|professionals?|school|college|university|undergraduates?|postgraduates?|graduates?|management(?: students?)?|developers?|anyone|everyone|ages?\s+\d|women|female|male|residents?|citizens?|high school|teams? only|individuals? only)\b/i.test(value)
 }
 
 function buildBrabbleMetadataSummary(payload: Record<string, unknown>): string | undefined {
