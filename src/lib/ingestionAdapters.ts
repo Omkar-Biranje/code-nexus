@@ -226,7 +226,6 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const events: RawDiscoveredEvent[] = []
     const errors: string[] = []
     let expectedTotal: number | null = null
-    let sourceSnapshotAt: string | null = null
     let sourceOrigin: string | null = null
     let attribution: string | null = null
     const snapshotTimes = new Set<string>()
@@ -268,7 +267,6 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         const origin = asString(response.origin) ?? null
         if (pageNumber === 0) {
           expectedTotal = response.total
-          sourceSnapshotAt = refreshedAt
           sourceOrigin = origin
           attribution = asString(response.attribution) ?? null
         } else {
