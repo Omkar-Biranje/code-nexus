@@ -229,6 +229,8 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     let sourceSnapshotAt: string | null = null
     let sourceOrigin: string | null = null
     let attribution: string | null = null
+    const snapshotTimes = new Set<string>()
+    let snapshotTimeMissing = false
     const seenRecordIds = new Set<string>()
     let offset = 0
     let sourceHealth: SourceAdapterResult['sourceHealth'] = 'healthy'
@@ -272,19 +274,21 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         } else {
           const totalChanged = response.total !== expectedTotal
           const originChanged = origin !== sourceOrigin
-          // Brabble documents "live" as an on-demand upstream fallback. That path
-          // can stamp each page independently; only enforce refreshedAt equality
-          // for the stable hourly store snapshot. Always require a stable total
-          // and source origin, then validate offsets and record identities below.
-          const snapshotChanged = sourceOrigin !== 'live' && refreshedAt !== sourceSnapshotAt
-          if (totalChanged || originChanged || snapshotChanged) {
+          // Brabble's refreshedAt is page metadata, not a pagination cursor.
+          // Live responses observed in production can stamp pages independently.
+          // Require a stable catalogue total and source mode; validate offsets,
+          // complete count and unique IDs so we don't silently accept gaps/overlaps.
+          if (totalChanged || originChanged) {
             errors.push(
-              `Brabble pagination changed between pages (totalChanged=${totalChanged}, originChanged=${originChanged}, snapshotChanged=${snapshotChanged}); the run is incomplete.`,
+              `Brabble pagination changed between pages (totalChanged=${totalChanged}, originChanged=${originChanged}); the run is incomplete.`,
             )
             sourceHealth = 'degraded'
             break
           }
         }
+
+        if (refreshedAt) snapshotTimes.add(refreshedAt)
+        else snapshotTimeMissing = true
 
         const pageRecords = response.listings as Record<string, unknown>[]
         if (pageRecords.length > Math.min(this.pageSize, remaining)) {
@@ -332,18 +336,30 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         }
       }
 
-      if (sourceSnapshotAt) {
-        const snapshotTime = Date.parse(sourceSnapshotAt)
-        if (!Number.isFinite(snapshotTime)) {
-          errors.push('Brabble returned an invalid snapshot refresh time.')
-          sourceHealth = 'degraded'
-        } else if (Date.now() - snapshotTime > 24 * 60 * 60 * 1_000) {
-          errors.push('Brabble snapshot is older than 24 hours.')
-          sourceHealth = 'degraded'
-        }
-      } else if ((expectedTotal ?? 0) > 0) {
-        errors.push('Brabble did not provide a source snapshot refresh time.')
+      if (events.length !== (expectedTotal ?? 0)) {
+        errors.push(
+          `Brabble pagination returned ${events.length} of ${expectedTotal ?? 0} expected records; the run is incomplete.`,
+        )
         sourceHealth = 'degraded'
+      }
+
+      if (snapshotTimeMissing || snapshotTimes.size === 0) {
+        errors.push('Brabble did not provide a refresh timestamp for every page.')
+        sourceHealth = 'degraded'
+      } else {
+        for (const timestamp of snapshotTimes) {
+          const snapshotTime = Date.parse(timestamp)
+          if (!Number.isFinite(snapshotTime)) {
+            errors.push('Brabble returned an invalid snapshot refresh time.')
+            sourceHealth = 'degraded'
+            break
+          }
+          if (Date.now() - snapshotTime > 24 * 60 * 60 * 1_000) {
+            errors.push('Brabble snapshot is older than 24 hours.')
+            sourceHealth = 'degraded'
+            break
+          }
+        }
       }
 
       return { events, errors, sourceHealth }
