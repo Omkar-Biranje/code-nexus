@@ -22,6 +22,8 @@ type HackathonRow = Record<string, unknown> & {
   official_event_url: string | null
   official_url: string | null
   registration_url: string | null
+  discovery_source_url: string | null
+  source_name: string | null
 }
 
 type EnrichmentIssue = { code: string; fields?: string[]; detail?: string }
@@ -287,7 +289,8 @@ async function enrichOne(
       timeoutMs: 10_000,
       maxAttempts: 1,
     }, fetchDependencies)
-    const facts = extractEventFacts(html, parsed.toString())
+    const isDiscoveryPage = normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
+    const facts = extractEventFacts(html, parsed.toString(), isDiscoveryPage)
     const issues: EnrichmentIssue[] = []
     if (!facts.title || !titlesMatch(row.title, facts.title)) {
       issues.push({ code: 'event_title_mismatch', fields: ['title'] })
@@ -316,7 +319,7 @@ async function enrichOne(
     applyTextField(patch, fieldSources, 'description', row.description, facts.description, facts.methods.description, parsed.toString())
     applyTextField(patch, fieldSources, 'organizer_name', row.organizer_name, facts.organizerName, facts.methods.organizerName, parsed.toString(), true)
     applyTextField(patch, fieldSources, 'organizer_website_url', row.organizer_website_url, facts.organizerWebsiteUrl, facts.methods.organizerWebsiteUrl, parsed.toString())
-    applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
+    applyTextField(patch, fieldSources, 'official_event_url', row.official_event_url, isDiscoveryPage ? null : facts.canonicalUrl, facts.methods.canonicalUrl, parsed.toString())
     applyTextField(patch, fieldSources, 'registration_url', row.registration_url, facts.registrationUrl, facts.methods.registrationUrl, parsed.toString(), false, true, pageUrl)
     applyTextField(patch, fieldSources, 'eligibility', row.eligibility, facts.eligibility, facts.methods.eligibility, parsed.toString())
     applyTextField(patch, fieldSources, 'location', row.location, facts.location, facts.methods.location, parsed.toString())
@@ -396,7 +399,10 @@ async function enrichOne(
 }
 
 function choosePageUrl(row: HackathonRow): string | null {
-  for (const value of [row.official_event_url, row.official_url, row.registration_url]) {
+  const candidates = row.source_name === 'Hackalendar'
+    ? [row.official_event_url, row.official_url, row.discovery_source_url, row.registration_url]
+    : [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  for (const value of candidates) {
     if (typeof value === 'string' && value.trim()) return value.trim()
   }
   return null
@@ -496,7 +502,7 @@ async function finishEnrichment(
   if (error) throw new Error('enrichment_audit_write_failed')
 }
 
-function extractEventFacts(html: string, pageUrl: string): EventFacts {
+function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = false): EventFacts {
   const pageTitle = cleanText(readTagText(html, 'title'))
   const metaDescription = readMeta(html, 'description') ?? readMeta(html, 'og:description')
   const metaTitle = readMeta(html, 'og:title') ?? pageTitle
@@ -543,7 +549,7 @@ function extractEventFacts(html: string, pageUrl: string): EventFacts {
   if (eventDescription || metaDescription) methods.description = eventDescription ? 'jsonld.description' : 'meta.description'
   if (organizerName) methods.organizerName = 'jsonld.organizer'
   if (organizerWebsite) methods.organizerWebsiteUrl = 'event_page.link'
-  if (canonicalUrl) methods.canonicalUrl = canonicalHref ? 'link[rel=canonical]' : ogUrl ? 'og:url' : 'jsonld.url'
+  if (canonicalUrl && !isDiscoveryPage) methods.canonicalUrl = canonicalHref ? 'link[rel=canonical]' : ogUrl ? 'og:url' : 'jsonld.url'
   if (registration) methods.registrationUrl = 'event_page.registration_anchor'
   if (eventMode) methods.mode = jsonLd ? 'jsonld.eventAttendanceMode' : 'page_text'
   if (location) methods.location = 'jsonld.location'
