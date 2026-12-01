@@ -809,20 +809,27 @@ function extractTeamSize(text: string): { min?: number; max?: number } {
 }
 
 function extractPrize(text: string): { description?: string; amount?: number; currency?: string } {
-  const currencyAmount = '(?:₹|INR\\s?|USD\\s?|US\\$|\\$|€|£)\\s?[\\d,]+(?:\\.\\d{1,2})?|[\\d,]+(?:\\.\\d{1,2})?\\s?(?:INR|USD|EUR|GBP|₹|\\$|€|£)'
   const patterns = [
-    new RegExp('(' + currencyAmount + ')\\s*(?:in\\s+(?:cash\\s+)?prizes?|prize\\s+pool|cash\\s+prizes?)', 'i'),
-    new RegExp('\\b(?:first\\s+place|1st\\s+place|grand\\s+prize|prize(?:\\s+pool)?)\\s*[:-]\\s*(' + currencyAmount + ')', 'i'),
-    new RegExp('(' + currencyAmount + ')\\s*(?:first\\s+place|1st\\s+place|grand\\s+prize|award)', 'i'),
+    /((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?)/i,
+    /\b(?:first\s+place|1st\s+place|grand\s+prize|prize(?:\s+pool)?)\s*[:-]\s*((?:(?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s?(?:INR|USD|EUR|GBP|₹|\$|€|£)))/i,
+    /([\d,]+(?:\.\d{1,2})?\s?(?:INR|USD|EUR|GBP|₹|\$|€|£))\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?|first\s+place|1st\s+place|grand\s+prize|award)/i,
   ]
   const match = patterns.map((pattern) => text.match(pattern)).find(Boolean)
   if (!match) return {}
   const description = cleanText(match[1]) ?? match[1].trim()
   const currency =
-    description.startsWith('₹') || /^INR/i.test(description) ? 'INR' :
-    description.startsWith('€') || /EUR$/i.test(description) ? 'EUR' :
-    description.startsWith('£') || /GBP$/i.test(description) ? 'GBP' :
-    description.startsWith('
+    description.includes('₹') || /^INR/i.test(description) || /INR$/i.test(description) ? 'INR' :
+    description.includes('€') || /^EUR/i.test(description) || /EUR$/i.test(description) ? 'EUR' :
+    description.includes('£') || /^GBP/i.test(description) || /GBP$/i.test(description) ? 'GBP' :
+    description.includes('$') || /^(?:US\$|USD)/i.test(description) || /USD$/i.test(description) ? 'USD' : null
+  const amountMatch = description.match(/[\d,]+(?:\.\d{1,2})?/)
+  const amount = amountMatch ? Number(amountMatch[0].replace(/,/g, '')) : NaN
+  return {
+    description,
+    amount: Number.isFinite(amount) && amount >= 0 ? amount : undefined,
+    currency: currency ?? undefined,
+  }
+}
 
 function extractLinks(html: string, pageUrl: string) {
   const links: Array<{ href: string; text: string; context: string }> = []
