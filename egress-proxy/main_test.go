@@ -203,6 +203,33 @@ func TestFetchEnforcesResponseSizeAndContentType(t *testing.T) {
 }
 
 
+func TestFetchFollowsSameHostRedirectForHtml(t *testing.T) {
+	var requestCount atomic.Int32
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requestCount.Add(1) == 1 {
+			http.Redirect(w, r, "/event-page", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, "<html><title>Redirected event page</title></html>")
+	}))
+	defer upstream.Close()
+
+	p := testProxyWithLocalTLS(roots, upstream)
+	input := testFetchRequest("https://events.example.test/start", "html", 1024)
+	input.Redirect = "same_host"
+	response := callProxy(t, p, input, testProxyToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected 200 after same-host redirect, got %d: %s", response.Code, response.Body.String())
+	}
+	if requestCount.Load() != 2 {
+		t.Fatalf("expected two same-host requests, got %d", requestCount.Load())
+	}
+	if !strings.Contains(response.Body.String(), "Redirected event page") {
+		t.Fatalf("unexpected final page: %s", response.Body.String())
+	}
+}
+
 func TestFetchAcceptsHtmlEventPages(t *testing.T) {
 	var sawHtmlAccept atomic.Bool
 	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
