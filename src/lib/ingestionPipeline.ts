@@ -238,13 +238,17 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         const historyNotes = shouldDemote
           ? 'Demoted from public listing: placeholder organizer; queued for review.'
           : dedup.matchedHackathonId ? `Queued for review: ${dedup.reason}` : undefined
-        const hackathonAction = shouldDemote && dedup.matchedHackathonId
-          ? {
-              type: 'update' as const,
-              hackathonId: dedup.matchedHackathonId,
-              payload: demotionPayload!,
-            }
-          : undefined
+
+        // This is intentionally a narrow REST patch, not persist_ingestion_record's
+        // full-row update action: the moderation payload must not null unrelated fields.
+        if (shouldDemote && dedup.matchedHackathonId && demotionPayload) {
+          await deps.updateHackathon(dedup.matchedHackathonId, demotionPayload)
+          if (matchedExisting) {
+            matchedExisting.organizer_name = null
+            matchedExisting.publication_status = 'draft'
+          }
+        }
+
         let discoveredEventId: string
         if (deps.persistRecord) {
           const persisted = await deps.persistRecord({
@@ -254,7 +258,6 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             status: 'review',
             confidenceScore: confidence.score,
             linkedHackathonId: dedup.matchedHackathonId,
-            hackathonAction,
             historyNotes,
           })
           discoveredEventId = persisted.discoveredEventId
@@ -268,13 +271,6 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             linkedHackathonId: dedup.matchedHackathonId,
           })
           discoveredEventId = discovered.id
-          if (shouldDemote && dedup.matchedHackathonId && demotionPayload) {
-            await deps.updateHackathon(dedup.matchedHackathonId, demotionPayload)
-            if (matchedExisting) {
-              matchedExisting.organizer_name = null
-              matchedExisting.publication_status = 'draft'
-            }
-          }
         }
         if (dedup.matchedHackathonId && !deps.persistRecord) {
           await deps.recordSourceHistory({
