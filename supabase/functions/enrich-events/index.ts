@@ -15,6 +15,12 @@ import {
   sameHttpsPageUrl,
 } from '../_shared/registrationVerification.ts'
 import {
+  extractEventDescription,
+  extractPrizeFromText,
+  isBoilerplateDescription,
+  titlesMatch,
+} from '../_shared/eventPageExtraction.ts'
+import {
   createHostRateLimiter,
   createPinnedEgressProxyFetch,
   fetchSecureSource,
@@ -695,7 +701,12 @@ async function finishEnrichment(
 
 function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = false): EventFacts {
   const pageTitle = cleanText(readTagText(html, 'title'))
-  const metaDescription = readMeta(html, 'description') ?? readMeta(html, 'og:description')
+  const rawMetaDescription = readMeta(html, 'description') ??
+    readMeta(html, 'og:description') ??
+    readMeta(html, 'twitter:description')
+  const metaDescription = rawMetaDescription && !isBoilerplateDescription(rawMetaDescription)
+    ? rawMetaDescription
+    : null
   const metaTitle = readMeta(html, 'og:title') ?? pageTitle
   const jsonLd = findEventJsonLd(html)
   const event = jsonLd?.event ?? null
@@ -719,7 +730,9 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const pageCanonicalUrl = safePageLink(canonicalHref ?? ogUrl, pageUrl)
   const jsonEventUrl = safePageLink(readString(event?.url), pageUrl)
   const pageText = htmlToText(html).slice(0, MAX_PAGE_TEXT)
+  const bodyDescription = extractEventDescription(html)
   const detailText = [pageTitle, metaTitle, metaDescription, pageText].filter((part): part is string => Boolean(part)).join(' ')
+  const description = eventDescription ?? bodyDescription ?? metaDescription
   const jsonStart = readString(event?.startDate)
   const jsonEnd = readString(event?.endDate)
   const eventStartAt = normalizeIsoDate(jsonStart)
@@ -727,7 +740,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const pageYears = extractEventYears(detailText, eventStartAt, eventEndAt)
   const dateYears = pageYears
   const team = extractTeamSize(detailText)
-  const prize = extractPrize(detailText)
+  const prize = extractPrizeFromText(detailText)
   const links = extractLinks(html, pageUrl)
   const registration = links.find((link) =>
     (
@@ -767,7 +780,13 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const registrationStartAt = jsonRegistrationStartAt
   const registrationDeadline = jsonRegistrationDeadline ?? extractRegistrationDeadline(detailText)
   const methods: Record<string, string> = {}
-  if (eventDescription || metaDescription) methods.description = eventDescription ? 'jsonld.description' : 'meta.description'
+  if (description) {
+    methods.description = eventDescription
+      ? 'jsonld.description'
+      : bodyDescription
+        ? 'page_text.main_paragraphs'
+        : 'meta.description'
+  }
   if (organizerName) methods.organizerName = 'jsonld.organizer'
   if (organizerWebsite || structuredOrganizerWebsite) {
     methods.organizerWebsiteUrl = structuredOrganizerWebsite ? 'jsonld.organizer.url' : 'event_page.organizer_link'
@@ -797,7 +816,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   return {
     pageTitle: pageTitle ?? metaTitle ?? null,
     title: eventName ?? metaTitle ?? null,
-    description: eventDescription ?? metaDescription ?? null,
+    description,
     organizerName: organizerName ?? null,
     organizerWebsiteUrl: structuredOrganizerWebsite ?? (organizerWebsite ? safePageLink(organizerWebsite.href, pageUrl) : null),
     canonicalUrl,
@@ -965,29 +984,6 @@ function extractTeamSize(text: string): { min?: number; max?: number } {
   return {}
 }
 
-function extractPrize(text: string): { description?: string; amount?: number; currency?: string } {
-  const patterns = [
-    /((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?)/i,
-    /\b(?:first\s+place|1st\s+place|grand\s+prize|prize(?:\s+pool)?)\s*[:-]\s*((?:(?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?|[\d,]+(?:\.\d{1,2})?\s?(?:INR|USD|EUR|GBP|₹|\$|€|£)))/i,
-    /([\d,]+(?:\.\d{1,2})?\s?(?:INR|USD|EUR|GBP|₹|\$|€|£))\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?|first\s+place|1st\s+place|grand\s+prize|award)/i,
-  ]
-  const match = patterns.map((pattern) => text.match(pattern)).find(Boolean)
-  if (!match) return {}
-  const description = cleanText(match[1]) ?? match[1].trim()
-  const currency =
-    description.includes('₹') || /^INR/i.test(description) || /INR$/i.test(description) ? 'INR' :
-    description.includes('€') || /^EUR/i.test(description) || /EUR$/i.test(description) ? 'EUR' :
-    description.includes('£') || /^GBP/i.test(description) || /GBP$/i.test(description) ? 'GBP' :
-    description.includes('$') || /^(?:US\$|USD)/i.test(description) || /USD$/i.test(description) ? 'USD' : null
-  const amountMatch = description.match(/[\d,]+(?:\.\d{1,2})?/)
-  const amount = amountMatch ? Number(amountMatch[0].replace(/,/g, '')) : NaN
-  return {
-    description,
-    amount: Number.isFinite(amount) && amount >= 0 ? amount : undefined,
-    currency: currency ?? undefined,
-  }
-}
-
 function extractLinks(html: string, pageUrl: string) {
   const links: Array<{ href: string; text: string; context: string }> = []
   const pattern = /<a\b[^>]*>[\s\S]*?<\/a>/gi
@@ -1125,21 +1121,6 @@ function readStringArrayFromText(value: string | null): string[] {
 function firstObject(value: unknown): Record<string, unknown> | null {
   if (Array.isArray(value)) return value.length > 0 && isRecord(value[0]) ? value[0] : null
   return isRecord(value) ? value : null
-}
-
-function titlesMatch(a: string, b: string): boolean {
-  const left = normalizeTitle(a)
-  const right = normalizeTitle(b)
-  if (!left || !right) return false
-  if (left === right || left.includes(right) || right.includes(left)) return true
-  const leftTokens = new Set(left.split(' '))
-  const rightTokens = new Set(right.split(' '))
-  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length
-  return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.7
-}
-
-function normalizeTitle(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function normalizeUrlForCompare(value: string): string {
