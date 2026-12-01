@@ -709,13 +709,13 @@ function readLinkRel(html: string, rel: string): string | null {
 }
 
 function readAttribute(tag: string, name: string): string | null {
-  const pattern = new RegExp(\`(?:^|\\s)\${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))\`, 'i')
+  const pattern = new RegExp("(?:^|\\s)" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i")
   const match = tag.match(pattern)
   return match ? decodeEntities(match[1] ?? match[2] ?? match[3] ?? '') : null
 }
 
 function readTagText(html: string, name: string): string | null {
-  const pattern = new RegExp(\`<\${name}\\b[^>]*>([\\s\\S]*?)</\${name}>\`, 'i')
+  const pattern = new RegExp("<" + name + "\\b[^>]*>([\\s\\S]*?)</" + name + ">", "i")
   const match = html.match(pattern)
   return match ? cleanText(match[1].replace(/<[^>]*>/g, '')) : null
 }
