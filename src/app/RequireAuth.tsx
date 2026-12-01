@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { getSupabaseClient } from '../../lib/supabase'
+import { isSupabaseConfigured } from '../../lib/env'
 
 type AuthState = 'loading' | 'signed-in' | 'signed-out'
 
 function RequireAuth() {
   const location = useLocation()
-  const [authState, setAuthState] = useState<AuthState>('loading')
+  const [authState, setAuthState] = useState<AuthState>(() =>
+    isSupabaseConfigured() ? 'loading' : 'signed-out',
+  )
 
   useEffect(() => {
     const supabase = getSupabaseClient()
-    if (!supabase) {
-      setAuthState('signed-out')
-      return
-    }
+    if (!supabase) return
 
     let active = true
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
