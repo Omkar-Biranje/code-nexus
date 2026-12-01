@@ -168,10 +168,10 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
 }
 
 async function loadEnrichmentState(client: ReturnType<typeof createClient>) {
-  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null }>()
+  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
-    .select('hackathon_id,status,attempted_at,enriched_at')
+    .select('hackathon_id,status,attempted_at,enriched_at,attempts')
     .limit(2_000)
   if (error) throw new Error('enrichment_state_lookup_failed')
   for (const row of data ?? []) map.set(row.hackathon_id, row)
@@ -254,7 +254,7 @@ async function enrichOne(
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrl = choosePageUrl(row)
-  const attempts = (typeof prior?.status === 'string' ? 1 : 0) + 1
+  const attempts = (prior?.attempts ?? 0) + 1
   await client.from('hackathon_enrichment').upsert({
     hackathon_id: row.id,
     status: 'processing',
@@ -381,14 +381,15 @@ async function enrichOne(
     }
   } catch (error) {
     const code = error instanceof SafeFetchError ? error.code : 'event_page_fetch_failed'
+    const safeDetail = error instanceof SafeFetchError ? error.message : 'unexpected_fetch_error'
     const status = code === 'blocked_host' || code === 'redirect' ? 'blocked' : 'failed'
     await finishEnrichment(client, row.id, {
       status,
       pageUrl,
       extracted: {},
       fieldSources: {},
-      issues: [{ code }],
-      errorCode: code,
+      issues: [{ code, detail: safeDetail }],
+      errorCode: code + ':' + safeDetail.slice(0, 80),
     })
     return { id: row.id, title: row.title, status, updatedFields: [], issues: [code] }
   }
