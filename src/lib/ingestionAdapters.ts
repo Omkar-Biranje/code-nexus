@@ -448,6 +448,16 @@ function cleanListingText(value: string | undefined): string | undefined {
   ]).has(placeholder)) return undefined
   return cleaned
 }
+const BRABBLE_INDIAN_CITY_NAMES = new Set([
+  'pune division', 'pune', 'chennai', 'delhi', 'new delhi', 'bhubaneswar',
+  'mumbai', 'kolkata', 'nagpur', 'hyderabad', 'bangalore', 'bengaluru',
+  'bangalore urban', 'coimbatore', 'gorakhpur', 'davanagere', 'kanpur',
+  'ooty', 'indore', 'mohali', 'greater noida', 'patiala', 'vadodara',
+  'kharghar', 'jaipur', 'navi mumbai', 'thane', 'hamirpur', 'yelahanka',
+  'boisar', 'thiruvallur', 'tiruchengode', 'thrissur', 'hadapsar pune',
+  'challakere rural', 'patna',
+])
+
 const BRABBLE_COUNTRY_ALIASES: Record<string, string> = {
   in: 'India', india: 'India',
   ca: 'Canada', canada: 'Canada', ontario: 'Canada', quebec: 'Canada',
@@ -486,8 +496,12 @@ function resolveBrabbleCountry(
     if (mapped) return mapped
   }
 
-  // A city string only establishes country when its final segment is a known country/province.
-  const suffix = city?.split(',').at(-1)?.trim().toLowerCase()
+  const locationParts = city?.split(',').map((part) => part.trim().toLowerCase()) ?? []
+  const cityName = locationParts[0]
+  if (cityName && BRABBLE_INDIAN_CITY_NAMES.has(cityName)) return 'India'
+
+  // Never infer a country from generic labels such as "Remote" or ambiguous town names.
+  const suffix = locationParts.at(-1)
   return suffix ? BRABBLE_COUNTRY_ALIASES[suffix] : undefined
 }
 
