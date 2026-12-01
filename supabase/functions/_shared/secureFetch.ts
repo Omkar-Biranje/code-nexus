@@ -1,4 +1,4 @@
-export type SourceResponseKind = 'json' | 'xml'
+export type SourceResponseKind = 'json' | 'xml' | 'html'
 
 export interface SecureFetchOptions {
   url: string
@@ -208,7 +208,9 @@ async function fetchOnce(
       Accept:
         options.kind === 'json'
           ? 'application/json, application/*+json'
-          : 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+          : options.kind === 'html'
+            ? 'text/html, application/xhtml+xml'
+            : 'application/rss+xml, application/atom+xml, application/xml, text/xml',
     })
     if (options.apiKey) headers.set('Authorization', `Bearer ${options.apiKey}`)
 
@@ -293,6 +295,7 @@ function hasExpectedContentType(value: string | null, kind: SourceResponseKind):
   if (!value) return false
   const contentType = value.split(';', 1)[0].trim().toLowerCase()
   if (kind === 'json') return contentType === 'application/json' || contentType.endsWith('+json')
+  if (kind === 'html') return ['text/html', 'application/xhtml+xml'].includes(contentType)
   return ['application/rss+xml', 'application/atom+xml', 'application/xml', 'text/xml'].includes(contentType)
 }
 
