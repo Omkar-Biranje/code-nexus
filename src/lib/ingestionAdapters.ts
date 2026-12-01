@@ -227,7 +227,9 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const errors: string[] = []
     let expectedTotal: number | null = null
     let sourceSnapshotAt: string | null = null
+    let sourceOrigin: string | null = null
     let attribution: string | null = null
+    const seenRecordIds = new Set<string>()
     let offset = 0
     let sourceHealth: SourceAdapterResult['sourceHealth'] = 'healthy'
 
@@ -261,17 +263,27 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         }
 
         const refreshedAt = asString(response.refreshedAt) ?? null
+        const origin = asString(response.origin) ?? null
         if (pageNumber === 0) {
           expectedTotal = response.total
           sourceSnapshotAt = refreshedAt
+          sourceOrigin = origin
           attribution = asString(response.attribution) ?? null
-        } else if (
-          response.total !== expectedTotal ||
-          refreshedAt !== sourceSnapshotAt
-        ) {
-          errors.push('Brabble snapshot changed while pagination was in progress; the run is incomplete.')
-          sourceHealth = 'degraded'
-          break
+        } else {
+          const totalChanged = response.total !== expectedTotal
+          const originChanged = origin !== sourceOrigin
+          // Brabble documents "live" as an on-demand upstream fallback. That path
+          // can stamp each page independently; only enforce refreshedAt equality
+          // for the stable hourly store snapshot. Always require a stable total
+          // and source origin, then validate offsets and record identities below.
+          const snapshotChanged = sourceOrigin !== 'live' && refreshedAt !== sourceSnapshotAt
+          if (totalChanged || originChanged || snapshotChanged) {
+            errors.push(
+              `Brabble pagination changed between pages (totalChanged=${totalChanged}, originChanged=${originChanged}, snapshotChanged=${snapshotChanged}); the run is incomplete.`,
+            )
+            sourceHealth = 'degraded'
+            break
+          }
         }
 
         const pageRecords = response.listings as Record<string, unknown>[]
@@ -282,6 +294,16 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
           throw new Error('Brabble returned more listings than its reported total.')
         }
 
+        const pageIds = pageRecords
+          .map((record) => asString(record.id))
+          .filter((id): id is string => Boolean(id))
+        if (pageIds.length !== pageRecords.length || pageIds.some((id) => seenRecordIds.has(id))) {
+          errors.push('Brabble returned missing or duplicate record identities across pages; the run is incomplete.')
+          sourceHealth = 'degraded'
+          break
+        }
+        pageIds.forEach((id) => seenRecordIds.add(id))
+
         events.push(...pageRecords.map((record) => {
           const raw = mapBrabbleRecord(record)
           return {
@@ -289,7 +311,8 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
             rawPayload: {
               ...raw.rawPayload,
               _brabbleSourceMeta: {
-                refreshedAt: sourceSnapshotAt,
+                refreshedAt,
+                origin,
                 attribution,
                 total: expectedTotal,
               },
