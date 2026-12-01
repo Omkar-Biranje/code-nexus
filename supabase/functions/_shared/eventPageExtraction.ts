@@ -9,6 +9,15 @@ const BOILERPLATE_MARKERS = [
   /terms (?:of|and) service/i,
 ]
 
+const STRUCTURAL_BOILERPLATE_MARKERS = [
+  /take the date with you/i,
+  /save a story, square or wide image/i,
+  /this listing is read live from/i,
+  /registration is handled there, not here/i,
+  /dates move without warning/i,
+  /only facts from the live listing/i,
+]
+
 export type ExtractedPrize = {
   description: string
   amount: number | null
@@ -19,11 +28,13 @@ export function isBoilerplateDescription(value: string | null | undefined): bool
   if (!value) return true
   const text = value.replace(/\s+/g, ' ').trim()
   if (text.length < 45) return true
+  if (STRUCTURAL_BOILERPLATE_MARKERS.some((pattern) => pattern.test(text))) return true
   const markerCount = BOILERPLATE_MARKERS.filter((pattern) => pattern.test(text)).length
   return markerCount >= 2 || /^(?:register now|sign up|learn more|read more|click here)\.?$/i.test(text)
 }
 
-export function extractEventDescription(html: string): string | null {
+export function extractEventDescription(html: string, allowBodyText = true): string | null {
+  if (!allowBodyText) return null
   const cleanedHtml = html
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|button|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
