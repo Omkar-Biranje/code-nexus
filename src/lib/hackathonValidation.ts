@@ -51,7 +51,16 @@ export function normalizeTitle(title: string | null | undefined): string | null 
 }
 
 export function normalizeOrganizerName(name: string | null | undefined): string | null {
-  return normalizeText(name)
+  const normalized = normalizeText(name)
+  if (!normalized) return null
+
+  // Treat source placeholders as missing data; they must not boost confidence or match identities.
+  const placeholder = normalized.toLocaleLowerCase().replace(/[.\\s_-]+/g, '')
+  if (new Set(['na', 'none', 'null', 'unknown', 'tbd', 'tba', 'notavailable', 'notdisclosed', 'undisclosed', 'notspecified']).has(placeholder)) {
+    return null
+  }
+  if (/^(?:to be announced|to be decided|organizer tbd)$/i.test(normalized)) return null
+  return normalized
 }
 
 export function normalizeComparableTitle(title: string | null | undefined): string | null {

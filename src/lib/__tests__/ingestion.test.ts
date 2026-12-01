@@ -141,6 +141,33 @@ describe('confidence scoring', () => {
     expect(confidence.requiresReview).toBe(true)
   })
 
+  it('does not award a perfect score to otherwise-complete records missing a description', () => {
+    const normalized = normalizeEvent({
+      ...completeEvent(),
+      description: null,
+      discoverySourceUrl: 'https://source.example.com/listings/abc-123',
+    })
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, 'trusted_curated')
+
+    expect(confidence.score).toBe(90)
+    expect(confidence.shouldAutoPublish).toBe(true)
+    expect(confidence.requiresReview).toBe(false)
+  })
+
+  it('does not treat a placeholder organizer as evidence for a curated source', () => {
+    const normalized = normalizeEvent({
+      ...completeEvent(),
+      organizerName: 'N/A',
+      discoverySourceUrl: 'https://source.example.com/listings/abc-123',
+    })
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, 'trusted_curated')
+
+    expect(normalized.organizerName).toBeNull()
+    expect(confidence.hasSufficientEvidence).toBe(false)
+    expect(confidence.shouldAutoPublish).toBe(false)
+    expect(confidence.requiresReview).toBe(true)
+  })
+
   it('requires review when the registration URL is missing', () => {
     const normalized = normalizeEvent({
       title: 'Reviewable Hackathon',
@@ -452,6 +479,63 @@ describe('Brabble curated API adapter', () => {
     expect(second.prizeDescription).toBeNull()
     expect(second.prizeAmount).toBeNull()
     expect(second.country).toBeNull()
+  })
+
+  it('maps explicit countries and rejects placeholder organizer values', () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    })
+    const normalized = adapter.normalize({
+      sourceRecordId: 'country-test-1',
+      externalUrl: 'https://brabble.ai/s/country-test-1',
+      title: 'Country Mapping Test',
+      rawPayload: {
+        id: 'country-test-1',
+        title: 'Country Mapping Test',
+        organiser: 'N/A',
+        city: 'Toronto, Ontario',
+        countryCode: 'CA',
+        url: 'https://example.com/hackathon',
+        shareUrl: 'https://brabble.ai/s/country-test-1',
+        kind: 'competition',
+        deadline: '2027-03-01T00:00:00.000Z',
+        mode: 'ONLINE',
+      },
+    })
+
+    expect(normalized.country).toBe('Canada')
+    expect(normalized.location).toBe('Toronto, Ontario')
+    expect(normalized.organizerName).toBeNull()
+  })
+
+  it('uses a source-provided description when present without fabricating one', () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    })
+    const normalized = adapter.normalize({
+      sourceRecordId: 'description-test-1',
+      externalUrl: 'https://brabble.ai/s/description-test-1',
+      title: 'Description Test',
+      rawPayload: {
+        id: 'description-test-1',
+        title: 'Description Test',
+        organiser: 'Example Foundation',
+        description: 'Build useful tools for local communities.',
+        city: 'Vancouver, Canada',
+        url: 'https://example.com/hackathon',
+        shareUrl: 'https://brabble.ai/s/description-test-1',
+        kind: 'competition',
+        deadline: '2027-03-01T00:00:00.000Z',
+        mode: 'ONLINE',
+      },
+    })
+
+    expect(normalized.description).toBe('Build useful tools for local communities.')
+    expect(normalized.country).toBe('Canada')
   })
 
   it('ignores Brabble money values that exceed the database numeric range', async () => {

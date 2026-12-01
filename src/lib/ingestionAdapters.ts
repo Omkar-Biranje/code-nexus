@@ -386,7 +386,8 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
 
     return normalizeEvent({
       title: asString(p.title) ?? raw.title,
-      organizerName: asString(p.organiser),
+      description: cleanListingText(asString(p.description)),
+      organizerName: cleanListingText(asString(p.organiser)),
       // Brabble documents the URL as the outbound organiser/platform page, not its own share page.
       officialUrl: registrationUrl,
       officialEventUrl: registrationUrl,
@@ -399,6 +400,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
       sourceRecordId: raw.sourceRecordId,
       mode: normalizeEventMode(asString(p.mode)),
       location: cleanListingText(asString(p.city)),
+      country: resolveBrabbleCountry(p, asString(p.city)),
       eligibility: asStringArray(p.eligibility)?.join('; '),
       teamSizeMin: team.min,
       teamSizeMax: team.max,
@@ -434,8 +436,54 @@ function toHttpsUrl(value: string | undefined): string | undefined {
 function cleanListingText(value: string | undefined): string | undefined {
   if (!value) return undefined
   const cleaned = value.trim()
-  if (!cleaned || /^see listing$/i.test(cleaned) || /^not specified$/i.test(cleaned)) return undefined
+  if (
+    !cleaned ||
+    /^(?:see listing|not specified|n\\/?a|none|null|unknown|tbd|tba|not available|not disclosed|undisclosed|-)$/i.test(cleaned)
+  ) return undefined
   return cleaned
+}
+
+const BRABBLE_COUNTRY_ALIASES: Record<string, string> = {
+  in: 'India', india: 'India',
+  ca: 'Canada', canada: 'Canada', ontario: 'Canada', quebec: 'Canada',
+  'british columbia': 'Canada', alberta: 'Canada', manitoba: 'Canada',
+  us: 'United States', usa: 'United States', 'united states': 'United States',
+  'united states of america': 'United States',
+  gb: 'United Kingdom', uk: 'United Kingdom', 'united kingdom': 'United Kingdom',
+  au: 'Australia', australia: 'Australia',
+  sg: 'Singapore', singapore: 'Singapore',
+  fr: 'France', france: 'France', de: 'Germany', germany: 'Germany',
+  jp: 'Japan', japan: 'Japan', br: 'Brazil', brazil: 'Brazil',
+  nl: 'Netherlands', netherlands: 'Netherlands', es: 'Spain', spain: 'Spain',
+  it: 'Italy', italy: 'Italy', ch: 'Switzerland', switzerland: 'Switzerland',
+  ie: 'Ireland', ireland: 'Ireland', nz: 'New Zealand', 'new zealand': 'New Zealand',
+  za: 'South Africa', 'south africa': 'South Africa',
+  kr: 'South Korea', 'south korea': 'South Korea',
+}
+
+function resolveBrabbleCountry(
+  payload: Record<string, unknown>,
+  city: string | undefined,
+): string | undefined {
+  const explicitCountry = [
+    asString(payload.country),
+    asString(payload.countryName),
+    asString(payload.country_name),
+  ].map(cleanListingText).find((value): value is string => Boolean(value))
+
+  if (explicitCountry) {
+    return BRABBLE_COUNTRY_ALIASES[explicitCountry.toLowerCase()] ?? explicitCountry
+  }
+
+  const countryCode = asString(payload.countryCode) ?? asString(payload.country_code)
+  if (countryCode) {
+    const mapped = BRABBLE_COUNTRY_ALIASES[countryCode.trim().toLowerCase()]
+    if (mapped) return mapped
+  }
+
+  // A city string only establishes country when its final segment is a known country/province.
+  const suffix = city?.split(',').at(-1)?.trim().toLowerCase()
+  return suffix ? BRABBLE_COUNTRY_ALIASES[suffix] : undefined
 }
 
 function parseBrabbleTeamSize(value: string | undefined): { min?: number; max?: number } {

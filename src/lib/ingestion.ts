@@ -230,14 +230,15 @@ export function scoreConfidence(
   let score = 0
   const reasons: string[] = []
 
-  addScore(event.title, 20, 'title present', reasons, (v) => (score += v))
-  addScore(event.officialUrl && isValidHttpUrl(event.officialUrl), 20, 'official URL present', reasons, (v) => (score += v))
+  // These weights total exactly 100. A full score now requires a complete record.
+  addScore(event.title, 15, 'title present', reasons, (v) => (score += v))
+  addScore(event.officialUrl && isValidHttpUrl(event.officialUrl), 15, 'official URL present', reasons, (v) => (score += v))
   addScore(event.registrationUrl && isValidHttpUrl(event.registrationUrl), 10, 'registration URL present', reasons, (v) => (score += v))
   addScore(event.organizerName, 10, 'organizer present', reasons, (v) => (score += v))
-  addScore(event.description, 5, 'description present', reasons, (v) => (score += v))
+  addScore(event.description, 10, 'description present', reasons, (v) => (score += v))
   addScore(event.registrationDeadline || event.eventStartAt || event.eventEndAt, 15, 'dates present', reasons, (v) => (score += v))
   addScore(event.mode, 5, 'mode present', reasons, (v) => (score += v))
-  addScore(event.sourceName && event.sourceUrl, 10, 'source traceability present', reasons, (v) => (score += v))
+  addScore(event.sourceName && event.sourceUrl, 5, 'source traceability present', reasons, (v) => (score += v))
   addScore(event.sourceRecordId, 5, 'source record id present', reasons, (v) => (score += v))
   addScore(event.discoverySourceUrl, 10, 'event listing provenance present', reasons, (v) => (score += v))
 

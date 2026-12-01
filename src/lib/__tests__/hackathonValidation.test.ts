@@ -148,6 +148,13 @@ describe('duplicate detection and normalization', () => {
     expect(normalizeTitle('   ')).toBeNull()
   })
 
+  it('normalizes source placeholder organizer values to null', () => {
+    for (const placeholder of ['N/A', 'na', 'Unknown', 'TBD', 'Not Available', 'None']) {
+      expect(normalizeOrganizerName(placeholder)).toBeNull()
+    }
+    expect(normalizeOrganizerName('Open Source Club')).toBe('Open Source Club')
+  })
+
   it('detects duplicate official URLs using normalized comparison', () => {
     const duplicates = findDuplicateOfficialUrlRecords([
       { id: 'a', official_url: 'https://Example.com/events/hack/' },
