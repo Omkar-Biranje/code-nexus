@@ -618,7 +618,7 @@ function collectEventObjects(value: unknown, output: Record<string, unknown>[], 
 
 function extractTeamSize(text: string): { min?: number; max?: number } {
   const patterns = [
-    /\bteam\s*(?:size|of|required|must\s+consist\s+of|should\s+consist\s+of)\s*[:\-]?\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*(?:members|people|participants)?/i,
+    /\bteam\s*(?:size|of|required|must\s+consist\s+of|should\s+consist\s+of)\s*[:-]?\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*(?:members|people|participants)?/i,
     /\bteams?\s+of\s+(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*(?:members|people|participants)?/i,
     /\bteam\s+required\s*:\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\s*members/i,
   ]
@@ -634,7 +634,7 @@ function extractTeamSize(text: string): { min?: number; max?: number } {
 
 function extractPrize(text: string): { description?: string; amount?: number; currency?: string } {
   const match = text.match(/((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)\s*(?:in\s+(?:cash\s+)?prizes?|prize\s+pool|cash\s+prizes?)/i) ??
-    text.match(/\bprize(?:\s+pool)?\s*[:\-]\s*((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)/i)
+    text.match(/\bprize(?:\s+pool)?\s*[:-]\s*((?:₹|INR\s?|USD\s?|US\$|\$|€|£)\s?[\d,]+(?:\.\d{1,2})?)/i)
   if (!match) return {}
   const description = cleanText(match[1])
   const currency =
