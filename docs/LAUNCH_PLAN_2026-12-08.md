@@ -69,8 +69,11 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Explainable rules-based teammate matching. Unknown inputs are omitted from scoring and the remaining weights re-normalized.
 - Skill-gap calculation against team required skills and member skill records; unit-tested.
 - Team creation with required skills/roles, team discovery, join requests and leader notifications.
+- Leader-to-student matching against recruiting teams led by the signed-in student; excludes existing/invited members and supports persisted invitations.
+- Invitees can accept/decline through an authenticated capacity-locked RPC; invite notifications and leader responses are persisted.
+- Student and team profiles hold explicit interests and availability; unknown/empty dimensions are excluded from match scoring.
 - Team membership/role/leadership management and team settings.
-- Shared Supabase-backed project task board with owners, priorities, due dates, statuses and comments.
+- Shared Supabase-backed task board with owners, priorities, due dates, statuses, comments and create/edit/delete workflows.
 - Persisted in-app notifications, read/unread management and Supabase Realtime subscription.
 - Database triggers for join requests, task assignment and task updates; hourly hackathon-deadline notification cron.
 - New collaboration schema tables exist in staging with RLS enabled. The table set includes profiles, skills, teams, members, required skills, join requests, project tasks, task comments, user notifications and notification preferences.
