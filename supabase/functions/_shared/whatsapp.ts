@@ -1,8 +1,14 @@
 export function normalizeWhatsAppPhone(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const digits = value.trim().replace(/[\s().-]/g, '').replace(/^00/, '+')
-  const normalized = digits.startsWith('+') ? digits : `+${digits}`
-  return /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null
+  if (!digits.startsWith('+')) return null
+  return /^\+[1-9]\d{7,14}$/.test(digits) ? digits : null
+}
+
+export function normalizeWhatsAppSender(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const digits = value.trim().replace(/[\s().-]/g, '').replace(/^00/, '')
+  return normalizeWhatsAppPhone(`+${digits.replace(/^\+/, '')}`)
 }
 
 export function constantTimeEqual(left: string, right: string): boolean {
