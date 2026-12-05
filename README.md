@@ -44,13 +44,14 @@ Requires Node.js 22 or later.
 1. Install dependencies: `npm install`
 2. Configure the public Supabase URL and anon key in your local environment.
 3. Start development: `npm run dev`
-4. Run checks: `npm test`, `npm run lint`, `npm run build`
+4. Run checks: `npm test`, `npm run lint`, `npm run build`.
+5. In VS Code, use **Terminal → Run Task → Code Nexus: Release checks** to run audit, lint, tests and production build in sequence.
 
 The browser must contain only the public anon key. Service-role credentials, source API keys, cron secrets and egress-proxy credentials belong in server-side Supabase Function secrets.
 
 ## Current deployment status
 
-As of 2 December 2026, the staging Supabase project has Brabble.ai and Hackalendar enabled, with active hourly source refresh/ingestion, five-minute enrichment and daily expiry schedules. Four Edge Functions are active; `enrich-events` is deployed as version 19. A controlled staging refresh returned HTTP 200 and processed 407 source records (395 Brabble.ai and 12 Hackalendar): 357 existing records were updated, 50 were routed for review, and zero failed. That run created no new event rows, so new-event insertion still needs a separate test. Staging contains incomplete event details and many registration URLs still duplicate event pages. Production has not been modified, the frontend is not confirmed as publicly deployed, and draft PR #3 remains unmerged. See `docs/DEVELOPMENT_STATUS_2026-12-02.md` for the complete verified status.
+As of 5 December 2026, staging has Brabble.ai and Hackalendar enabled, with active hourly source refresh/ingestion, five-minute enrichment and daily expiry. Four Edge Functions are active; `enrich-events` is version 19. Live staging records prove 35 new Brabble records were inserted across 4–5 December, then refreshed without duplicate inserts. A 5 December Brabble run discovered 426 records, created 19, updated 344, routed 61 to review and encountered two record-processing failures caused by global slug collisions. A source-specific slug fix is committed but awaiting green CI and staging deployment. Production has not been modified; frontend production deployment is not confirmed; draft PR #3 remains unmerged. See `docs/DEVELOPMENT_STATUS_2026-12-02.md` and `docs/LAUNCH_PLAN_2026-12-08.md` for the latest state and release cut-line.
 
 ## Project documentation
 
@@ -59,4 +60,6 @@ As of 2 December 2026, the staging Supabase project has Brabble.ai and Hackalend
 - `docs/BUILD_PLAN.md` — phased implementation plan.
 - `supabase/PHASE5B_DEPLOYMENT.md` — ingestion, source policy and safe deployment requirements.
 - `CONTEXT.md` — current decisions and validation state.
-- `docs/DEVELOPMENT_STATUS_2026-12-02.md` — verified staging, CI, test results and next tasks as of 2 December 2026.
+- `docs/DEVELOPMENT_STATUS_2026-12-02.md` — current technical status and verified staging evidence (updated 5 December 2026).
+- `docs/LAUNCH_PLAN_2026-12-08.md` — strict MVP scope and daily release checklist for Tuesday, 8 December 2026.
+- `.vscode/tasks.json` — VS Code tasks for running tests, lint, audit, build and the dev server.
