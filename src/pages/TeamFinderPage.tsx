@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, Check, Clock3, Plus, Search, Sparkles, Users } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -41,7 +41,6 @@ function TeamFinderPage() {
   const [tab, setTab] = useState<'teams' | 'students'>('teams')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
-  const [initialLoadStarted, setInitialLoadStarted] = useState(false)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -130,6 +129,10 @@ function TeamFinderPage() {
     setInitialLoadStarted(true)
     void load()
   }
+
+  // The effect starts an asynchronous Supabase request; state updates occur after network responses.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void load() }, [load])
 
   const filteredTeams = useMemo(()=>teams.filter(item=>{
     const haystack = [item.team.name,item.team.description,item.team.goal ?? '',...item.requirements.map(r=>r.skill_name)].join(' ').toLocaleLowerCase()
