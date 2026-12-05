@@ -1,4 +1,4 @@
-export type SourceResponseKind = 'json' | 'xml'
+export type SourceResponseKind = 'json' | 'xml' | 'html'
 
 export interface SecureFetchOptions {
   url: string
@@ -26,6 +26,7 @@ export interface PinnedEgressRequest {
   timeoutMs: number
   accept: string
   authorization?: string
+  redirect?: 'error' | 'same_host'
 }
 
 export type PinnedEgressFetch = (
@@ -63,7 +64,7 @@ export function createPinnedEgressProxyFetch(
         timeoutMs: request.timeoutMs,
         accept: request.accept,
         authorization: request.authorization,
-        redirect: 'error',
+        redirect: request.redirect ?? 'error',
       }),
     })
 }
@@ -94,14 +95,17 @@ export function createHostRateLimiter(
 
 export class SafeFetchError extends Error {
   readonly code: 'invalid_url' | 'blocked_host' | 'redirect' | 'http_status' | 'content_type' | 'too_large' | 'timeout' | 'invalid_body'
+  readonly upstreamCode?: string
 
   constructor(
     code: SafeFetchError['code'],
     message: string,
+    upstreamCode?: string,
   ) {
     super(message)
     this.name = 'SafeFetchError'
     this.code = code
+    this.upstreamCode = upstreamCode
   }
 }
 
@@ -208,7 +212,9 @@ async function fetchOnce(
       Accept:
         options.kind === 'json'
           ? 'application/json, application/*+json'
-          : 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+          : options.kind === 'html'
+            ? 'text/html, application/xhtml+xml'
+            : 'application/rss+xml, application/atom+xml, application/xml, text/xml',
     })
     if (options.apiKey) headers.set('Authorization', `Bearer ${options.apiKey}`)
 
@@ -221,6 +227,7 @@ async function fetchOnce(
         timeoutMs: dependencies.timeoutMs,
         accept: headers.get('accept') ?? '',
         authorization: headers.get('authorization') ?? undefined,
+        redirect: options.kind === 'html' ? 'same_host' : 'error',
       },
       controller.signal,
     )
@@ -229,8 +236,17 @@ async function fetchOnce(
       throw new SafeFetchError('redirect', 'Source redirects are not permitted.')
     }
     if (!response.ok) {
-      await response.body?.cancel()
-      throw new SafeFetchError('http_status', `HTTP ${response.status}`)
+      let upstreamCode: string | undefined
+      try {
+        const body = await response.text()
+        const parsed = JSON.parse(body) as { error?: unknown }
+        if (typeof parsed.error === 'string' && /^[a-z0-9_]{1,80}$/.test(parsed.error)) {
+          upstreamCode = parsed.error
+        }
+      } catch {
+        // Keep proxy response bodies out of logs; retain only a known error code.
+      }
+      throw new SafeFetchError('http_status', `HTTP ${response.status}`, upstreamCode)
     }
     if (!hasExpectedContentType(response.headers.get('content-type'), options.kind)) {
       await response.body?.cancel()
@@ -293,6 +309,7 @@ function hasExpectedContentType(value: string | null, kind: SourceResponseKind):
   if (!value) return false
   const contentType = value.split(';', 1)[0].trim().toLowerCase()
   if (kind === 'json') return contentType === 'application/json' || contentType.endsWith('+json')
+  if (kind === 'html') return ['text/html', 'application/xhtml+xml'].includes(contentType)
   return ['application/rss+xml', 'application/atom+xml', 'application/xml', 'text/xml'].includes(contentType)
 }
 

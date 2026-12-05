@@ -18,6 +18,8 @@ import {
   NOT_SPECIFIED,
 } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
+import { getHackathonDetailsToConfirm } from '../lib/hackathonCompleteness'
+import HackathonActions from '../components/hackathons/HackathonActions'
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not_configured' | 'not_found'
 
@@ -85,6 +87,35 @@ function HackathonDetailsPage() {
     () => (record && isSafeExternalHttpUrl(record.official_url) ? record.official_url : null),
     [record],
   )
+  const eventAndRegistrationSame = Boolean(
+    registrationLink &&
+    (
+      officialEventLink === registrationLink ||
+      (!officialEventLink && legacyEventLink === registrationLink)
+    ),
+  )
+  const registrationLinkLabel = eventAndRegistrationSame
+    ? 'Event page / registration'
+    : record?.registration_url_verified_at
+      ? 'Registration link'
+      : 'Registration destination (unverified)'
+
+  const discoverySourceLink = useMemo(
+    () => (record && isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : null),
+    [record],
+  )
+  const descriptionSourceLabel = record?.description_source === 'metadata_summary'
+    ? 'Metadata overview · generated from source listing details'
+    : record?.description_source === 'enriched_page'
+      ? 'Event details extracted from the event page'
+      : record?.description_source === 'source_listing'
+        ? 'Description supplied by the source listing'
+        : 'Event description'
+
+  const detailsToConfirm = useMemo(
+    () => (record ? getHackathonDetailsToConfirm(record) : []),
+    [record],
+  )
 
   if (state === 'loading') {
     return (
@@ -148,12 +179,13 @@ function HackathonDetailsPage() {
             </div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">{record.title}</h1>
             <p className="mt-2 text-base text-[#65738B]">Organizer: {displayText(record.organizer_name)}</p>
+            <div className="mt-4"><HackathonActions hackathonId={record.id} /></div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
             {registrationLink ? (
               <a href={registrationLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('primary')}>
-                Registration link
+                {registrationLinkLabel}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
@@ -162,7 +194,7 @@ function HackathonDetailsPage() {
                 Registration link: Not specified
               </span>
             )}
-            {officialEventLink ? (
+            {officialEventLink && officialEventLink !== registrationLink ? (
               <a href={officialEventLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
                 Official event page
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -186,7 +218,43 @@ function HackathonDetailsPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
+        <section className="mt-6 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">{descriptionSourceLabel}</p>
+          <p className="mt-2 whitespace-pre-line text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
+          {record.description_source === 'metadata_summary' ? (
+            <p className="mt-3 text-xs leading-5 text-[#65738B]">
+              This is a transparent summary of available listing metadata, not the organiser’s full event brief. Open the source listing for the original details.
+            </p>
+          ) : null}
+        </section>
+
+        {detailsToConfirm.length > 0 ? (
+          <section
+            className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6"
+            aria-labelledby="details-to-confirm-heading"
+            role="note"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="details-to-confirm-heading" className="text-base font-semibold text-amber-950">
+                Check these details before applying
+              </h2>
+              <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                {detailsToConfirm.length} {detailsToConfirm.length === 1 ? 'item' : 'items'} to confirm
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-6 text-amber-900">
+              The source did not provide enough evidence for the following information. Check the event organiser’s page before making a registration decision.
+            </p>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {detailsToConfirm.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm leading-6 text-amber-950">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
@@ -217,9 +285,19 @@ function HackathonDetailsPage() {
           </DetailSection>
 
           <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Source name" value={displayText(record.source_name)} />
-            <DetailRow label="Event listing" value={isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.discovery_source_url)} />
-            <DetailRow label="Feed / API source" value={isSafeExternalHttpUrl(record.source_url) ? record.source_url : NOT_SPECIFIED} isLink={isSafeExternalHttpUrl(record.source_url)} />
+            <DetailRow label="Discovered via" value={displayText(record.source_name)} />
+            <DetailRow label="Original listing" value={discoverySourceLink ?? NOT_SPECIFIED} isLink />
+            <DetailRow label="Description source" value={descriptionSourceLabel} />
+            <DetailRow
+              label="Registration link verification"
+              value={
+                record.registration_url
+                  ? record.registration_url_verified_at
+                    ? formatDateTime(record.registration_url_verified_at)
+                    : 'Not independently verified'
+                  : NOT_SPECIFIED
+              }
+            />
             <DetailRow label="Registration host" value={displayText(record.registration_host_name)} />
             <DetailRow label="Registration host type" value={displayText(record.registration_host_type)} />
             <DetailRow label="Verification status" value={formatVerificationStatus(record.verification_status)} />

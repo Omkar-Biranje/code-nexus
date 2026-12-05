@@ -30,9 +30,20 @@ export type Database = {
           title: string
           slug: string | null
           description: string | null
+          description_source: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
           organizer_name: string | null
           official_url: string | null
+          organizer_website_url: string | null
+          official_event_url: string | null
+          discovery_source_url: string | null
           registration_url: string | null
+          registration_host_type: 'organizer_domain' | 'official_event_platform' | 'third_party_listing' | 'code_nexus' | 'unknown'
+          registration_host_name: string | null
+          registration_url_verified_at: string | null
+          event_origin: 'external' | 'hosted'
+          organizer_profile_id: string | null
+          created_by: string | null
+          is_cancelled: boolean | null
           source_name: string | null
           source_url: string | null
           source_record_id: string | null
@@ -70,9 +81,20 @@ export type Database = {
           title: string
           slug?: string | null
           description?: string | null
+          description_source?: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
           organizer_name?: string | null
           official_url?: string | null
+          organizer_website_url?: string | null
+          official_event_url?: string | null
+          discovery_source_url?: string | null
           registration_url?: string | null
+          registration_host_type?: 'organizer_domain' | 'official_event_platform' | 'third_party_listing' | 'code_nexus' | 'unknown'
+          registration_host_name?: string | null
+          registration_url_verified_at?: string | null
+          event_origin?: 'external' | 'hosted'
+          organizer_profile_id?: string | null
+          created_by?: string | null
+          is_cancelled?: boolean | null
           source_name?: string | null
           source_url?: string | null
           source_record_id?: string | null
@@ -406,6 +428,101 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "event_verification_logs_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hackathon_enrichment: {
+        Row: {
+          hackathon_id: string
+          status: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts: number
+          attempted_at: string | null
+          enriched_at: string | null
+          page_url: string | null
+          page_title: string | null
+          extracted_fields: Json
+          field_sources: Json
+          issues: Json
+          error_code: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          hackathon_id: string
+          status?: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts?: number
+          attempted_at?: string | null
+          enriched_at?: string | null
+          page_url?: string | null
+          page_title?: string | null
+          extracted_fields?: Json
+          field_sources?: Json
+          issues?: Json
+          error_code?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          hackathon_id?: string
+          status?: 'pending' | 'processing' | 'partial' | 'succeeded' | 'needs_review' | 'blocked' | 'failed'
+          attempts?: number
+          attempted_at?: string | null
+          enriched_at?: string | null
+          page_url?: string | null
+          page_title?: string | null
+          extracted_fields?: Json
+          field_sources?: Json
+          issues?: Json
+          error_code?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hackathon_enrichment_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_link_history: {
+        Row: {
+          id: string
+          hackathon_id: string
+          actor_user_id: string | null
+          field_name: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value: string | null
+          new_value: string | null
+          change_note: string | null
+          changed_at: string
+        }
+        Insert: {
+          id?: string
+          hackathon_id: string
+          actor_user_id?: string | null
+          field_name: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value?: string | null
+          new_value?: string | null
+          change_note?: string | null
+          changed_at?: string
+        }
+        Update: {
+          id?: string
+          hackathon_id?: string
+          actor_user_id?: string | null
+          field_name?: 'organizer_website_url' | 'official_event_url' | 'registration_url' | 'discovery_source_url' | 'registration_host_type' | 'registration_host_name'
+          previous_value?: string | null
+          new_value?: string | null
+          change_note?: string | null
+          changed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_link_history_hackathon_id_fkey"
             columns: ["hackathon_id"]
             referencedRelation: "hackathons"
             referencedColumns: ["id"]

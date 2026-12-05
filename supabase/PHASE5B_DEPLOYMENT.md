@@ -15,6 +15,14 @@ The repository now contains Edge Function entry points and a server-side engine 
 
 The Supabase gateway JWT check is disabled for these endpoints in `supabase/config.toml` because each function performs its own admin-JWT or cron-secret validation. Keep that application-level check in place.
 
+## Pinned egress proxy implementation and staging host
+
+The standalone Go proxy is implemented under `egress-proxy/`, and the root `render.yaml` offers an optional Render staging Blueprint. It creates only the proxy Web Service, not a Supabase project. The Blueprint uses an automatically generated `EGRESS_PROXY_TOKEN` and exact host allowlist `hackalendar.com,brabble.ai`.
+
+For a manual staging test, follow `egress-proxy/README.md`, deploy the Blueprint from the feature branch, then set `PHASE5B_EGRESS_PROXY_URL` and `PHASE5B_EGRESS_PROXY_TOKEN` in the **staging** Supabase Function secrets. The URL must end in `/fetch`. Keep the generated token only in Render and Supabase dashboards.
+
+Render's free web services sleep after 15 minutes without traffic and take about a minute to wake. They can restart at any time and are not suitable for production availability or predictable scheduled ingestion. Use the free Blueprint only for a manual staging validation; do not activate the source in production using this host. Official limits: https://render.com/docs/free.
+
 ## Source configuration
 
 No example source is inserted by this project. Configure sources only after reviewing the source's terms and access permissions. Source rows must remain disabled until checked. The Phase 5B migration changes the future `is_enabled` default to `false`; ingestion also skips enabled rows unless configuration has explicit `accessVerified`, `termsReviewed`, and a nonempty exact `allowedHosts` list.
@@ -25,6 +33,23 @@ Supported explicit configurations:
 - Documented JSON API: `source_type = "official_api"`, `config.adapterType = "official_json_api"`, HTTPS `documentationUrl`, and optional `apiUrl`, `recordsPath`.
 - Both require an exact `config.allowedHosts` list of hostnames. Do not use wildcard hosts.
 - `config.trustedOfficial` defaults to false. Only set it after independently verifying the source. It is not inferred from the source name or response.
+
+### Brabble.ai curated index
+
+The Phase 7 migration registers Brabble.ai as a `curated_api` source named `Brabble.ai`. It is **disabled by default** and does not insert any event records. The adapter:
+
+- pages through the documented `GET https://brabble.ai/api/listings?hub=hackathons` endpoint using its `total`, `limit` and `offset` fields;
+- uses the source-specific Supabase Function secret `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`; obtain the key from the Brabble dashboard and never place it in SQL, source control or browser code;
+- preserves the Brabble share page as `discovery_source_url` and the API's outbound organiser/platform URL as the event/registration destination;
+- carries the source name and listing link into the event's existing Source and verification section, providing Brabble attribution;
+- interprets `deadline` only when `kind` is known: `competition` maps it to registration deadline, while `contest` maps it to event start. Other kinds leave both fields unknown;
+- keeps missing city, fee, prize, team-size and eligibility facts unset instead of filling them with guesses; and
+- marks snapshots older than 24 hours as degraded using Brabble's `refreshedAt` field.
+
+Brabble's published documentation requires an API key, states a limit of 1,000 requests per day, describes an hourly snapshot, asks consumers to cache responses, keep Brabble attribution/link visible, and send participants to the organiser rather than collecting registrations through the index. Do not republish its entire index as if CODE NEXUS independently assembled it. A Brabble index entry is not organiser verification. The event's `verification_status` remains pending until the normal verification process approves it.
+
+The database migration records the documented access and attribution policy but leaves `is_enabled = false`. After the migration is applied to staging, retrieve the Brabble source UUID from `public.ingestion_sources`, set the matching Function secret, deploy the Edge Function, then enable the source only for the staging end-to-end run. See the Brabble developer documentation at https://brabble.ai/developers and API field reference at https://brabble.ai/docs.
+
 - `config.lastSuccessfulSyncAt` is set by the engine only after a fully successful run.
 - Do not put credentials in the source URL or database config. Optional API credentials use an Edge secret named `SOURCE_API_KEY_<SOURCE_UUID_WITH_UNDERSCORES>`.
 
@@ -49,7 +74,7 @@ Set through Supabase Function secrets / Vault, never `VITE_*` or source code:
 
 For Cron, store the same `PHASE5B_CRON_SECRET` value in Vault under `phase5b_cron_secret`; `cron_phase5b.sql` reads the value at execution time and contains no secret. `refresh-events` processes sources one at a time; the SQL expiration job calls the database RPC directly.
 
-The egress proxy must independently enforce exact hostname allowlists, reject any private/reserved A or AAAA answer, pin the actual connection to a vetted public IP, preserve TLS hostname verification, reject redirects, enforce time/size limits, apply global per-host rate/concurrency limits across Edge isolates, and never log the proxy token or source API authorization. The Edge client forwards only the source URL and bounded request metadata through this proxy. This repository does not include or verify a proxy implementation; ingestion fails closed until an independently tested proxy is configured.
+The reference proxy implementation lives in `egress-proxy/` (Go, standard library only). It enforces exact server-side and request-side host allowlists, rejects any private/reserved A or AAAA answer, pins the TCP connection to one of the vetted IPs while retaining the original HTTPS hostname for TLS SNI/certificate verification, rejects redirects, enforces timeout/response-size/content-type limits, applies per-host spacing and a concurrency cap, and avoids logging source URLs or credentials. The Edge client forwards only the source URL and bounded request metadata through this proxy. CI runs race-enabled security tests (including a local TLS hostname/pinning test), `go vet`, a static binary build and a Docker image build. This confirms the repository implementation and container build; it does **not** mean a proxy host is deployed or reachable. Ingestion remains fail-closed until the container is deployed behind HTTPS and the staging Edge Function successfully calls it. The limiter is process-local; run a single instance unless a shared rate limiter is added.
 
 ## Safe deployment prerequisites
 
@@ -65,7 +90,7 @@ The egress proxy must independently enforce exact hostname allowlists, reject an
 
 - No live Supabase project was queried; no migration or function was applied.
 - Deno and the Supabase CLI were unavailable in the local environment, so Edge Runtime type-checking/deployment checks were not run.
-- DNS answers are checked locally, and source fetches are forced through the configured pinned-egress proxy. The proxy implementation and actual connection-level pinning are not present or verified here; SSRF protection cannot be considered complete until that external component is deployed and tested.
+- DNS answers are checked both in the Edge runtime and in the Go proxy. The proxy code pins the actual connection to the vetted IP while preserving TLS hostname verification, and its local TLS tests pass in CI. However, no proxy host is deployed or configured yet, so connection-level behavior in the chosen hosting network remains unverified until a staging deployment and end-to-end request succeed.
 - Per-host throttling is in-memory and per function isolate. It cannot enforce a global rate limit across concurrent isolates or manual runs.
 - Cross-isolate source locking now uses a database unique index, atomic claim RPC, lease heartbeat, and transactional per-record persistence in the Phase 5B migration. These database behaviors remain unverified until the migration is applied and tested against a staging Supabase project.
 - Each Edge Function has its own `deno.json` with the XML parser import map; the Supabase JS npm dependency is exact-pinned. `deno check` passes for all three entry points on Deno 2.9.6. This is a local type/import-graph check, not a deployed Supabase Edge Runtime test; no Deno lockfile was generated.

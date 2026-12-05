@@ -51,7 +51,24 @@ export function normalizeTitle(title: string | null | undefined): string | null 
 }
 
 export function normalizeOrganizerName(name: string | null | undefined): string | null {
-  return normalizeText(name)
+  const normalized = normalizeText(name)
+  if (!normalized) return null
+
+  // Treat source placeholders as missing data; they must not boost confidence or match identities.
+  const placeholder = normalized.toLocaleLowerCase()
+    .replaceAll(' ', '')
+    .replaceAll('.', '')
+    .replaceAll('/', '')
+    .replaceAll('_', '')
+    .replaceAll('-', '')
+  if (new Set([
+    'na', 'none', 'null', 'unknown', 'tbd', 'tba',
+    'notavailable', 'notdisclosed', 'undisclosed', 'notspecified',
+    'tobeannounced', 'tobedecided', 'organizertbd',
+    'seelisting', 'listedoninternshala', 'listedondevpost',
+    'listedondevfolio', 'listedonunstop',
+  ]).has(placeholder)) return null
+  return normalized
 }
 
 export function normalizeComparableTitle(title: string | null | undefined): string | null {

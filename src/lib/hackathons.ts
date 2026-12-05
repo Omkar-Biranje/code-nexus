@@ -13,9 +13,9 @@ export interface HackathonDataResult<T> {
 }
 
 const HACKATHON_SELECT = `
-  id, title, slug, description, organizer_name, official_url, organizer_website_url,
+  id, title, slug, description, description_source, organizer_name, official_url, organizer_website_url,
   official_event_url, discovery_source_url, registration_url, registration_host_type,
-  registration_host_name, event_origin, is_cancelled,
+  registration_host_name, registration_url_verified_at, event_origin, is_cancelled,
   source_name, source_url, source_record_id, mode, location, country,
   themes, skills, technologies, difficulty, eligibility, eligible_branches, eligible_years,
   team_size_min, team_size_max, prize_description, prize_amount, currency, entry_fee,
@@ -280,4 +280,103 @@ export function getDefaultHackathonFilters(): HackathonFilters {
     page: 1,
     pageSize: 9,
   }
+}
+
+export interface SavedHackathonItem {
+  hackathon: HackathonRecord
+  savedAt: string
+}
+
+export async function fetchSavedHackathons(
+  userId: string,
+): Promise<HackathonDataResult<SavedHackathonItem[]>> {
+  if (!userId.trim()) return { status: 'error', error: 'A signed-in account is required.' }
+  if (isMissingCredentials()) return { status: 'not_configured' }
+
+  const client = getSupabaseClient()
+  if (!client) return { status: 'not_configured' }
+
+  const { data: savedRows, error: savedError } = await client
+    .from('saved_hackathons')
+    .select('hackathon_id,saved_at')
+    .eq('user_id', userId)
+    .order('saved_at', { ascending: false })
+
+  if (savedError) return { status: 'error', error: toErrorMessage(savedError) }
+  const saved = (savedRows ?? []) as Array<{ hackathon_id: string; saved_at: string }>
+  if (saved.length === 0) return { status: 'empty', data: [] }
+
+  const nowIso = new Date().toISOString()
+  const { data: records, error: recordsError } = await client
+    .from('hackathons')
+    .select(HACKATHON_SELECT)
+    .in('id', saved.map((item) => item.hackathon_id))
+    .eq('publication_status', 'published')
+    .or('is_cancelled.is.null,is_cancelled.eq.false')
+    .or(nonExpiredOrCondition(nowIso))
+
+  if (recordsError) return { status: 'error', error: toErrorMessage(recordsError) }
+  const byId = new Map(((records ?? []) as HackathonRecord[]).map((record) => [record.id, record]))
+  const items = saved.flatMap((item) => {
+    const hackathon = byId.get(item.hackathon_id)
+    return hackathon ? [{ hackathon, savedAt: item.saved_at }] : []
+  })
+
+  return items.length > 0
+    ? { status: 'ready', data: items }
+    : { status: 'empty', data: [] }
+}
+
+export async function getHackathonSavedState(
+  userId: string,
+  hackathonId: string,
+): Promise<HackathonDataResult<boolean>> {
+  if (!userId.trim() || !hackathonId.trim()) {
+    return { status: 'error', error: 'A user and hackathon are required.' }
+  }
+  if (isMissingCredentials()) return { status: 'not_configured' }
+
+  const client = getSupabaseClient()
+  if (!client) return { status: 'not_configured' }
+
+  const { data, error } = await client
+    .from('saved_hackathons')
+    .select('hackathon_id')
+    .eq('user_id', userId)
+    .eq('hackathon_id', hackathonId)
+    .maybeSingle()
+
+  if (error) return { status: 'error', error: toErrorMessage(error) }
+  return { status: 'ready', data: Boolean(data) }
+}
+
+export async function setHackathonSaved(
+  userId: string,
+  hackathonId: string,
+  saved: boolean,
+): Promise<HackathonDataResult<boolean>> {
+  if (!userId.trim() || !hackathonId.trim()) {
+    return { status: 'error', error: 'A user and hackathon are required.' }
+  }
+  if (isMissingCredentials()) return { status: 'not_configured' }
+
+  const client = getSupabaseClient()
+  if (!client) return { status: 'not_configured' }
+
+  if (saved) {
+    const { error } = await client
+      .from('saved_hackathons')
+      .insert({ user_id: userId, hackathon_id: hackathonId })
+    // Repeated save clicks are idempotent from the user's perspective.
+    if (error && error.code !== '23505') return { status: 'error', error: toErrorMessage(error) }
+  } else {
+    const { error } = await client
+      .from('saved_hackathons')
+      .delete()
+      .eq('user_id', userId)
+      .eq('hackathon_id', hackathonId)
+    if (error) return { status: 'error', error: toErrorMessage(error) }
+  }
+
+  return { status: 'ready', data: saved }
 }

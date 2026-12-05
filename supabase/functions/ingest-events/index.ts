@@ -64,6 +64,8 @@ Deno.serve(async (request: Request) => {
           skipped: result.skipped,
           failed: result.failed,
         },
+        // Adapter errors are sanitized before they reach this response.
+        errors: result.errors.slice(0, 5),
       },
       result.status === 'succeeded' ? 200 : 502,
     )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizeEvent, type RawDiscoveredEvent, type SourceAdapter, type SourceTrust } from '../ingestion'
-import { runSourceIngestion, type PipelineDependencies } from '../ingestionPipeline'
+import { runSourceIngestion, shouldDemoteForPlaceholderOrganizer, type PipelineDependencies } from '../ingestionPipeline'
 
 const completeEvent = normalizeEvent({
   title: 'Nexus Challenge',
@@ -69,6 +69,53 @@ function dependencies(options: {
 }
 
 describe('shared ingestion pipeline execution', () => {
+it('only demotes published, unverified rows with placeholder organizers', () => {
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'published-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'pending',
+    })).toBe(true)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'verified-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'verified',
+    })).toBe(false)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'draft-placeholder',
+      title: 'Nexus Challenge',
+      organizer_name: 'See listing',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'draft',
+      verification_status: 'pending',
+    })).toBe(false)
+
+    expect(shouldDemoteForPlaceholderOrganizer({
+      id: 'published-real-organizer',
+      title: 'Nexus Challenge',
+      organizer_name: 'Nexus Foundation',
+      official_url: 'https://events.example.com/nexus',
+      source_name: 'Brabble.ai',
+      source_record_id: 'nexus-1',
+      publication_status: 'published',
+      verification_status: 'pending',
+    })).toBe(false)
+  })
+
+
   it('routes untrusted records to review without creating hackathons', async () => {
     const deps = dependencies()
     const result = await runSourceIngestion({
@@ -103,6 +150,183 @@ describe('shared ingestion pipeline execution', () => {
       failed: 0,
       sourceHealth: 'healthy',
     })
+  })
+
+  it('uses collision-safe slugs for distinct same-title events in a single discovery run', async () => {
+    const existing = [{
+      id: 'existing-beachhack',
+      title: 'BeachHack Season 8',
+      organizer_name: 'Major League Hacking',
+      official_url: 'https://mlh.io/events/beachhack-season-8',
+      source_name: 'Brabble.ai',
+      source_record_id: 'mlh-beachhack-season-8',
+      slug: 'beachhack-season-8',
+      event_origin: 'hosted' as const,
+      publication_status: 'published' as const,
+      verification_status: 'pending',
+    }]
+    const insertedPayloads: Record<string, unknown>[] = []
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => existing.map((row) => ({ ...row })),
+      createHackathon: async (payload) => {
+        insertedPayloads.push(payload)
+        return { id: `new-beachhack-record-${insertedPayloads.length}` }
+      },
+    }
+    const first = rawEvent(
+      'BeachHack Season 8',
+      'unstop-1759192',
+      'https://unstop.com/hackathons/beachhack-season-8',
+    )
+    const second = rawEvent(
+      'BeachHack Season 8',
+      'unstop-1759200',
+      'https://unstop.com/hackathons/beachhack-season-8-build',
+    )
+
+    const sourceAdapter = adapter([first, second])
+    const collisionAdapter: SourceAdapter = {
+      ...sourceAdapter,
+      normalize: (raw) => normalizeEvent({
+        ...completeEvent,
+        title: raw.title,
+        sourceRecordId: raw.sourceRecordId,
+        officialUrl: raw.externalUrl,
+        organizerName: raw.sourceRecordId === 'unstop-1759192' ? 'Organizer One' : 'Organizer Two',
+      }),
+    }
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: collisionAdapter,
+      deps,
+    })
+
+    expect(result).toMatchObject({ discovered: 2, created: 2, failed: 0 })
+    expect(insertedPayloads.map((payload) => payload.slug)).toEqual([
+      'beachhack-season-8-official-source-unstop-1759192',
+      'beachhack-season-8-official-source-unstop-1759200',
+    ])
+    expect(new Set(insertedPayloads.map((payload) => payload.slug)).size).toBe(2)
+  })
+
+
+  it('preserves a source-specific slug when refreshing a previously collided event', async () => {
+    const existingSlug = 'beachhack-season-8-official-source-unstop-1759192'
+    const existing = [{
+      id: 'existing-beachhack',
+      title: 'BeachHack Season 8',
+      organizer_name: 'Nexus Org',
+      official_url: 'https://unstop.com/hackathons/beachhack-season-8',
+      source_name: 'Official Source',
+      source_record_id: 'unstop-1759192',
+      slug: existingSlug,
+      event_origin: 'external' as const,
+      publication_status: 'published' as const,
+      verification_status: 'pending',
+    }]
+    const updatePayloads: Record<string, unknown>[] = []
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => existing.map((row) => ({ ...row })),
+      updateHackathon: async (_id, payload) => {
+        updatePayloads.push(payload)
+      },
+    }
+    const sourceAdapter: SourceAdapter = {
+      ...adapter([rawEvent(
+        'BeachHack Season 8',
+        'unstop-1759192',
+        'https://unstop.com/hackathons/beachhack-season-8',
+      )]),
+      normalize: (raw) => normalizeEvent({
+        ...completeEvent,
+        title: raw.title,
+        sourceRecordId: raw.sourceRecordId,
+        officialUrl: raw.externalUrl,
+      }),
+    }
+
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps,
+    })
+
+    expect(result).toMatchObject({ discovered: 1, created: 0, updated: 1, failed: 0 })
+    expect(updatePayloads[0]?.slug).toBe(existingSlug)
+  })
+
+  it('creates a new source event once and updates the same record on the next discovery run', async () => {
+    const stored: Array<{
+      id: string
+      title: string | null
+      organizer_name: string | null
+      official_url: string | null
+      source_name: string | null
+      source_record_id: string | null
+      publication_status: 'draft' | 'published' | 'archived' | null
+      verification_status: string | null
+    }> = []
+    let createCalls = 0
+    let updateCalls = 0
+
+    const base = dependencies()
+    const statefulDeps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => stored.map((row) => ({ ...row })),
+      createHackathon: async (payload) => {
+        createCalls += 1
+        const id = `persisted-${createCalls}`
+        stored.push({
+          id,
+          title: typeof payload.title === 'string' ? payload.title : null,
+          organizer_name: typeof payload.organizer_name === 'string' ? payload.organizer_name : null,
+          official_url: typeof payload.official_url === 'string' ? payload.official_url : null,
+          source_name: typeof payload.source_name === 'string' ? payload.source_name : null,
+          source_record_id: typeof payload.source_record_id === 'string' ? payload.source_record_id : null,
+          publication_status: payload.publication_status === 'published' ? 'published' : 'draft',
+          verification_status: typeof payload.verification_status === 'string' ? payload.verification_status : null,
+        })
+        return { id }
+      },
+      updateHackathon: async (id) => {
+        expect(stored.some((row) => row.id === id)).toBe(true)
+        updateCalls += 1
+      },
+    }
+
+    const raw = rawEvent('Newly Discovered Challenge', 'new-source-record-1', 'https://events.example.com/new-challenge')
+    const sourceAdapter = adapter([raw])
+
+    const firstRun = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps: statefulDeps,
+    })
+
+    expect(firstRun).toMatchObject({ discovered: 1, created: 1, updated: 0, failed: 0 })
+    expect(stored).toHaveLength(1)
+
+    const nextScheduledRun = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps: statefulDeps,
+    })
+
+    expect(nextScheduledRun).toMatchObject({
+      discovered: 1,
+      created: 0,
+      updated: 1,
+      duplicate: 1,
+      failed: 0,
+      sourceHealth: 'healthy',
+    })
+    expect(createCalls).toBe(1)
+    expect(updateCalls).toBe(1)
+    expect(stored).toHaveLength(1)
   })
 
   it('uses atomic record persistence when the runtime provides it', async () => {

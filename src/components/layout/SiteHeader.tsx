@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
 import { Menu, Network, X } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
+import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
   { label: 'Home', to: '/' },
   { label: 'Explore Hackathons', to: '/explore' },
-  { label: 'Find Teammates', to: '/teams' },
+  { label: 'Compare Hackathons', to: '/compare' },
   { label: 'How It Works', to: '/#how-it-works' },
 ]
 
@@ -20,8 +22,60 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+
+    let active = true
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setUser(data.session?.user ?? null)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   const closeMenu = () => setIsMenuOpen(false)
+
+  async function signOut() {
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (!error) {
+      setUser(null)
+      closeMenu()
+    }
+  }
+
+  function accountActions(mobile = false) {
+    const base = mobile ? 'w-full justify-center' : ''
+    return user ? (
+      <>
+        <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', base || 'px-3 py-2')}>
+          Dashboard
+        </Link>
+        <button type="button" onClick={() => void signOut()} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#172033]'}>
+          Sign out
+        </button>
+      </>
+    ) : (
+      <>
+        <Link to="/login" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#172033] transition hover:bg-white hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none'}>
+          Log In
+        </Link>
+        <Link to="/signup" onClick={closeMenu} className={getButtonClassName('primary', mobile ? base : 'px-4 py-2')}>
+          Get Started
+        </Link>
+      </>
+    )
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E5EAF2]/80 bg-[#F7F9FC]/85 backdrop-blur-md">
@@ -67,15 +121,7 @@ function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link
-            to="/login"
-            className="rounded-lg px-3 py-2 text-sm font-semibold text-[#172033] transition hover:bg-white hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none"
-          >
-            Log In
-          </Link>
-          <Link to="/signup" className={getButtonClassName('primary', 'px-4 py-2')}>
-            Get Started
-          </Link>
+          {accountActions()}
         </div>
 
         <button
@@ -125,21 +171,8 @@ function SiteHeader() {
                 </NavLink>
               ),
             )}
-            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 sm:grid-cols-2">
-              <Link
-                to="/login"
-                className={getButtonClassName('outline', 'w-full justify-center')}
-                onClick={closeMenu}
-              >
-                Log In
-              </Link>
-              <Link
-                to="/signup"
-                className={getButtonClassName('primary', 'w-full justify-center')}
-                onClick={closeMenu}
-              >
-                Get Started
-              </Link>
+            <div className={`mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 ${user ? 'sm:grid-cols-2' : 'sm:grid-cols-2'}`}>
+              {accountActions(true)}
             </div>
           </div>
         </nav>
