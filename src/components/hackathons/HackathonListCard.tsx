@@ -116,7 +116,11 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
         </div>
       </dl>
 
-      <div className="mt-5 flex flex-wrap gap-3 border-t border-[#E5EAF2] pt-4">
+      <div className="mt-5 border-t border-[#E5EAF2] pt-4">
+        <HackathonActions hackathonId={hackathon.id} compact />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-3 border-t border-[#E5EAF2] pt-4">
         <Link
           to={detailPath}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4263EB] hover:text-[#3556d8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
