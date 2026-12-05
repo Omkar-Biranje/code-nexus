@@ -104,7 +104,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 ### Still outstanding — do not misrepresent
 - Two-account browser walkthrough of profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state.
 - Render Dashboard SPA rewrite and direct navigation/refresh checks for `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare`.
-- Beginner project/resource guidance with verified learning links.
+- Student usability review of the new project-guide page and learning links.
 - WhatsApp provider onboarding, verified sender, phone verification/consent, webhook and delivery callback. The preference schema is scaffolding only; **no WhatsApp bot or outbound WhatsApp delivery is live**.
 - Resolve staging migration-history drift before any schema replay; review and apply production migrations only after reproducible clean-database and staging checks.
 - Production auth redirect URLs, secrets, migration/function deployment, browser smoke tests and rollback validation.
