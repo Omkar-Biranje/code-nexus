@@ -73,6 +73,8 @@ export interface HackathonFilters {
   prize: 'all' | 'has_prize' | 'not_specified'
   registrationDeadline: 'all' | 'upcoming_7_days' | 'upcoming_30_days' | 'open'
   eligibility: string
+  verificationStatus: 'all' | 'verified' | 'pending' | 'unverified' | 'rejected'
+  registrationLinkStatus: 'all' | 'verified' | 'unverified'
   sort: HackathonSortOption
   page: number
   pageSize: number
