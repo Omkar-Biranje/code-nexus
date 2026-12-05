@@ -37,7 +37,6 @@ function TeamFinderPage() {
   const [userId, setUserId] = useState('')
   const [teams, setTeams] = useState<TeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
-  const [myProfile, setMyProfile] = useState<Profile | null>(null)
   const [tab, setTab] = useState<'teams' | 'students'>('teams')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -79,7 +78,6 @@ function TeamFinderPage() {
     }
 
     const profile = profileRes.data
-    setMyProfile(profile)
     setHackathons(eventsRes.data ?? [])
 
     const teamRows = teamRes.data ?? []
