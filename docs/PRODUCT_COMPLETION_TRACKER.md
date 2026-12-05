@@ -1,6 +1,6 @@
 # Code Nexus — Full Product Completion Tracker
 
-Last updated: 6 December 2026, 00:13 IST
+Last updated: 6 December 2026 — refreshed staging audit
 
 ## Product commitment
 
@@ -74,7 +74,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Discovery source adapters and staging ingestion/enrichment are implemented. Brabble slug-collision/update-path fixes are deployed to staging and repeat-run idempotency was verified (request 1260: 425 discovered, 364 updated, 0 record/run failures).
 - Saved-hackathon Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
 - Compare works for up to three real published hackathons; its selection is browser-local, not cross-device.
-- Student profile and skill editing is implemented against Supabase.
+- Student profile and skill editing is implemented against Supabase. A Supabase Auth auth.users trigger creates each new student's profile and notification preferences; the rollback-only pgTAP test inserts a temporary Auth user and verifies both records.
 - Team discovery/creation, required skills, join requests, leader/member actions and explainable rules-based matching are implemented in the collaboration branch.
 - Teammate matching ranks opted-in students against recruiting teams led by the signed-in user, excludes existing/invited members and supports sending invitations.
 - Invitees have an Invitations tab and can accept or decline using an authenticated, capacity-locked RPC; invitation and response notifications are persisted.
@@ -85,30 +85,32 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - WhatsApp foundation is deployed on staging: private outbox/phone-link/webhook tables, server-managed consent/verification, and three Active Edge Functions (`whatsapp-link-code`, `whatsapp-webhook` and `whatsapp-dispatch`). The one-minute dispatcher cron now reads `CODE_NEXUS_CRON_SECRET` from Vault rather than embedding the credential in the job command. The one-minute cron receives HTTP 200 with `paused: true` while Meta credentials are absent; no outbound WhatsApp message has been sent.
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
-- CI run `47553493023` passed all three jobs after aligning the WhatsApp migration filename with staging. The latest exact code head `84e480d2fce36143d3d0339086a608c676528592` passed all three CI jobs in run `47555225826`: application tests/lint/TypeScript build, Edge Function checks/tests, fresh-database migrations/56 pgTAP collaboration assertions and proxy security.
+- Explore has independent event-verification and registration-destination verification filters, backed by separate server-side and client-side filters.
+- CI run `47557662208` passed all three jobs on `0d4cb866e8763914ed6ec173787acc9c4736cc28`, including application tests/lint/build, Edge Function checks, fresh-database migrations and 65 collaboration/Auth signup pgTAP assertions, plus proxy security. Latest exact Explore verification-filter commit `da8f6c87160c20ec68111c64da94ea30e298a564` passed all three CI jobs in run `47557852738`.
 
 ### Staging database and security
 - Applied migration `20261205184316_security_definer_privilege_hardening` (source filename aligned to this recorded version). Anonymous EXECUTE on `is_admin`, `is_organizer_member` and the link-history trigger is revoked; `is_admin` is bound to `auth.uid()`; anonymous organizer reads are limited to verified profiles. Verification query confirms the grants and policies. Supabase Security Advisor no longer reports anonymous SECURITY DEFINER warnings; remaining warnings are 12 authenticated SECURITY DEFINER functions requiring per-function review and leaked-password protection disabled.
-- Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each.
+- Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each. The Auth signup bootstrap trigger is present on `auth.users`; its function uses SECURITY DEFINER with an empty search path and is not executable by anon/authenticated roles.
 - Policies were inspected for user-owned profiles/notifications, discoverable opt-in profiles/teams and active-team-only task/comment reads.
 - Privileged helper/trigger functions use fixed empty search paths and execute grants were checked; sensitive trigger functions are not executable by PUBLIC/anon.
 - Team/task/comment/notification tables are in the Supabase Realtime publication. The hourly deadline-reminder cron is active.
-- The invitation, team matching-context, WhatsApp outbox and security hardening migrations were applied to staging and verified. Supabase recorded `20261205180042_team_invites`, `20261205180048_team_matching_context`, `20261205182151_whatsapp_notification_pipeline` and `20261205184316_security_definer_privilege_hardening`; source filenames align with these versions. `team_projects.interests`/`availability`, the invite RPC, WhatsApp outbox, phone-link tables, RLS guards, enqueue trigger and dispatcher cron are present.
+- The invitation, team matching-context, WhatsApp outbox, security hardening, Auth profile bootstrap and Vault-backed WhatsApp cron migrations were applied to staging and verified. Supabase recorded `20261205180042_team_invites`, `20261205180048_team_matching_context`, `20261205182151_whatsapp_notification_pipeline`, `20261205184316_security_definer_privilege_hardening`, `20261205190854_auth_student_profile_bootstrap` and `20261205190857_whatsapp_cron_secret_vault`; source migration filenames have been aligned to these versions. `team_projects.interests`/`availability`, the invite RPC, WhatsApp outbox, phone-link tables, RLS guards, enqueue trigger and dispatcher cron are present.
 - **Legacy migration-history drift remains:** the initial social-collaboration foundation migration is absent from recorded history although its objects exist, and several older migration version/name pairs differ from checked-in filenames. Do not run a broad `supabase db push` until older history is reconciled deliberately.
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Render confirmed commit `8598dc3cbe9259c374eebafce4cff1df1b5cd68e` Live (deploy `dep-dca5jdflk1mc73952u6g`); the latest security/test commit `84e480d2fce36143d3d0339086a608c676528592` changes only SQL/pgTAP files and is awaiting the next preview deploy.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Render confirmed the SPA rewrite is applied to the existing static service; latest confirmed Live deploy is `dep-dca6046k1f9s738t59eg` from commit `0c9985fdb842d5ff568a1003dcf11288f8b1aef4`. Latest branch commit `da8f6c8` has passed CI and is awaiting the next frontend deploy.
 - Both Render services have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` frontend variable names configured.
-- Render SPA rewrite `/* → /index.html` is not confirmed configured. Direct-refresh route testing remains pending; the Render tool integration cannot edit this dashboard route rule, and public HTTP route checks were unavailable from the current inspection environment.
+- Render SPA rewrite `/* → /index.html` is present in the approved Render Blueprint and was applied by deploy `dep-dca6046k1f9s738t59eg`. A browser-based direct-refresh test of `/teams`, `/profile`, `/notifications` and `/workspace/:projectId` remains pending because external page inspection was blocked.
 - Production Supabase and production frontend remain untouched. PRs #2, #3 and #4 remain open/draft; no merge has been performed.
 
 ### Still outstanding — do not misrepresent
-- Two-account browser walkthrough of profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state.
-- Render Dashboard SPA rewrite and direct navigation/refresh checks for `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare`.
+- Two-account browser walkthrough of signup/login, profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state. The Auth trigger is applied, but Auth URL allowlisting and real-account signup/reset flows still need verification.
+- Browser direct navigation/refresh checks for `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare` after the SPA rewrite.
 - Student usability review of the new project-guide page and learning links.
 - Meta provider onboarding is outstanding: WABA/registered sender, access token, App Secret, webhook verify token, link-code pepper and an approved Utility template. The staging phone-link, webhook and dispatcher code is deployed, but provider delivery is paused; **the WhatsApp bot has not completed a real message exchange and no outbound delivery is live**.
 - Resolve legacy migration-history drift before broad schema sync; review and apply production migrations only after reproducible clean-database and staging checks.
+- Catalogue trust gap: 378 published records are pending review, none are event-verified, and only 3 registration destinations have verification timestamps. Enrichment status is 7 succeeded, 345 partial, 55 needs review and 19 failed. Fix source/enrichment issues and complete actual verification; do not bulk-promote records.
 - Production auth redirect URLs, secrets, migration/function deployment, browser smoke tests and rollback validation.
 
 ## Execution order

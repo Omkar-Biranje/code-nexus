@@ -8,7 +8,7 @@ Status: schema is applied to staging; `whatsapp-link-code` (JWT required), `what
 2. The server stores the consent timestamp and an HMAC-hashed, one-time 8-digit link code (10-minute expiry, five attempts). The code is shown only to the signed-in student.
 3. The student sends `LINK 12345678` from that phone to the Code Nexus WhatsApp Business number. The webhook validates Meta's SHA-256 signature, verifies the sender matches the pending phone, and marks the phone verified.
 4. Inserts into `user_notifications` are copied to a service-role-only outbox only when WhatsApp is enabled, phone-verified and opted in.
-5. A one-minute Supabase cron invokes `whatsapp-dispatch`. The dispatcher re-checks consent immediately before each send and uses an approved Utility template. Retry/backoff and provider message IDs are stored.
+5. A one-minute Supabase cron invokes `whatsapp-dispatch`. The job reads `CODE_NEXUS_PROJECT_URL` and `CODE_NEXUS_CRON_SECRET` from Vault at execution time and does not embed a literal credential. The dispatcher re-checks consent immediately before each send and uses an approved Utility template. Retry/backoff and provider message IDs are stored.
 6. Meta status webhooks update the outbox to sent, delivered, read or failed. Provider acceptance is not described as delivery.
 7. Inbound commands: `HELP`, `TASKS`, `TEAMS`, `DEADLINES`. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
 
