@@ -123,6 +123,7 @@ export interface ExistingHackathonIdentity {
   source_name: string | null
   source_record_id: string | null
   slug?: string | null
+  event_origin?: 'external' | 'hosted' | null
   publication_status?: 'draft' | 'published' | 'archived' | null
   verification_status?: string | null
 }
