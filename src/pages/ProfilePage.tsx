@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, Github, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { getSupabaseClient } from '../lib/supabase'
+import type { Tables, TablesInsert } from '../types/database'
+
+type StudentProfile = Tables<'student_profiles'>
+type StudentSkill = Tables<'student_skills'>
+
+type SkillDraft = { skill_name: string; proficiency: number; evidence_note: string }
+
+const emptySkill: SkillDraft = { skill_name: '', proficiency: 2, evidence_note: '' }
+
+function ProfilePage() {
+  const supabase = getSupabaseClient()
+  const [userId, setUserId] = useState('')
+  const [email, setEmail] = useState('')
+  const [profile, setProfile] = useState<StudentProfile | null>(null)
+  const [skills, setSkills] = useState<StudentSkill[]>([])
+  const [draft, setDraft] = useState<SkillDraft>(emptySkill)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const loadProfile = useCallback(async () => {
+    if (!supabase) {
+      setError('Supabase is not configured. Add the public Vite Supabase URL and publishable key.')
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError('')
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    if (authError || !authData.user) {
+      setError(authError?.message ?? 'Sign in to manage your student profile.')
+      setLoading(false)
+      return
+    }
+
+    const user = authData.user
+    setUserId(user.id)
+    setEmail(user.email ?? '')
+    const metadata = user.user_metadata as Record<string, unknown>
+    const fallbackName = typeof metadata.full_name === 'string' ? metadata.full_name : (user.email?.split('@')[0] ?? 'Student')
+
+    const { data: existingProfile, error: profileError } = await supabase
+      .from('student_profiles')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (profileError) {
+      setError(profileError.message)
+      setLoading(false)
+      return
+    }
+
+    let currentProfile = existingProfile
+    if (!currentProfile) {
+      const initialProfile: TablesInsert<'student_profiles'> = {
+        user_id: user.id,
+        display_name: fallbackName,
+        college: typeof metadata.college === 'string' ? metadata.college : null,
+        branch: typeof metadata.branch === 'string' ? metadata.branch : null,
+      }
+      const { data: createdProfile, error: createError } = await supabase
+        .from('student_profiles')
+        .insert(initialProfile)
+        .select('*')
+        .single()
+      if (createError) {
+        setError(createError.message)
+        setLoading(false)
+        return
+      }
+      currentProfile = createdProfile
+    }
+
+    const { data: skillRows, error: skillsError } = await supabase
+      .from('student_skills')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('skill_name', { ascending: true })
+
+    if (skillsError) {
+      setError(skillsError.message)
+    } else {
+      setSkills(skillRows ?? [])
+    }
+
+    setProfile(currentProfile)
+    setLoading(false)
+  }, [supabase])
+
+  useEffect(() => {
+    void loadProfile()
+  }, [loadProfile])
+
+  const completeness = useMemo(() => {
+    if (!profile) return 0
+    const fields = [
+      Boolean(profile.display_name),
+      Boolean(profile.college),
+      Boolean(profile.branch),
+      Boolean(profile.semester),
+      Boolean(profile.bio?.trim()),
+      skills.length > 0,
+      profile.interests.length > 0,
+      profile.preferred_roles.length > 0,
+    ]
+    return Math.round((fields.filter(Boolean).length / fields.length) * 100)
+  }, [profile, skills.length])
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !profile || !userId) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    const { error: saveError } = await supabase
+      .from('student_profiles')
+      .update({
+        display_name: profile.display_name.trim(),
+        college: profile.college?.trim() || null,
+        branch: profile.branch?.trim() || null,
+        semester: profile.semester,
+        country: profile.country?.trim() || null,
+        timezone: profile.timezone?.trim() || null,
+        bio: profile.bio?.trim() || null,
+        interests: profile.interests,
+        preferred_roles: profile.preferred_roles,
+        experience_level: profile.experience_level,
+        discoverable: profile.discoverable,
+        github_url: profile.github_url?.trim() || null,
+        linkedin_url: profile.linkedin_url?.trim() || null,
+      })
+      .eq('user_id', userId)
+
+    if (saveError) setError(saveError.message)
+    else setNotice('Profile saved. Your visibility preference has been updated.')
+    setSaving(false)
+  }
+
+  function updateProfile<K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) {
+    setProfile(current => current ? { ...current, [key]: value } : current)
+  }
+
+  async function addSkill(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !userId) return
+    const name = draft.skill_name.trim()
+    if (!name) return
+    setSaving(true)
+    setError('')
+    const { data, error: addError } = await supabase
+      .from('student_skills')
+      .insert({
+        user_id: userId,
+        skill_name: name,
+        proficiency: draft.proficiency,
+        evidence_note: draft.evidence_note.trim() || null,
+      })
+      .select('*')
+      .single()
+
+    if (addError) setError(addError.code === '23505' ? 'That skill is already in your profile.' : addError.message)
+    else {
+      setSkills(current => [...current, data].sort((a, b) => a.skill_name.localeCompare(b.skill_name)))
+      setDraft(emptySkill)
+      setNotice('Skill added.')
+    }
+    setSaving(false)
+  }
+
+  async function removeSkill(skillId: string) {
+    if (!supabase) return
+    setSaving(true)
+    setError('')
+    const { error: removeError } = await supabase.from('student_skills').delete().eq('id', skillId)
+    if (removeError) setError(removeError.message)
+    else setSkills(current => current.filter(skill => skill.id !== skillId))
+    setSaving(false)
+  }
+
+  if (loading) {
+    return <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8"><div className="animate-pulse rounded-3xl border border-[#E5EAF2] bg-white p-8"><div className="h-6 w-48 rounded bg-[#E9EEF6]" /><div className="mt-5 h-28 rounded-2xl bg-[#F2F5FA]" /><div className="mt-5 h-28 rounded-2xl bg-[#F2F5FA]" /></div></section>
+  }
+
+  if (error && !profile) {
+    return <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6"><div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800"><AlertCircle className="mb-3 h-5 w-5" />{error}<button onClick={() => void loadProfile()} className="mt-4 block text-sm font-semibold underline">Try again</button></div></section>
+  }
+
+  if (!profile) return null
+
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="grid gap-8 lg:grid-cols-[0.7fr_1.3fr]">
+        <aside className="space-y-5">
+          <div className="rounded-3xl bg-[#172033] p-7 text-white shadow-xl shadow-[#172033]/10">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10"><UserRound className="h-6 w-6" /></div>
+            <p className="mt-7 text-xs font-semibold uppercase tracking-[0.18em] text-[#AFC0FF]">Your student profile</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight">{profile.display_name}</h1>
+            <p className="mt-2 break-all text-sm text-white/65">{email}</p>
+            <div className="mt-7 flex items-end justify-between"><span className="text-sm text-white/70">Profile completeness</span><strong className="text-2xl">{completeness}%</strong></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#AFC0FF] transition-all" style={{ width: `${completeness}%` }} /></div>
+            <p className="mt-5 text-xs leading-5 text-white/60">A more complete profile gives the matching engine better evidence. Completeness is not a match score.</p>
+          </div>
+          <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6">
+            <div className="flex items-center gap-2 font-semibold text-[#172033]"><Sparkles className="h-4 w-4 text-[#4263EB]" /> Why complete this?</div>
+            <p className="mt-3 text-sm leading-6 text-[#65738B]">Your skills, interests, role preferences and availability help explain teammate fit and highlight a team's missing skills. You control whether other students can discover your profile.</p>
+            <Link to="/teams" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">Explore teams <ArrowRight className="h-4 w-4" /></Link>
+          </div>
+        </aside>
+
+        <div className="space-y-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Discover • Match • Build</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">Build your profile</h2>
+            <p className="mt-2 text-sm leading-6 text-[#65738B]">Add accurate details and skills. Your proficiency is self-reported; add evidence such as coursework or projects where useful.</p>
+          </div>
+
+          {error ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div> : null}
+          {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline h-4 w-4" />{notice}</div> : null}
+
+          <form onSubmit={saveProfile} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-center gap-2 text-lg font-semibold"><GraduationCap className="h-5 w-5 text-[#4263EB]" /> Academic and personal details</div>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Field label="Display name"><input required maxLength={100} value={profile.display_name} onChange={e => updateProfile('display_name', e.target.value)} className={inputClass} /></Field>
+              <Field label="College"><input maxLength={150} value={profile.college ?? ''} onChange={e => updateProfile('college', e.target.value)} className={inputClass} /></Field>
+              <Field label="Branch"><input maxLength={80} value={profile.branch ?? ''} onChange={e => updateProfile('branch', e.target.value)} placeholder="CSE, ECE, ..." className={inputClass} /></Field>
+              <Field label="Semester"><select value={profile.semester ?? ''} onChange={e => updateProfile('semester', e.target.value ? Number(e.target.value) : null)} className={inputClass}><option value="">Not set</option>{Array.from({length:12}, (_,i) => <option key={i+1} value={i+1}>{i+1}</option>)}</select></Field>
+              <Field label="Experience level"><select value={profile.experience_level} onChange={e => updateProfile('experience_level', e.target.value)} className={inputClass}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></Field>
+              <Field label="Country"><input maxLength={80} value={profile.country ?? ''} onChange={e => updateProfile('country', e.target.value)} placeholder="India" className={inputClass} /></Field>
+              <Field label="Timezone"><input maxLength={80} value={profile.timezone ?? ''} onChange={e => updateProfile('timezone', e.target.value)} placeholder="Asia/Kolkata" className={inputClass} /></Field>
+              <Field label="GitHub URL"><div className="relative"><Github className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]" /><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
+              <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
+              <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={profile.interests.join(', ')} onChange={e => updateProfile('interests', splitList(e.target.value))} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={profile.preferred_roles.join(', ')} onChange={e => updateProfile('preferred_roles', splitList(e.target.value))} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
+            </div>
+            <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
+            <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
+          </form>
+
+          <section className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-center justify-between gap-4"><div><div className="flex items-center gap-2 text-lg font-semibold"><Sparkles className="h-5 w-5 text-[#4263EB]" /> Skills and experience</div><p className="mt-1 text-sm text-[#65738B]">Rate yourself from 1 (learning) to 5 (confident). Include evidence when possible.</p></div><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{skills.length} skills</span></div>
+            <div className="mt-5 space-y-3">
+              {skills.length ? skills.map(skill => <div key={skill.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5EAF2] p-4"><div><p className="font-semibold text-[#172033]">{skill.skill_name}</p><p className="mt-1 text-xs text-[#65738B]">Proficiency {skill.proficiency}/5{skill.evidence_note ? ` • ${skill.evidence_note}` : ' • Self-reported'}</p></div><button disabled={saving} aria-label={`Remove ${skill.skill_name}`} onClick={() => void removeSkill(skill.id)} className="rounded-lg p-2 text-[#8995A9] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button></div>) : <div className="rounded-2xl border border-dashed border-[#DCE3EF] p-5 text-sm text-[#65738B]">No skills added yet. Add your current skills—even beginner-level ones count.</div>}
+            </div>
+            <form onSubmit={addSkill} className="mt-5 grid gap-3 rounded-2xl bg-[#F7F9FC] p-4 sm:grid-cols-[1fr_140px]">
+              <Field label="Skill name"><input required maxLength={80} value={draft.skill_name} onChange={e => setDraft(current => ({ ...current, skill_name: e.target.value }))} placeholder="e.g. C programming" className={inputClass} /></Field>
+              <Field label="Proficiency"><select value={draft.proficiency} onChange={e => setDraft(current => ({ ...current, proficiency: Number(e.target.value) }))} className={inputClass}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n} / 5</option>)}</select></Field>
+              <div className="sm:col-span-2"><Field label="Evidence (optional)"><input maxLength={300} value={draft.evidence_note} onChange={e => setDraft(current => ({ ...current, evidence_note: e.target.value }))} placeholder="Coursework, personal project, competition…" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2 flex justify-end"><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-[#CAD4E4] bg-white px-4 py-2.5 text-sm font-semibold text-[#172033] hover:border-[#4263EB] disabled:opacity-50"><Plus className="h-4 w-4" /> Add skill</button></div>
+            </form>
+            <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" /> Skill levels are self-reported, not independently assessed. Add evidence to help teammates understand your experience.</p>
+          </section>
+          <div className="flex justify-between"><Link to="/dashboard" className="text-sm font-semibold text-[#4263EB]">Back to dashboard</Link><Link to="/teams" className="inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">Find teammates <ArrowRight className="h-4 w-4" /></Link></div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const inputClass = 'w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block min-w-0"><span className="mb-2 block text-sm font-semibold text-[#172033]">{label}</span>{children}</label>
+}
+
+function splitList(value: string): string[] {
+  return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))].slice(0, 20)
+}
+
+export default ProfilePage
