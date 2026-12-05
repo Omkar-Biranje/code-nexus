@@ -114,7 +114,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 1. Complete the Render SPA rewrite and two-account staging browser walkthrough.
 2. Fix any real defects found in profile, matching, skill gaps, team membership, task permissions and Realtime.
 3. Reconcile staging migration history against checked-in migrations; verify a fresh production migration plan before applying anything.
-4. Add and review beginner project/resource guidance.
+4. Review beginner project/resource guidance with students.
 5. Integrate WhatsApp only with provider credentials, verified sender, phone verification, explicit consent and delivery callbacks.
 6. Run all release checks, obtain explicit release approval, deploy production and verify the public URL.
 
