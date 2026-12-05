@@ -19,6 +19,7 @@ import {
 } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
 import { getHackathonDetailsToConfirm } from '../lib/hackathonCompleteness'
+import HackathonActions from '../components/hackathons/HackathonActions'
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not_configured' | 'not_found'
 
@@ -178,6 +179,7 @@ function HackathonDetailsPage() {
             </div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">{record.title}</h1>
             <p className="mt-2 text-base text-[#65738B]">Organizer: {displayText(record.organizer_name)}</p>
+            <div className="mt-4"><HackathonActions hackathonId={record.id} /></div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
