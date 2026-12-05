@@ -3,7 +3,10 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(61);
+create temp table test_auth_signup_user(id uuid primary key);
+insert into test_auth_signup_user values(gen_random_uuid());
+
+select plan(65);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -81,6 +84,30 @@ select ok(not has_function_privilege('authenticated','public.handle_new_auth_use
 -- The WhatsApp dispatcher job reads its credential from Vault rather
 -- than embedding a plaintext secret in cron.job.command.
 select ok(not exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch') or exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch' and command like '%vault.decrypted_secrets%' and command like '%CODE_NEXUS_CRON_SECRET%'),'configured WhatsApp dispatch cron reads its secret from Vault');
+
+-- Exercise the real auth.users trigger inside this rollback-only test
+-- transaction; no shared staging user or fake user is ever created.
+select lives_ok(
+  $insert into auth.users(id,email,raw_user_meta_data)
+    select id, 'code-nexus-auth-bootstrap-test@example.invalid',
+      jsonb_build_object('full_name','Code Nexus Test Student','college','Test College','branch','CSE')
+    from test_auth_signup_user$,
+  'a new Auth user can be inserted while the profile bootstrap trigger runs'
+);
+select is(
+  (select sp.display_name from public.student_profiles sp join test_auth_signup_user t on t.id=sp.user_id),
+  'Code Nexus Test Student',
+  'Auth signup copies the display name into the student profile'
+);
+select is(
+  (select sp.college from public.student_profiles sp join test_auth_signup_user t on t.id=sp.user_id),
+  'Test College',
+  'Auth signup copies the college metadata into the student profile'
+);
+select ok(
+  exists(select 1 from public.notification_preferences np join test_auth_signup_user t on t.id=np.user_id),
+  'Auth signup creates notification preferences for the new user'
+);
 
 select * from finish();
 rollback;
