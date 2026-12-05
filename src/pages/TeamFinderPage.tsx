@@ -37,7 +37,6 @@ function TeamFinderPage() {
   const [userId, setUserId] = useState('')
   const [teams, setTeams] = useState<TeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
-  const [mySkills, setMySkills] = useState<Skill[]>([])
   const [myProfile, setMyProfile] = useState<Profile | null>(null)
   const [tab, setTab] = useState<'teams' | 'students'>('teams')
   const [search, setSearch] = useState('')
@@ -66,14 +65,13 @@ function TeamFinderPage() {
     const id = auth.user.id
     setUserId(id)
 
-    const [profileRes, ownSkillsRes, teamRes, studentsRes, eventsRes] = await Promise.all([
+    const [profileRes, teamRes, studentsRes, eventsRes] = await Promise.all([
       supabase.from('student_profiles').select('*').eq('user_id', id).maybeSingle(),
-      supabase.from('student_skills').select('*').eq('user_id', id),
       supabase.from('team_projects').select('*').eq('visibility','discoverable').in('status',['recruiting','active']).order('created_at',{ascending:false}),
       supabase.from('student_profiles').select('*').eq('discoverable',true).neq('user_id',id).order('updated_at',{ascending:false}).limit(60),
       supabase.from('hackathons').select('id,title').eq('publication_status','published').order('registration_deadline',{ascending:true}).limit(100),
     ])
-    const failed = [profileRes,ownSkillsRes,teamRes,studentsRes,eventsRes].find(item => item.error)
+    const failed = [profileRes,teamRes,studentsRes,eventsRes].find(item => item.error)
     if (failed?.error) {
       setError(failed.error.message)
       setLoading(false)
@@ -82,7 +80,6 @@ function TeamFinderPage() {
 
     const profile = profileRes.data
     setMyProfile(profile)
-    setMySkills(ownSkillsRes.data ?? [])
     setHackathons(eventsRes.data ?? [])
 
     const teamRows = teamRes.data ?? []
@@ -95,7 +92,7 @@ function TeamFinderPage() {
     const ownTeamIds = new Set((ownMembershipRes.data ?? []).map(row=>row.team_id))
 
     const visibleTeamRows = teamRows.filter(team => !ownTeamIds.has(team.id))
-    const [reqRes, memberRes, requestRes, publicSkillsRes, memberProfileRes] = await Promise.all([
+    const [reqRes, memberRes, requestRes, publicSkillsRes] = await Promise.all([
       visibleTeamRows.length ? supabase.from('team_required_skills').select('*').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_members').select('team_id').in('team_id',visibleTeamRows.map(t=>t.id)).eq('status','active') : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_join_requests').select('team_id').eq('applicant_id',id).eq('status','pending').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
@@ -126,7 +123,7 @@ function TeamFinderPage() {
     setLoading(false)
   },[supabase])
 
-  useEffect(()=>{void load()},[load])
+
 
   const filteredTeams = useMemo(()=>teams.filter(item=>{
     const haystack = [item.team.name,item.team.description,item.team.goal ?? '',...item.requirements.map(r=>r.skill_name)].join(' ').toLocaleLowerCase()
