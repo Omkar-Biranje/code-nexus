@@ -68,6 +68,9 @@ function applyCommonFilters(query: any, filters: HackathonFilters) {
   if (filters.location) q = q.ilike('location', `%${filters.location.trim()}%`)
   if (filters.country) q = q.ilike('country', `%${filters.country.trim()}%`)
   if (filters.eligibility) q = q.ilike('eligibility', `%${filters.eligibility.trim()}%`)
+  if (filters.verificationStatus !== 'all') q = q.eq('verification_status', filters.verificationStatus)
+  if (filters.registrationLinkStatus === 'verified') q = q.not('registration_url_verified_at', 'is', null)
+  if (filters.registrationLinkStatus === 'unverified') q = q.is('registration_url_verified_at', null)
 
   const skills = parseCsvFilter(filters.skills)
   if (skills.length > 0) q = q.overlaps('skills', skills)
@@ -276,6 +279,8 @@ export function getDefaultHackathonFilters(): HackathonFilters {
     prize: 'all',
     registrationDeadline: 'all',
     eligibility: '',
+    verificationStatus: 'all',
+    registrationLinkStatus: 'all',
     sort: 'registration_deadline_asc',
     page: 1,
     pageSize: 9,

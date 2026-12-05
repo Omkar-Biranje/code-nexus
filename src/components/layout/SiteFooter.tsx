@@ -4,6 +4,7 @@ import { Network } from 'lucide-react'
 const footerLinks = [
   { label: 'Explore Hackathons', to: '/explore' },
   { label: 'Find Teammates', to: '/teams' },
+  { label: 'Project Guides', to: '/project-guides' },
   { label: 'Login', to: '/login' },
   { label: 'Signup', to: '/signup' },
 ]

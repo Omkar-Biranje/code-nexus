@@ -4,6 +4,7 @@ import {
   extractPrizeFromText,
   isBoilerplateDescription,
   titlesMatch,
+  unstopEventIdentityMatches,
   unstopEventPageUrl,
 } from '../_shared/eventPageExtraction.ts'
 
@@ -50,6 +51,19 @@ Deno.test('builds a public Unstop event detail candidate without changing regist
 Deno.test('matches event titles with aggregator deadline suffixes', () => {
   assert.equal(titlesMatch('PromptWars x Quad Patna', 'PromptWars x Quad Patna - closes Fri 4 Dec'), true)
   assert.equal(titlesMatch('GENESIS 6', 'Different Hackathon - closes Fri 4 Dec'), false)
+})
+
+Deno.test('accepts abbreviated Unstop page titles only when the stable event ID matches', () => {
+  const sourceId = 'unstop-1836910'
+  const officialUrl = 'https://unstop.com/hackathons/protocol-03-code-variant-1836910'
+  const apiUrl = 'https://api.unstop.com/hackathons/protocol-03-code-variant-1836910'
+  const registerUrl = 'https://unstop.com/competitions/1836910/register'
+
+  assert.equal(unstopEventIdentityMatches(apiUrl, sourceId, officialUrl, registerUrl), true)
+  assert.equal(unstopEventIdentityMatches(registerUrl, sourceId, officialUrl), true)
+  assert.equal(unstopEventIdentityMatches('https://unstop.com/hackathons/other-event-1836911', sourceId, officialUrl), false)
+  assert.equal(unstopEventIdentityMatches('https://example.com/hackathons/protocol-03-code-variant-1836910', sourceId, officialUrl), false)
+  assert.equal(unstopEventIdentityMatches('http://unstop.com/hackathons/protocol-03-code-variant-1836910', sourceId, officialUrl), false)
 })
 
 Deno.test('parses prize multipliers without dropping K/Lakh/Crore units', () => {

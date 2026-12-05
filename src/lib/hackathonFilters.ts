@@ -35,6 +35,9 @@ export function filterHackathonsClientSide(
     if (filters.location && !includesText(record.location, filters.location)) return false
     if (filters.country && !includesText(record.country, filters.country)) return false
     if (filters.eligibility && !includesText(record.eligibility, filters.eligibility)) return false
+    if (filters.verificationStatus !== 'all' && (record.verification_status ?? 'unverified') !== filters.verificationStatus) return false
+    if (filters.registrationLinkStatus === 'verified' && !record.registration_url_verified_at) return false
+    if (filters.registrationLinkStatus === 'unverified' && record.registration_url_verified_at) return false
 
     if (skills.length > 0 && !overlaps(record.skills, skills)) return false
     if (technologies.length > 0 && !overlaps(record.technologies, technologies)) return false

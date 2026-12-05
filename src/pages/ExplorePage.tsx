@@ -93,6 +93,8 @@ function ExplorePage() {
     if (appliedFilters.prize !== 'all') count += 1
     if (appliedFilters.registrationDeadline !== 'all') count += 1
     if (appliedFilters.eligibility.trim()) count += 1
+    if (appliedFilters.verificationStatus !== 'all') count += 1
+    if (appliedFilters.registrationLinkStatus !== 'all') count += 1
     return count
   }, [appliedFilters])
 
@@ -126,7 +128,7 @@ function ExplorePage() {
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
-            Search and filter published hackathon records stored in Supabase. Results show only available data; missing fields are displayed as “Not specified”.
+            Search and filter live hackathon records stored in Supabase. Event verification and registration-link verification are tracked separately; imported listings stay pending until their details are reviewed.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -242,6 +244,26 @@ function ExplorePage() {
             </div>
 
             <FilterInput id="eligibility" label="Eligibility" value={draftFilters.eligibility} onChange={(v) => updateDraft('eligibility', v)} placeholder="Students, region, etc." />
+
+            <div>
+              <label htmlFor="verificationStatus" className="block text-sm font-medium text-[#172033]">Event verification</label>
+              <select id="verificationStatus" value={draftFilters.verificationStatus} onChange={(e) => updateDraft('verificationStatus', e.target.value as HackathonFilters['verificationStatus'])} className={selectClassName}>
+                <option value="all">All published events</option>
+                <option value="verified">Verified event details</option>
+                <option value="pending">Pending review</option>
+                <option value="unverified">Unverified</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="registrationLinkStatus" className="block text-sm font-medium text-[#172033]">Registration link</label>
+              <select id="registrationLinkStatus" value={draftFilters.registrationLinkStatus} onChange={(e) => updateDraft('registrationLinkStatus', e.target.value as HackathonFilters['registrationLinkStatus'])} className={selectClassName}>
+                <option value="all">All link statuses</option>
+                <option value="verified">Verified destination</option>
+                <option value="unverified">Unverified or unknown</option>
+              </select>
+            </div>
 
             <div className="flex flex-col gap-2 pt-2 sm:flex-row lg:flex-col">
               <Button type="submit" className="w-full justify-center">Apply filters</Button>

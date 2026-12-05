@@ -19,6 +19,7 @@ import {
   extractPrizeFromText,
   isBoilerplateDescription,
   titlesMatch,
+  unstopEventIdentityMatches,
   unstopEventPageUrl,
 } from '../_shared/eventPageExtraction.ts'
 import {
@@ -38,6 +39,7 @@ type HackathonRow = Record<string, unknown> & {
   registration_url: string | null
   discovery_source_url: string | null
   source_name: string | null
+  source_record_id: string | null
 }
 
 type ServiceClient = ReturnType<typeof createClient<Database>>
@@ -341,7 +343,14 @@ async function enrichOne(
 
         const titleMatches =
           Boolean(facts.title && titlesMatch(row.title, facts.title)) ||
-          Boolean(facts.pageTitle && titlesMatch(row.title, facts.pageTitle))
+          Boolean(facts.pageTitle && titlesMatch(row.title, facts.pageTitle)) ||
+          unstopEventIdentityMatches(
+            parsed.toString(),
+            row.source_record_id,
+            row.official_event_url,
+            row.official_url,
+            row.registration_url,
+          )
         if (!titleMatches) {
           mismatchFacts = facts
           mismatchPageUrl = parsed.toString()
@@ -530,7 +539,16 @@ async function enrichOne(
           maxAttempts: 1,
         }, fetchDependencies)
         const registrationFacts = extractEventFacts(registrationHtml, registrationPage.toString())
-        if (registrationFacts.title && titlesMatch(row.title, registrationFacts.title)) {
+        if (
+          (registrationFacts.title && titlesMatch(row.title, registrationFacts.title)) ||
+          unstopEventIdentityMatches(
+            registrationPage.toString(),
+            row.source_record_id,
+            row.official_event_url,
+            row.official_url,
+            finalRegistrationUrl,
+          )
+        ) {
           fetchedRegistrationPageUrl = registrationPage.toString()
         } else {
           issues.push({
@@ -736,8 +754,8 @@ async function finishEnrichment(
     enriched_at: input.status === 'succeeded' ? now : null,
     page_url: input.pageUrl,
     page_title: input.pageTitle ?? null,
-    extracted_fields: input.extracted as Json,
-    field_sources: input.fieldSources as Json,
+    extracted_fields: input.extracted as Exclude<Json, null>,
+    field_sources: input.fieldSources as Exclude<Json, null>,
     issues: input.issues,
     error_code: input.errorCode,
     updated_at: now,
