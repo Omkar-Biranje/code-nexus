@@ -122,6 +122,7 @@ export interface ExistingHackathonIdentity {
   official_url: string | null
   source_name: string | null
   source_record_id: string | null
+  slug?: string | null
   publication_status?: 'draft' | 'published' | 'archived' | null
   verification_status?: string | null
 }
