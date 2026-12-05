@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, Github, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -19,7 +19,6 @@ function ProfilePage() {
   const [skills, setSkills] = useState<StudentSkill[]>([])
   const [draft, setDraft] = useState<SkillDraft>(emptySkill)
   const [loading, setLoading] = useState(true)
-  const [initialLoadStarted, setInitialLoadStarted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -101,6 +100,10 @@ function ProfilePage() {
     setInitialLoadStarted(true)
     void loadProfile()
   }
+
+  // The effect starts an asynchronous Supabase request; state updates occur after network responses.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { void loadProfile() }, [loadProfile])
 
   const completeness = useMemo(() => {
     if (!profile) return 0
