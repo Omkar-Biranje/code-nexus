@@ -92,7 +92,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Discovery preview: https://code-nexus-staging-preview.onrender.com
 - Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Last confirmed Live deploy is `6ff7994`; latest collaboration source awaits redeploy after CI.
 - Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
-- Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare`.
+- Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard`, `/compare` and `/project-guides`.
 
 ## 5. Real blockers — do not hide them
 
