@@ -126,7 +126,7 @@ function ProjectWorkspacePage(){
     if(!tasks.length)return 0
     return Math.round(tasks.filter(task=>task.status==='done').length/tasks.length*100)
   },[tasks])
-  const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks])
+  const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks,now])
 
   async function reviewJoinRequest(requestId:string,accept:boolean){
     if(!supabase)return
