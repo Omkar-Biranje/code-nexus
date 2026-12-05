@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { AlertCircle, ArrowLeft, CalendarDays, Check, Clock3, MessageCircle, Plus, RefreshCw, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
 
@@ -78,11 +78,10 @@ function ProjectWorkspacePage(){
     setLoading(false)
   },[supabase,projectId,selectedTask])
 
-  useEffect(()=>{void load()},[load])
+
 
   useEffect(()=>{
     if(!supabase||!projectId)return
-    setConnection('connecting')
     const channel=supabase.channel(`team-workspace-${projectId}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'project_tasks',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'team_members',filter:`team_id=eq.${projectId}`},()=>{void load()})
@@ -96,7 +95,7 @@ function ProjectWorkspacePage(){
 
 
 
-  useEffect(()=>{void loadComments(selectedTask)},[selectedTask,loadComments])
+
 
   useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),60000);return()=>window.clearInterval(timer)},[])
 
