@@ -82,9 +82,10 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Skill-gap analysis is implemented and unit-tested; missing skill data is not treated as proven coverage.
 - Shared team tasks and comments persist in Supabase; workspace supports assignment, priority, due date, status, create/edit/delete workflows. Delete controls are restricted to team leaders/task creators.
 - In-app Notifications page reads/writes persisted notification rows and subscribes to Supabase Realtime. Database triggers generate team/task notifications; hourly hackathon deadline reminders are scheduled.
+- WhatsApp foundation is deployed on staging: private outbox/phone-link/webhook tables, server-managed consent/verification, and three Active Edge Functions (`whatsapp-link-code`, `whatsapp-webhook` and `whatsapp-dispatch`). The one-minute cron receives HTTP 200 with `paused: true` while Meta credentials are absent; no outbound WhatsApp message has been sent.
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
-- Latest branch head `fc7100fcbb5455ec52322ac9c71f23a8a20d94be` passed GitHub Actions run `47551465854` on the exact SHA: application tests/lint/TypeScript/production build, fresh-database migrations + pgTAP, and pinned-egress proxy security/build.
+- GitHub Actions run `47553210816` passed all three jobs on SHA `99de56b`, including Vitest/automation tests, lint/build/TypeScript, Deno imports/types/WhatsApp unit tests, fresh-database migrations/pgTAP and proxy security. A later migration-filename alignment run `47553493023` has app and proxy jobs green; the database job is still running.
 
 ### Staging database and security
 - Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each.
@@ -105,7 +106,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Two-account browser walkthrough of profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state.
 - Render Dashboard SPA rewrite and direct navigation/refresh checks for `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare`.
 - Student usability review of the new project-guide page and learning links.
-- WhatsApp provider onboarding, verified sender, phone verification/consent, webhook and delivery callback. The preference schema is scaffolding only; **no WhatsApp bot or outbound WhatsApp delivery is live**.
+- Meta provider onboarding is outstanding: WABA/registered sender, access token, App Secret, webhook verify token, link-code pepper and an approved Utility template. The staging phone-link, webhook and dispatcher code is deployed, but provider delivery is paused; **the WhatsApp bot has not completed a real message exchange and no outbound delivery is live**.
 - Resolve legacy migration-history drift before broad schema sync; review and apply production migrations only after reproducible clean-database and staging checks.
 - Production auth redirect URLs, secrets, migration/function deployment, browser smoke tests and rollback validation.
 
