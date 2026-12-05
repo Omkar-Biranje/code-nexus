@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(56);
+select plan(60);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -71,5 +71,12 @@ select ok(exists(select 1 from pg_indexes where schemaname='public' and indexnam
 select has_function('public','guard_whatsapp_preference_changes','WhatsApp verification fields have a database guard');
 select ok(not has_function_privilege('authenticated','public.guard_whatsapp_preference_changes()','execute'),'users cannot call the WhatsApp preference guard directly');
 select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='notification_preferences' and t.tgname='notification_preferences_guard_whatsapp' and not t.tgisinternal),'WhatsApp consent and verification fields are server-managed');
+-- New Supabase Auth accounts receive their own profile and notification
+-- preferences before the first browser page is opened.
+select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='auth' and c.relname='users' and t.tgname='on_auth_user_created_student_profile' and not t.tgisinternal),'auth signup provisions a student profile');
+select has_function('public','handle_new_auth_user_profile','auth user profile bootstrap trigger function exists');
+select ok(not has_function_privilege('anon','public.handle_new_auth_user_profile()','execute'),'anonymous users cannot execute the auth profile bootstrap function');
+select ok(not has_function_privilege('authenticated','public.handle_new_auth_user_profile()','execute'),'signed-in users cannot execute the auth profile bootstrap function');
+
 select * from finish();
 rollback;
