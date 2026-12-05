@@ -215,21 +215,35 @@ function TeamFinderPage() {
       ):null}
 
       {!loading && tab==='students' ? (
-        <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filteredStudents.length ? (() => {
-            const requirements:TeamSkillRequirement[]=teams.flatMap(item=>item.requirements.map(toRequirement))
-            const results=matchCandidates(filteredStudents.map(toCandidate),requirements,{
-              interests:myProfile?.interests ?? [],
-              availability:(myProfile?.availability && typeof myProfile.availability === 'object' && !Array.isArray(myProfile.availability) ? myProfile.availability : {}) as Record<string, unknown>,
-            })
-            return results.map(result=><article key={result.candidate.user_id} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
-              <div className="flex items-center justify-between gap-4"><h2 className="text-lg font-semibold text-[#172033]">{result.candidate.display_name}</h2><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% fit</span></div>
-              <p className="mt-1 text-xs text-[#65738B]">{filteredStudents.find(s=>s.profile.user_id===result.candidate.user_id)?.profile.branch ?? 'Branch not shared'} • {filteredStudents.find(s=>s.profile.user_id===result.candidate.user_id)?.profile.college ?? 'College not shared'}</p>
-              <div className="mt-4 flex flex-wrap gap-2">{(result.candidate.skills ?? []).slice(0,8).map(skill=><span key={skill.skill_name} className="rounded-lg bg-[#F2F5FA] px-2.5 py-1 text-xs text-[#47556B]">{skill.skill_name} · {skill.proficiency}/5</span>)}</div>
-              <div className="mt-4 space-y-1.5">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
-              <div className="mt-5 border-t border-[#EEF1F6] pt-4"><button onClick={()=>setNotice('Profile matching is available. Direct contact and invitation controls will be enabled after the student messaging/privacy flow is completed.')} className="text-sm font-semibold text-[#4263EB]">View match explanation <ArrowRight className="ml-1 inline h-4 w-4"/></button></div>
-            </article>)
-          })():<Empty title="No discoverable students yet" description="Students appear here only after they create a profile and turn on discoverability. We do not seed fake student accounts."/>}
+        <div className="mt-6 space-y-7">
+          {filteredStudents.length ? filteredStudents.map(student=>{
+            const candidate=toCandidate(student)
+            const matches=teams.map(item=>{
+              const requirements=item.requirements.map(toRequirement)
+              const result=matchCandidates([candidate],requirements,{
+                interests:item.team.goal?[item.team.goal]:[],
+                availability:{},
+              })[0]
+              const gaps=analyseSkillGaps(requirements,[candidate.skills??[]])
+              return {item,result,gaps}
+            }).sort((a,b)=>b.result.score-a.result.score)
+            return <article key={student.profile.user_id} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div><h2 className="text-lg font-semibold text-[#172033]">{student.profile.display_name}</h2><p className="mt-1 text-xs text-[#65738B]">{student.profile.branch??'Branch not shared'} • {student.profile.college??'College not shared'}</p><p className="mt-2 text-xs text-[#8995A9]">{student.profile.interests.length?student.profile.interests.join(' · '):'Interests not shared'} · {student.profile.preferred_roles.length?student.profile.preferred_roles.join(' · '):'Preferred roles not shared'}</p></div>
+                <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">Opted-in profile</span>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">{student.skills.length?student.skills.map(skill=><span key={skill.id} className="rounded-lg bg-[#F2F5FA] px-2.5 py-1 text-xs text-[#47556B]">{skill.skill_name} · {skill.proficiency}/5</span>):<span className="text-xs text-[#8995A9]">No skills shared yet</span>}</div>
+              <div className="mt-5 border-t border-[#EEF1F6] pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Best-fit recruiting teams</p>
+                {matches.length?matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="mt-3 rounded-2xl bg-[#F7F9FC] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} members · {item.team.status}</p></div><span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% skill/role fit</span></div>
+                  <div className="mt-3 flex flex-wrap gap-2">{gaps.filter(g=>!g.covered).map(gap=><span key={gap.skillName} className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">Needs {gap.skillName}</span>)}{gaps.length===0?<span className="text-xs text-[#8995A9]">Team has not defined required skills</span>:null}</div>
+                  <div className="mt-3 space-y-1">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
+                  <button disabled={item.pendingRequest||busyId===item.team.id} onClick={()=>void requestJoin(item.team.id)} className="mt-3 rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{item.pendingRequest?'Request pending':busyId===item.team.id?'Sending…':'Request to join'}</button>
+                </div>):<p className="mt-3 text-xs text-[#8995A9]">No recruiting teams currently list skill requirements. The profile remains visible to opted-in students.</p>}
+              </div>
+            </article>
+          }):<Empty title="No discoverable students yet" description="Students appear here only after they create a profile and turn on discoverability. We do not seed fake student accounts."/>}
         </div>
       ):null}
 
