@@ -87,6 +87,29 @@ describe('explainable teammate matching', () => {
     expect(result.explanations[0]).toContain('Not enough')
   })
 
+  it('excludes empty team availability preferences instead of treating them as a mismatch', () => {
+    const candidate: MatchCandidate = {
+      user_id: 'student-4',
+      display_name: 'Available student',
+      availability: { slots: ['weekends'] },
+    }
+    const result = matchCandidates([candidate], [], { availability: { slots: [] } })[0]
+    expect(result.factors.availabilityFit).toBeNull()
+    expect(result.contributingFactors).toBe(0)
+  })
+
+  it('scores an explicit availability conflict as zero', () => {
+    const candidate: MatchCandidate = {
+      user_id: 'student-5',
+      display_name: 'Weekday student',
+      availability: { slots: ['weekdays'] },
+    }
+    const result = matchCandidates([candidate], [], { availability: { slots: ['weekends'] } })[0]
+    expect(result.factors.availabilityFit).toBe(0)
+    expect(result.score).toBe(0)
+    expect(result.contributingFactors).toBe(1)
+  })
+
   it('matches case-insensitively and sorts candidates deterministically', () => {
     const candidates: MatchCandidate[] = [
       { user_id: '2', display_name: 'Zara', skills: [{ skill_name: 'react', proficiency: 2 }] },
