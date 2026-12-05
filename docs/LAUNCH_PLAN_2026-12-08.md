@@ -1,135 +1,112 @@
-# CODE NEXUS — Launch plan for Tuesday, 8 December 2026
+# Code Nexus — Launch plan for Tuesday, 8 December 2026
 
 **Deadline:** Tuesday, 8 December 2026  
 **Timezone:** Asia/Kolkata (IST)  
-**Current branch:** `automation/brabble-source-adapter`  
-**Release target:** a stable, demonstrable, student-facing MVP — not every long-term platform feature.
+**Release target:** a verified, usable student platform—not a clickable mockup.  
+**Scope rule:** discovery, teammate matching, skill-gap analysis, team formation, task management and in-app notifications remain in scope. WhatsApp delivery remains in scope as an integration target, subject to provider access, verification and consent requirements.
 
-## 1. Release rule
+## 1. Product promise
 
-From 5–8 December, no feature expansion unless it directly supports the launch path. Fix correctness and security issues first. Keep staging separate from production. Never use fabricated listings, fake student profiles, guessed registration links, committed secrets or unreviewed public database policies.
+Code Nexus connects the student journey:
 
-The complete long-term product is larger than the remaining three-day window. Several routes are currently placeholders and the database does not yet contain student-profile or team-post tables. Therefore the 8 December goal is a complete, polished MVP around discovery and student opportunity management. Team matching, collaboration workspace and organizer/admin tooling must either receive a tested minimal implementation or be explicitly hidden/deferred in the release UI; do not present placeholder copy as working features.
+**DISCOVER → UNDERSTAND → MATCH → TEAM → CLOSE SKILL GAPS → PLAN → BUILD → TRACK**
 
-## 2. Must-pass MVP scope
+The 34-response survey reports 52.9% late hackathon discovery, 55.9% difficulty finding a suitable team, 50% difficulty finding the right skills, 64.7% need project ideas/problem-solving guidance and 73.5% report project-progress tracking difficulty at least sometimes. The sample is small and 79.4% first-semester students, so these are directional findings—not proof of universal adoption.
 
-### Public discovery
-- Home page, Explore directory, search and filters.
-- Hackathon detail page with accurate source, official event-page and registration-link roles.
-- Clear missing-data and unverified-registration warnings.
-- No fake/demo listings in the production feed.
-- Mobile and desktop layouts, loading, error and empty states.
+## 2. Required feature acceptance scope
 
-### Student account and saved opportunities
-- Email signup/login/logout and session persistence.
-- Dashboard backed by the existing `saved_hackathons` table.
-- Save/unsave hackathons from cards and details.
-- Saved list loads only the signed-in user's records; RLS must be verified.
-- Compare page: real selected records, no sample-only comparison cards.
+### Discover
+- Real sourced listings, provenance, verification/freshness state, accurate official event and registration destinations.
+- Search and filters for skills/domain, mode, location, prize, team size, deadline and eligibility where source data exists.
+- Details page with known facts, missing-data indicators, deadlines, save/compare and reminders.
+- Never invent unknown facts, registration URLs or verification.
 
-### Discovery operations
-- Brabble.ai and Hackalendar source adapters.
-- Hourly refresh/ingestion, five-minute enrichment and daily expiry.
-- Stable source-specific slug handling, duplicate safety and review routing.
-- Source health/run logs visible to developers; recoverable record failures must not silently mark a healthy run.
-- At least one successful live new-event insert plus subsequent zero-duplicate refresh on staging.
+### Match and skill-gap analysis
+- Real authenticated student profiles with skills, proficiency, interests, preferred roles, availability, education/branch/semester and optional links.
+- Explicit opt-in discoverability and privacy controls.
+- Explainable, deterministic matching using complementary skills, role fit, interests, availability and event eligibility; unknown dimensions are excluded and remaining weights re-normalized.
+- Skill-gap report compares team required skills with actual member skills, identifies missing/under-covered skills and recommends actionable learning resources/roles. Clearly label suggestions as guidance, not proof of skill.
 
-### Release and deployment
-- GitHub Actions green on the exact release commit.
-- Local audit, lint, test and production build green.
-- Supabase staging smoke tests, then production migration/function deployment only after staging passes.
-- Frontend production deploy, environment-variable review, auth redirect URLs and public URL smoke test.
-- Production secrets stay in provider secret stores; never in Git.
+### Team formation
+- Create team/project tied to a hackathon; define objective, required skills/roles and open positions.
+- Discover teams, invite students and accept join requests.
+- Accept/reject/cancel requests, assign roles, leave/remove member flows.
+- Team leader/member permissions and strict team-scoped private workspace access.
 
-## 3. Explicitly defer unless already working
+### Project task manager
+- Persisted team project task board: title, description, owner, priority, status, due date, comments and ordering.
+- Create, assign, edit, move, complete and delete tasks.
+- Progress and overdue/upcoming views derived from real tasks, not sample counters.
+- Milestones and project resource links; task changes available to authorized teammates.
 
-- Full student profiles, automatic teammate scoring and team posts (student/team schema does not currently exist).
-- Full project workspace, task boards, file collaboration and submission tracking.
-- Full organizer dashboard and admin moderation UI beyond existing protected controls.
-- Additional sources that lack documented, permitted APIs/feeds.
-- Advanced analytics, notifications and non-essential animations.
+### Live notifications and WhatsApp
+- Persisted in-app notifications for invites, join requests, accept/reject, task assignment/status changes and event deadlines.
+- Supabase Realtime unread updates; notification preferences and read/unread management.
+- WhatsApp connection for opt-in users with phone verification, consent/opt-out, template/rate-limit handling and delivery callback reconciliation.
+- WhatsApp uses an approved Business API/provider and server-side secrets only. Do not claim delivery without provider confirmation.
 
-If these features remain incomplete, remove them from the public navigation or display a clear, non-misleading “Coming next” state. Do not ship dead links that look finished.
+### Beginner project guidance
+- Curated/reviewed learning resources linked to skill gaps and event themes.
+- Beginner-first explanations, actionable steps and optional mentoring extension later.
+- Do not fabricate resource links or pretend AI has run when it hasn't.
 
-## 4. Three-day execution schedule
+### Release quality
+- Supabase Auth, RLS and server-side validation on every private record.
+- Mobile/desktop responsive, keyboard accessible and proper loading/empty/error/permission states.
+- Automated unit, integration and RLS isolation tests.
+- Staging smoke/E2E tests; production migration, rollback and deployment gates.
+- No production secrets in frontend variables or Git.
 
-### Saturday, 5 December — Stabilize discovery
-1. Finish source-specific slug collision fix and its regression tests.
-2. Get all GitHub Actions jobs green on the exact branch head.
-3. Pull exact tested commit locally; run audit, lint, all tests and build.
-4. Deploy only affected ingestion/refresh Edge Functions to staging.
-5. Re-run Brabble and Hackalendar; verify the two previously failing records, new event creation and repeat-run idempotency.
-6. Record source success/error counts and remaining issues.
+## 3. Reference prototype
 
-### Sunday, 6 December — Finish student-facing core
-1. Implement saved/unsaved state with the existing `saved_hackathons` table and RLS.
-2. Turn Dashboard into a useful saved-opportunities view.
-3. Implement a real Compare flow using selected hackathon records.
-4. Review signup/login/session redirects and protected routes.
-5. Audit every navigation item; hide or clearly defer placeholder routes.
-6. Run desktop/mobile checks and fix critical UX issues.
+Reference UI: https://github.com/01010011S/CODE-NEXUS-v1.O
 
-### Monday, 7 December — Release candidate and deploy
-1. Freeze scope; no new feature work after the morning.
-2. Run all quality checks from the VS Code Release Checks task.
-3. Apply only reviewed production database migrations; verify RLS and secrets.
-4. Deploy production Edge Functions and frontend to the chosen free hosting plan.
-5. Test production signup/login, Explore, details, save/unsave, compare and refresh operations.
-6. Fix only launch-blocking defects; preserve a rollback path.
+Use its navigation and interaction ideas: dashboard, discover/save/compare, team management, progress, task board, profile and notifications. Its reviewed version relies on mock event/user data and browser-persisted local state for core workflows. That is not acceptable for Code Nexus production; replace it with shared Supabase records and enforce permissions.
 
-### Tuesday, 8 December — Final verification and presentation
-1. Check the production URL on desktop and mobile.
-2. Confirm no console/runtime errors, broken routes or dead buttons.
-3. Verify current listings, source attribution and registration-link labels.
-4. Verify authentication and saved events with a test account.
-5. Capture screenshots and prepare a short demo flow.
-6. No risky schema or feature changes on launch day.
+## 4. Current verified state — 5 December 2026
 
-## 5. Definition of done for 8 December
+- Discovery ingestion/enrichment are deployed to Supabase staging; Brabble duplicate/slug-collision fixes passed a repeat run (425 discovered, 364 updated, 0 failures).
+- Saved-hackathon Dashboard and Compare are implemented against live Supabase rows; Compare selection itself remains local to the browser.
+- PR #3 on `automation/brabble-source-adapter` is still draft/unmerged. CI on latest release branch commit was green.
+- Render staging static site is live at https://code-nexus-staging-preview.onrender.com using only the two public Supabase frontend variables. Configure Dashboard rewrite `/* → /index.html` (Rewrite) and directly test /explore, /dashboard and /compare.
+- Student/team/task/notifications tables do not yet exist on staging. A first additive schema migration is under review on `feature/team-matching-collaboration`; it has not been applied.
+- Team Finder and Project Workspace are currently placeholders; do not claim those routes are functional.
+- No WhatsApp Business provider credentials, verified sender or phone-consent flow has been configured. Do not deploy a fake bot or store unverified phone details as verified.
+- Production database and frontend have not been deployed. Keep production separate until release gates pass.
 
-- A public production URL opens reliably.
-- Main discovery journey works end to end.
-- Signup/login works and protected routes respect session state.
-- Students can save and revisit published opportunities using private `saved_hackathons` RLS.
-- Compare works with up to three real published records; selection is browser-local.
-- Source links are accurately labelled and unsafe/missing data is not invented.
-- Production CI/build and security checks pass.
-- Discovery scheduler is healthy and duplicate-safe.
-- All incomplete routes are either implemented or visibly deferred.
-- Rollback and staging environment remain available.
+## 5. Execution sequence
 
-## 6. Current blockers to clear first
+### 5 Dec — Foundation and quality
+1. Keep discovery healthy, preserve Brabble slug/idempotency fix and green CI.
+2. Finish reviewing profile/skill/team/task/notification schema and RLS.
+3. Add matching and skill-gap pure functions with tests.
+4. Ensure new feature branch has CI coverage and keep the current staging baseline stable.
 
-- Slug collision and update-path fixes are committed, fully CI-green, and deployed to staging: `ingest-events` v17 and `refresh-events` v16. `enrich-events` remains v19.
-- Staging Brabble verification after deployment succeeded: 425 discovered, 0 created, 364 updated, 0 run errors. The two previously failing events remain imported and linked with stable unique slugs.
-- Registration URL coverage and long-form descriptions remain incomplete; preserve unknown data and show verification warnings rather than invent facts.
-- Dashboard (saved events) and Compare are now implemented. Team Finder, Project Workspace and Organizer Dashboard remain explicitly marked as coming next; Admin is a restricted preview. Student/team schema does not exist yet.
-- `vercel.json` is added for Vite SPA routing. Connect the Vercel integration and confirm frontend project/domain before Monday. Production environment variables are only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; never set service-role or cron secrets in frontend hosting.
+### 6 Dec — Profiles, matching and team formation
+1. Apply reviewed additive schema to staging.
+2. Profile create/edit and skills/proficiency persistence.
+3. Explainable matching and skill-gap analysis.
+4. Team discovery/create, required skills, invites/join requests and permission tests.
+5. Realtime channel policy and private team data isolation.
 
-## 7. Demo path
+### 7 Dec — Task board, notification workflow, release candidate
+1. Shared task board backed by the new tables; task assignment/comments/status/due dates.
+2. Persisted in-app notifications and live unread updates.
+3. WhatsApp provider research/setup only if provider, sender verification, credentials and opt-in process exist.
+4. Mobile/accessibility QA, migrations/RLS tests, production release review and rollback plan.
 
-Home → Explore → filter/search → open hackathon → inspect source and registration details → sign in → save hackathon → Dashboard saved list → Compare two real events.
+### 8 Dec — Deploy and verify
+1. Deploy only passing release commits to staging/production.
+2. Test real signup/login, Explore, Save, Compare, profile, match, team create/join, task assignment and notification flows.
+3. Validate WhatsApp only if a real provider confirms it.
+4. Capture the actual working demo. Unfinished integrations must be clearly described rather than hidden behind a fake simulation.
 
-This path prioritizes the product's strongest verified value: **Discover. Connect. Build.** Team/project collaboration should be shown only if the relevant implementation is genuinely complete.
+## 6. Non-negotiable definition of done
 
+A feature is done only if its persistent data flow, access control, UI states and automated checks pass. The team and task workspace must be usable by more than one authenticated account; browser-local state is not shared collaboration. Match percentages must include explanations and be labelled rules-based unless a real model exists. WhatsApp must be opt-in and provider-confirmed.
 
-## 8. Verified MVP implementation update — 5 December 2026 (latest)
+If external provider approval blocks WhatsApp, report that blocker precisely while keeping the in-app notification system live. Do not postpone or pretend; finish every independent feature and deploy each verified increment.
 
-- Student Dashboard now reads private saved opportunities from `saved_hackathons`; the table's RLS policies restrict select/insert/update/delete to the signed-in owner. Save/unsave actions are available on event cards and detail pages.
-- Compare page now compares up to three real published events side-by-side using live detail reads. Selected IDs are stored locally in the browser, not shared across devices.
-- Main navigation now links to Compare instead of the unfinished Team Finder. Team Finder, Project Workspace and Organizer Dashboard explicitly say “coming next”; Admin is labelled a restricted preview. These are deferred, not part of the Tuesday MVP feature claim.
-- A Vercel SPA configuration (`vercel.json`) is committed: Vite build, `dist` output, deep-link rewrite to `index.html`.
-- Latest complete GitHub Actions run: [#47540899551](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47540899551), all three jobs passed. It ran 83 Vitest tests plus 7 Apps Script tests, lint, production build, Edge Function checks, fresh migrations/pgTAP, and pinned-egress proxy checks.
-- Staging Edge Functions after slug fix: `ingest-events` v17, `refresh-events` v16, `enrich-events` v19.
-- Targeted Brabble staging rerun (request ID 1260) succeeded: 425 discovered, 0 created, 364 updated, no record failures. Both `mlh-code-for-change-a8` and `unstop-1759192` are imported and linked; each has exactly one Brabble hackathon row. Brabble `lastSuccessfulSyncAt` advanced to `2026-12-05T16:16:09.736Z`.
-- Production Supabase and public frontend are not yet deployed. Vercel integration must be connected (or deployment done manually); then configure only public Vite Supabase env vars.
-- Owner's local `package-lock.json` still contains the uncommitted audit-fix change. Preserve it and commit/push it before production release after checking the diff; CI currently uses the tracked lockfile, not the local modification.
+## 7. Demo journey
 
-
-### Render frontend hosting preparation — 5 December 2026
-
-- Render static-site documentation confirms Vite uses build command `npm ci && npm run build`, publishes `dist`, supports a free static-site tier, and provides a CDN-backed `onrender.com` URL. The service counts against workspace bandwidth and pipeline-minute allowances.
-- Connected Render workspace list currently contains one workspace: `My Workspace`. Read-only service list shows the existing egress proxy only; no frontend site exists.
-- Static site creation is ready but paused for explicit workspace confirmation. Planned name: `code-nexus-staging-preview`; branch: `automation/brabble-source-adapter`.
-- After creation, configure Render Dashboard Settings → Redirects/Rewrites with `/*` → `/index.html` (rewrite). Then verify direct navigation to `/explore`, `/dashboard` and `/compare`.
-- Render tools cannot currently set this redirect rule through the direct-create action. Keep Vercel config as an alternate, not as the active Render routing config.
+Home → Explore/filter → event detail → signup/login → complete profile/skills → find compatible teammates → inspect match reasons and skill gaps → create/join team → assign project tasks → see realtime in-app notifications → show WhatsApp only if provider delivery is actually enabled.
