@@ -256,6 +256,7 @@ async function getLinkedPreferences(admin: SupabaseClient, phone: string) {
   const { data, error } = await admin.from('notification_preferences')
     .select('user_id,whatsapp_enabled,whatsapp_verified_at,whatsapp_opted_in_at,whatsapp_opted_out_at')
     .eq('whatsapp_phone', phone)
+    .eq('whatsapp_enabled', true)
     .maybeSingle()
   if (error) throw new Error('whatsapp_preferences_lookup_failed')
   return data
