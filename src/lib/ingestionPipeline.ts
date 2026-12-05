@@ -299,7 +299,11 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
 
       if (dedup.action === 'update' && dedup.matchedHackathonId) {
         duplicate += 1
+        const matched = existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
         const payload = toHackathonUpdate(normalized, confidence)
+        // Slugs are stable identifiers. In particular, preserve a source-specific
+        // slug assigned when this external event collided with another event's title slug.
+        if (matched?.slug) payload.slug = matched.slug
         const persistence = deps.persistRecord
           ? await deps.persistRecord({
               sourceId,
@@ -319,7 +323,6 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         if (!persistence) await deps.updateHackathon(dedup.matchedHackathonId, payload)
         persistedChange = { kind: 'updated', hackathonId: dedup.matchedHackathonId }
         updated += 1
-        const matched = existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
         if (matched?.publication_status === 'published') {
           published += 1
         }
