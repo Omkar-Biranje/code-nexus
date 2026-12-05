@@ -9,6 +9,7 @@ const primaryNavigation = [
   { label: 'Home', to: '/' },
   { label: 'Explore Hackathons', to: '/explore' },
   { label: 'Compare Hackathons', to: '/compare' },
+  { label: 'Project Guides', to: '/project-guides' },
   { label: 'How It Works', to: '/#how-it-works' },
 ]
 
