@@ -62,7 +62,7 @@ Reference: https://github.com/01010011S/CODE-NEXUS-v1.O
 
 Use its dashboard, discovery, comparison, team, progress, task board, profile and notification interactions as UI reference. The reviewed README states that its demo state is browser-persisted and it has no database or messaging integrations. Do not copy its fixed demo login, sample users, mock listings or local-only workflows into production.
 
-## 4. Verified state — 6 December 2026, latest
+## 4. Verified state — 6 December 2026, latest (00:13 IST)
 
 ### Implemented in the current collaboration branch
 - Student profile and skill CRUD backed by Supabase; discoverability is opt-in.
@@ -81,7 +81,8 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
 - Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
-- CI run `47553493023` passed all three jobs after WhatsApp migration filename alignment. Exact branch head `95a807ba1075cbf8b577b27aaf7a35e5142da6dd` also passed all three jobs in run `47553742892`: app tests/lint/TypeScript, Deno checks/tests, clean-database migrations/pgTAP and proxy security.
+- CI run `47555225826` on exact code head `84e480d2fce36143d3d0339086a608c676528592` passed all three jobs: application tests/lint/TypeScript, Edge Function checks/tests, fresh-database migrations and all 56 collaboration pgTAP assertions, plus proxy security.
+- Security hardening migration `20261205184316_security_definer_privilege_hardening` has been applied to staging and verified. Anonymous helper/trigger EXECUTE is revoked, `is_admin` binds the requested ID to the caller, and anonymous organizer reads are restricted to verified profiles. Remaining Supabase Security Advisor warnings: 12 authenticated SECURITY DEFINER helpers/RPCs (review individually; several are intentionally used by authenticated RLS/RPC flows) and leaked-password protection disabled.
 
 ### Discovery and saved-opportunity foundation
 - Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
@@ -91,7 +92,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 
 ### Current previews
 - Discovery preview: https://code-nexus-staging-preview.onrender.com
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Render manually deployed collaboration branch commit `be8512bd6f2b6d0f61431583d5eb3d2b3b3f89de` on 6 December 2026; deploy `dep-dca5gvivcj2c73dh8b30` is confirmed Live.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Render deployed commit `8598dc3cbe9259c374eebafce4cff1df1b5cd68e` on 6 December 2026; deploy `dep-dca5jdflk1mc73952u6g` is confirmed Live. The latest security/test-only commit `84e480d2fce36143d3d0339086a608c676528592` is not yet deployed.
 - Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
 - Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard`, `/compare` and `/project-guides`.
 
@@ -99,7 +100,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 
 1. **Two-account E2E is pending.** The browser walkthrough must prove profile opt-in, find/match, team create/join, leader acceptance, task assignment/comments and live notification behavior with two separate authenticated users.
 2. **Render deep-route fallback is pending.** The current static-site deployment is live, but direct-route refresh is not verified until the rewrite is configured and tested.
-3. **Legacy staging migration-history reconciliation is pending.** The two new invite/matching migrations have been applied and aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
+3. **Legacy staging migration-history reconciliation is pending.** New invite, matching, WhatsApp and security migrations are now aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
 4. **WhatsApp provider onboarding is pending.** The staging schema, consent/verification flow, webhook, dispatcher and cron are deployed. Meta WABA/registered sender, credentials, approved template and a real test recipient are still missing; the cron is safely paused and no WhatsApp message is live.
 5. **Render route fallback and E2E are pending.** The collaboration preview now serves the latest collaboration branch commit `be8512b` and Render confirms it is Live. The SPA rewrite `/* → /index.html` is still unconfirmed; configure it in Render Dashboard → service → Settings → Redirects/Rewrites and run direct-route checks. Project Guides still needs a student usability review.
 6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.

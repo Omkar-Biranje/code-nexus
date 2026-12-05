@@ -1,6 +1,6 @@
 # Code Nexus — Full Product Completion Tracker
 
-Last updated: 6 December 2026, 00:00 IST
+Last updated: 6 December 2026, 00:13 IST
 
 ## Product commitment
 
@@ -85,19 +85,20 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - WhatsApp foundation is deployed on staging: private outbox/phone-link/webhook tables, server-managed consent/verification, and three Active Edge Functions (`whatsapp-link-code`, `whatsapp-webhook` and `whatsapp-dispatch`). The one-minute cron receives HTTP 200 with `paused: true` while Meta credentials are absent; no outbound WhatsApp message has been sent.
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
-- CI run `47553493023` passed all three jobs after aligning the WhatsApp migration filename with staging. The latest exact branch head `95a807ba1075cbf8b577b27aaf7a35e5142da6dd` also passed all three jobs in run `47553742892`: app tests/lint/TypeScript build, Deno imports/types/WhatsApp unit tests, fresh-database migrations/pgTAP and proxy security.
+- CI run `47553493023` passed all three jobs after aligning the WhatsApp migration filename with staging. The latest exact code head `84e480d2fce36143d3d0339086a608c676528592` passed all three CI jobs in run `47555225826`: application tests/lint/TypeScript build, Edge Function checks/tests, fresh-database migrations/56 pgTAP collaboration assertions and proxy security.
 
 ### Staging database and security
+- Applied migration `20261205184316_security_definer_privilege_hardening` (source filename aligned to this recorded version). Anonymous EXECUTE on `is_admin`, `is_organizer_member` and the link-history trigger is revoked; `is_admin` is bound to `auth.uid()`; anonymous organizer reads are limited to verified profiles. Verification query confirms the grants and policies. Supabase Security Advisor no longer reports anonymous SECURITY DEFINER warnings; remaining warnings are 12 authenticated SECURITY DEFINER functions requiring per-function review and leaked-password protection disabled.
 - Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each.
 - Policies were inspected for user-owned profiles/notifications, discoverable opt-in profiles/teams and active-team-only task/comment reads.
 - Privileged helper/trigger functions use fixed empty search paths and execute grants were checked; sensitive trigger functions are not executable by PUBLIC/anon.
 - Team/task/comment/notification tables are in the Supabase Realtime publication. The hourly deadline-reminder cron is active.
-- The invitation, team matching-context and WhatsApp outbox migrations were applied to staging and verified. Supabase recorded `20261205180042_team_invites`, `20261205180048_team_matching_context` and `20261205182151_whatsapp_notification_pipeline`; source filenames align with these versions. `team_projects.interests`/`availability`, the invite RPC, WhatsApp outbox, phone-link tables, RLS guards, enqueue trigger and dispatcher cron are present.
+- The invitation, team matching-context, WhatsApp outbox and security hardening migrations were applied to staging and verified. Supabase recorded `20261205180042_team_invites`, `20261205180048_team_matching_context`, `20261205182151_whatsapp_notification_pipeline` and `20261205184316_security_definer_privilege_hardening`; source filenames align with these versions. `team_projects.interests`/`availability`, the invite RPC, WhatsApp outbox, phone-link tables, RLS guards, enqueue trigger and dispatcher cron are present.
 - **Legacy migration-history drift remains:** the initial social-collaboration foundation migration is absent from recorded history although its objects exist, and several older migration version/name pairs differ from checked-in filenames. Do not run a broad `supabase db push` until older history is reconciled deliberately.
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). On 6 December 2026, Render confirmed the latest branch commit `be8512bd6f2b6d0f61431583d5eb3d2b3b3f89de` is Live (deploy `dep-dca5gvivcj2c73dh8b30`).
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Render confirmed commit `8598dc3cbe9259c374eebafce4cff1df1b5cd68e` Live (deploy `dep-dca5jdflk1mc73952u6g`); the latest security/test commit `84e480d2fce36143d3d0339086a608c676528592` changes only SQL/pgTAP files and is awaiting the next preview deploy.
 - Both Render services have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` frontend variable names configured.
 - Render SPA rewrite `/* → /index.html` is not confirmed configured. Direct-refresh route testing remains pending; the Render tool integration cannot edit this dashboard route rule, and public HTTP route checks were unavailable from the current inspection environment.
 - Production Supabase and production frontend remain untouched. PRs #2, #3 and #4 remain open/draft; no merge has been performed.
