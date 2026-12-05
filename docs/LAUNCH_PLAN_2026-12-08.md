@@ -115,7 +115,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Configure Render SPA rewrite and check direct route refresh.
 - Use two separate authenticated accounts to test profile opt-in, matching, team create/join, approval, member permissions, task create/assign/status/comment and live notifications.
 - Fix actual defects and add regression tests.
-- Review beginner resource content and link quality.
+- Have students review the project-guide usefulness and learning links.
 - Reconcile staging migration history against the checked-in migration chain before any additional schema push.
 
 ### Monday 7 December — release candidate and provider setup
