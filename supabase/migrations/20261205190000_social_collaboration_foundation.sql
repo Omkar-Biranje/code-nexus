@@ -1,9 +1,4 @@
 -- Code Nexus social collaboration foundation.
--- Profiles, skills, team formation, project tasks and user notifications.
--- All user-owned records are protected by row-level security.
-begin;
-
-create schema if not exists private;
 
 create or replace function private.is_active_team_member(p_team_id uuid)
 returns boolean
@@ -390,4 +385,10 @@ grant select, insert, delete on public.task_comments to authenticated;
 grant select, update on public.user_notifications to authenticated;
 grant select, insert, update on public.notification_preferences to authenticated;
 
-commit;
+commit;-- Profiles, skills, team formation, project tasks and user notifications.
+-- All user-owned records are protected by row-level security.
+begin;
+
+create schema if not exists private;
+
+
