@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, Check, Clock3, Filter, Plus, Search, Sparkles, Users } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, Clock3, Plus, Search, Sparkles, Users } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import { analyseSkillGaps, matchCandidates } from '../lib/matching'
 import type { MatchCandidate, TeamSkillRequirement } from '../lib/matchingTypes'
@@ -100,9 +100,7 @@ function TeamFinderPage() {
       visibleTeamRows.length ? supabase.from('team_members').select('team_id').in('team_id',visibleTeamRows.map(t=>t.id)).eq('status','active') : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_join_requests').select('team_id').eq('applicant_id',id).eq('status','pending').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       (studentsRes.data?.length ?? 0) ? supabase.from('student_skills').select('*').in('user_id',(studentsRes.data ?? []).map(p=>p.user_id)) : Promise.resolve({data:[],error:null}),
-      (memberRes.data?.length ?? 0) ? Promise.resolve({data:[],error:null}) : Promise.resolve({data:[],error:null}),
     ])
-    void memberProfileRes
     const relationError = [reqRes,memberRes,requestRes,publicSkillsRes].find(item=>item.error)
     if (relationError?.error) {
       setError(relationError.error.message)
@@ -145,7 +143,7 @@ function TeamFinderPage() {
     setBusyId('create')
     setError('')
     const selectedSkills=teamDraft.skills.filter(item=>item.skill_name.trim())
-    const {data,error:rpcError}=await supabase.rpc('create_team_with_requirements',{
+    const {error:rpcError}=await supabase.rpc('create_team_with_requirements',{
       p_name:teamDraft.name.trim(),
       p_description:teamDraft.description.trim(),
       p_goal:teamDraft.goal.trim(),
@@ -176,14 +174,7 @@ function TeamFinderPage() {
     setBusyId('')
   }
 
-  const teamCandidate:MatchCandidate={
-    user_id:userId,
-    display_name:myProfile?.display_name ?? 'You',
-    interests:myProfile?.interests ?? [],
-    preferred_roles:myProfile?.preferred_roles ?? [],
-    availability:myProfile?.availability ?? {},
-    skills:mySkills,
-  }
+
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
