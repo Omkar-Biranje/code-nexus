@@ -112,51 +112,58 @@ async function handleIncomingMessage(admin: SupabaseClient, message: WhatsAppMes
   if (receipt.error?.code === '23505') return
   if (receipt.error) throw new Error('webhook_receipt_write_failed')
 
-  const text = readMessageText(message).trim()
-  if (!text) return
-  const command = text.toUpperCase()
+  try {
+    const text = readMessageText(message).trim()
+    if (!text) return
+    const command = text.toUpperCase()
 
-  if (command === 'STOP' || command === 'UNSUBSCRIBE' || command === 'CANCEL') {
-    await stopWhatsAppNotifications(admin, sender)
-    await sendTextReply(sender, 'WhatsApp notifications are now turned off for Code Nexus. Your in-app notifications remain available. To reconnect, sign in to Code Nexus and enable WhatsApp again.')
-    return
-  }
-
-  if (command === 'START') {
-    await sendTextReply(sender, 'To enable Code Nexus WhatsApp notifications, sign in to your Code Nexus profile, explicitly opt in, and link your number again. This keeps your consent under your control.')
-    return
-  }
-
-  const linkMatch = /^LINK\s+(\d{8})$/i.exec(text)
-  if (linkMatch) {
-    await verifyLinkCode(admin, sender, linkMatch[1])
-    return
-  }
-
-  const preferences = await getLinkedPreferences(admin, sender)
-  if (!preferences || !preferences.whatsapp_enabled || !preferences.whatsapp_verified_at || !preferences.whatsapp_opted_in_at || preferences.whatsapp_opted_out_at) {
-    await sendTextReply(sender, 'This number is not connected to Code Nexus notifications. Sign in to Code Nexus, open your profile, choose WhatsApp notifications, and complete the phone-linking step.')
-    return
-  }
-
-  const userId = preferences.user_id
-  switch (command) {
-    case 'HELP':
-    case 'HI':
-    case 'HELLO':
-      await sendTextReply(sender, 'Code Nexus commands: TASKS — your open team tasks; TEAMS — your active teams; DEADLINES — your saved hackathon deadlines; HELP — this help; STOP — turn off WhatsApp notifications.')
+    if (command === 'STOP' || command === 'UNSUBSCRIBE' || command === 'CANCEL') {
+      await stopWhatsAppNotifications(admin, sender)
+      await sendTextReply(sender, 'WhatsApp notifications are now turned off for Code Nexus. Your in-app notifications remain available. To reconnect, sign in to Code Nexus and enable WhatsApp again.')
       return
-    case 'TASKS':
-      await sendTextReply(sender, await getOpenTasksSummary(admin, userId))
+    }
+
+    if (command === 'START') {
+      await sendTextReply(sender, 'To enable Code Nexus WhatsApp notifications, sign in to your Code Nexus profile, explicitly opt in, and link your number again. This keeps your consent under your control.')
       return
-    case 'TEAMS':
-      await sendTextReply(sender, await getTeamsSummary(admin, userId))
+    }
+
+    const linkMatch = /^LINK\s+(\d{8})$/i.exec(text)
+    if (linkMatch) {
+      await verifyLinkCode(admin, sender, linkMatch[1])
       return
-    case 'DEADLINES':
-      await sendTextReply(sender, await getDeadlinesSummary(admin, userId))
+    }
+
+    const preferences = await getLinkedPreferences(admin, sender)
+    if (!preferences || !preferences.whatsapp_enabled || !preferences.whatsapp_verified_at || !preferences.whatsapp_opted_in_at || preferences.whatsapp_opted_out_at) {
+      await sendTextReply(sender, 'This number is not connected to Code Nexus notifications. Sign in to Code Nexus, open your profile, choose WhatsApp notifications, and complete the phone-linking step.')
       return
-    default:
-      await sendTextReply(sender, 'I did not recognise that command. Send HELP to see Code Nexus commands, or STOP to turn off WhatsApp notifications.')
+    }
+
+    const userId = preferences.user_id
+    switch (command) {
+      case 'HELP':
+      case 'HI':
+      case 'HELLO':
+        await sendTextReply(sender, 'Code Nexus commands: TASKS — your open team tasks; TEAMS — your active teams; DEADLINES — your saved hackathon deadlines; HELP — this help; STOP — turn off WhatsApp notifications.')
+        return
+      case 'TASKS':
+        await sendTextReply(sender, await getOpenTasksSummary(admin, userId))
+        return
+      case 'TEAMS':
+        await sendTextReply(sender, await getTeamsSummary(admin, userId))
+        return
+      case 'DEADLINES':
+        await sendTextReply(sender, await getDeadlinesSummary(admin, userId))
+        return
+      default:
+        await sendTextReply(sender, 'I did not recognise that command. Send HELP to see Code Nexus commands, or STOP to turn off WhatsApp notifications.')
+    }
+  } catch (error) {
+    await admin.from('whatsapp_webhook_receipts')
+      .delete()
+      .eq('event_key', `message:${messageId}`)
+    throw error
   }
 }
 
