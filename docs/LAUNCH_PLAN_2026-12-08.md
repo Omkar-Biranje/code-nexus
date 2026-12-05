@@ -100,7 +100,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 2. **Render deep-route fallback is pending.** The current static-site deployment is live, but direct-route refresh is not verified until the rewrite is configured and tested.
 3. **Legacy staging migration-history reconciliation is pending.** The two new invite/matching migrations have been applied and aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
 4. **WhatsApp is not live.** Preference fields exist, but there is no connected WhatsApp provider, verified sender, verified phone/consent workflow, webhook or provider delivery callback. This requires an approved provider account and server-side credentials. Never use a fake bot.
-5. **Beginner learning-resource guidance needs review.** Add only useful links that have been checked.
+5. **WhatsApp remains disconnected.** No provider account, verified sender, token, webhook or approved template is configured; no outbound WhatsApp delivery is live. Beginner resource page is implemented and needs student usability review.
 6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.
 
 ## 6. Work sequence to the deadline
