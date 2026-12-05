@@ -94,7 +94,7 @@ function ProjectWorkspacePage(){
       })
       .subscribe(status=>setConnection(status==='SUBSCRIBED'?'live':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'fallback':'connecting'))
     return()=>{void supabase.removeChannel(channel)}
-  },[supabase,projectId,load,selectedTask])
+  },[supabase,projectId,load,selectedTask,loadComments])
 
 
 
