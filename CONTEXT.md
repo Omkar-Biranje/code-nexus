@@ -173,3 +173,18 @@ This section is authoritative and supersedes the historical deployment/status st
 - CI passed all 3 jobs on code commit `cf8d05e377b6d14a00b826f5aa8be9f0a5796c0b`. The latest docs/task commits trigger a further run; check it before production.
 - The slug fix has **not yet been deployed to staging**. Next: deploy `ingest-events` and `refresh-events` to staging with all imported/shared dependencies, rerun Brabble, confirm the two previous failures no longer fail and refresh is idempotent. Production remains untouched.
 - Daily priority: 5 Dec stabilize discovery; 6 Dec implement saved-hackathon dashboard + compare and clean navigation; 7 Dec staging/production release candidate, auth/RLS/security QA and frontend deploy; 8 Dec final public URL smoke tests and demo. Team profiles, advanced matching, full project workspace, organizer/admin tooling are deferred unless already usable.
+
+
+## MVP saved events, Compare and staging verification — 5 December late session
+
+- Saved opportunities are now implemented with existing `saved_hackathons` table; RLS checked: authenticated users can select/insert/update/delete only rows whose `user_id = auth.uid()`.
+- `src/lib/hackathons.ts` now provides saved-list read, saved-state check, save and unsave helpers.
+- `HackathonActions` adds Save/unsave and Compare to each event card and details page.
+- Dashboard loads the signed-in user's saved events from Supabase with empty/error/loading states.
+- Compare page loads up to three selected live published hackathons and displays actual fields side-by-side; selection is browser-local only.
+- Header nav now links to Compare instead of Team Finder; Team Finder, Project Workspace and Organizer Dashboard are explicitly “coming next”; Admin is a restricted preview. These long-term features are not claimed as complete for the deadline.
+- Added `vercel.json` for Vite `dist` and SPA deep-link rewrite. Vercel integration not yet connected; public hosting deployment pending. Use only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in frontend hosting; never expose service-role/cron/proxy secrets.
+- Full CI run #47540899551 passed all three jobs on commit `4aeb06e6dcbc80f8734d21e673cfb8b1bcbdbf3c`: app (83 Vitest + 7 Apps Script tests, lint, build), edge/database (Deno checks/tests, fresh migrations + pgTAP), pinned egress.
+- Staging edge function versions: ingest-events v17; refresh-events v16; enrich-events v19. Brabble staging request 1260 succeeded (425 discovered, 0 created, 364 updated, zero run errors); both previous slug conflict records are imported and linked with one row each. Successful sync at `2026-12-05T16:16:09.736Z`.
+- Production unchanged. Local Windows `package-lock.json` remains modified due npm audit fix; review and commit/push before production.
+- Target release remains Tuesday 2026-12-08; follow `docs/LAUNCH_PLAN_2026-12-08.md`.
