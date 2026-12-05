@@ -90,8 +90,8 @@ If these features remain incomplete, remove them from the public navigation or d
 - A public production URL opens reliably.
 - Main discovery journey works end to end.
 - Signup/login works and protected routes respect session state.
-- Students can save and revisit opportunities.
-- Compare works with actual records.
+- Students can save and revisit published opportunities using private `saved_hackathons` RLS.
+- Compare works with up to three real published records; selection is browser-local.
 - Source links are accurately labelled and unsafe/missing data is not invented.
 - Production CI/build and security checks pass.
 - Discovery scheduler is healthy and duplicate-safe.
@@ -100,14 +100,27 @@ If these features remain incomplete, remove them from the public navigation or d
 
 ## 6. Current blockers to clear first
 
-- Slug collision fix is committed but the latest CI run still needs to be green.
-- The last two Brabble failures were traced to slug conflicts; staging ingestion/refresh functions have not yet been redeployed with the collision fix.
-- Registration URL coverage and long-form descriptions remain incomplete.
-- Dashboard, Compare, Team Finder, Project Workspace, Organizer Dashboard and Admin Dashboard currently render placeholders; database tables exist for saved hackathons and organizer profiles, but not student profiles/team posts.
-- Confirm frontend hosting credentials/project and production environment variables before Monday.
+- Slug collision and update-path fixes are committed, fully CI-green, and deployed to staging: `ingest-events` v17 and `refresh-events` v16. `enrich-events` remains v19.
+- Staging Brabble verification after deployment succeeded: 425 discovered, 0 created, 364 updated, 0 run errors. The two previously failing events remain imported and linked with stable unique slugs.
+- Registration URL coverage and long-form descriptions remain incomplete; preserve unknown data and show verification warnings rather than invent facts.
+- Dashboard (saved events) and Compare are now implemented. Team Finder, Project Workspace and Organizer Dashboard remain explicitly marked as coming next; Admin is a restricted preview. Student/team schema does not exist yet.
+- `vercel.json` is added for Vite SPA routing. Connect the Vercel integration and confirm frontend project/domain before Monday. Production environment variables are only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; never set service-role or cron secrets in frontend hosting.
 
 ## 7. Demo path
 
 Home → Explore → filter/search → open hackathon → inspect source and registration details → sign in → save hackathon → Dashboard saved list → Compare two real events.
 
 This path prioritizes the product's strongest verified value: **Discover. Connect. Build.** Team/project collaboration should be shown only if the relevant implementation is genuinely complete.
+
+
+## 8. Verified MVP implementation update — 5 December 2026 (latest)
+
+- Student Dashboard now reads private saved opportunities from `saved_hackathons`; the table's RLS policies restrict select/insert/update/delete to the signed-in owner. Save/unsave actions are available on event cards and detail pages.
+- Compare page now compares up to three real published events side-by-side using live detail reads. Selected IDs are stored locally in the browser, not shared across devices.
+- Main navigation now links to Compare instead of the unfinished Team Finder. Team Finder, Project Workspace and Organizer Dashboard explicitly say “coming next”; Admin is labelled a restricted preview. These are deferred, not part of the Tuesday MVP feature claim.
+- A Vercel SPA configuration (`vercel.json`) is committed: Vite build, `dist` output, deep-link rewrite to `index.html`.
+- Latest complete GitHub Actions run: [#47540899551](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47540899551), all three jobs passed. It ran 83 Vitest tests plus 7 Apps Script tests, lint, production build, Edge Function checks, fresh migrations/pgTAP, and pinned-egress proxy checks.
+- Staging Edge Functions after slug fix: `ingest-events` v17, `refresh-events` v16, `enrich-events` v19.
+- Targeted Brabble staging rerun (request ID 1260) succeeded: 425 discovered, 0 created, 364 updated, no record failures. Both `mlh-code-for-change-a8` and `unstop-1759192` are imported and linked; each has exactly one Brabble hackathon row. Brabble `lastSuccessfulSyncAt` advanced to `2026-12-05T16:16:09.736Z`.
+- Production Supabase and public frontend are not yet deployed. Vercel integration must be connected (or deployment done manually); then configure only public Vite Supabase env vars.
+- Owner's local `package-lock.json` still contains the uncommitted audit-fix change. Preserve it and commit/push it before production release after checking the diff; CI currently uses the tracked lockfile, not the local modification.
