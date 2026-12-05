@@ -389,11 +389,13 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         if (publicationStatus === 'published') published += 1
         existingHackathons.push({
           id: createdHackathon.id,
-          title: normalized.title,
-          organizer_name: normalized.organizerName,
+          title: eventForInsert.title,
+          slug: eventForInsert.slug,
+          event_origin: 'external',
+          organizer_name: eventForInsert.organizerName,
           official_url: normalized.officialUrl,
-          source_name: normalized.sourceName,
-          source_record_id: normalized.sourceRecordId,
+          source_name: eventForInsert.sourceName,
+          source_record_id: eventForInsert.sourceRecordId,
           publication_status: publicationStatus,
         })
         if (!persistence) {
@@ -487,7 +489,7 @@ function withCollisionSafeSlug(
   const baseSlug = event.slug
   if (!baseSlug || !existing.some((row) => row.slug === baseSlug)) return event
 
-  const identity = [event.sourceName, event.sourceRecordId ?? event.officialUrl ?? event.registrationUrl]
+  const identity = [event.sourceName, event.sourceRecordId?.trim() || event.officialUrl || event.registrationUrl]
     .filter((value): value is string => Boolean(value?.trim()))
     .join('-')
     .toLowerCase()
