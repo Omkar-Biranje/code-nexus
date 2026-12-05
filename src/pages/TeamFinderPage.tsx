@@ -29,7 +29,7 @@ const emptyTeam = {
   goal: '',
   maxMembers: 5,
   hackathonId: '',
-  skills: [{ skill_name: '', min_proficiency: 2, importance: 'required' as const, role_name: '' }],
+  skills: [{ skill_name: '', min_proficiency: 2, importance: 'required' as 'required' | 'preferred', role_name: '' }],
 }
 
 function TeamFinderPage() {
@@ -124,11 +124,6 @@ function TeamFinderPage() {
   },[supabase])
 
 
-
-  if (!initialLoadStarted) {
-    setInitialLoadStarted(true)
-    void load()
-  }
 
   // The effect starts an asynchronous Supabase request; state updates occur after network responses.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -225,7 +220,7 @@ function TeamFinderPage() {
             const requirements:TeamSkillRequirement[]=teams.flatMap(item=>item.requirements.map(toRequirement))
             const results=matchCandidates(filteredStudents.map(toCandidate),requirements,{
               interests:myProfile?.interests ?? [],
-              availability:myProfile?.availability ?? {},
+              availability:(myProfile?.availability && typeof myProfile.availability === 'object' && !Array.isArray(myProfile.availability) ? myProfile.availability : {}) as Record<string, unknown>,
             })
             return results.map(result=><article key={result.candidate.user_id} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between gap-4"><h2 className="text-lg font-semibold text-[#172033]">{result.candidate.display_name}</h2><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% fit</span></div>
@@ -256,7 +251,7 @@ function TeamFinderPage() {
 }
 
 function toRequirement(row:Requirement):TeamSkillRequirement {
-  return {skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred':'required',role_name:row.role_name}
+  return {skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred':'required',role_name:row.role_name ?? null}
 }
 
 function toCandidate(item:StudentCardData):MatchCandidate {
