@@ -8,7 +8,7 @@ import { getSupabaseClient } from '../../lib/supabase'
 const primaryNavigation = [
   { label: 'Home', to: '/' },
   { label: 'Explore Hackathons', to: '/explore' },
-  { label: 'Find Teammates', to: '/teams' },
+  { label: 'Compare Hackathons', to: '/compare' },
   { label: 'How It Works', to: '/#how-it-works' },
 ]
 
