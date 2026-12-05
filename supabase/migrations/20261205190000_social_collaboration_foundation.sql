@@ -11,14 +11,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $body$
   select exists (
     select 1 from public.team_members tm
     where tm.team_id = p_team_id
-      and tm.user_id = (select auth.uid())
+      and tm.user_id = auth.uid()
       and tm.status = 'active'
   );
-$;
+$body$;
 
 create or replace function private.is_team_leader(p_team_id uuid)
 returns boolean
@@ -26,15 +26,15 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $body$
   select exists (
     select 1 from public.team_members tm
     where tm.team_id = p_team_id
-      and tm.user_id = (select auth.uid())
+      and tm.user_id = auth.uid()
       and tm.member_role = 'leader'
       and tm.status = 'active'
   );
-$;
+$body$;
 
 revoke all on function private.is_active_team_member(uuid) from public, anon;
 revoke all on function private.is_team_leader(uuid) from public, anon;
