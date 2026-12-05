@@ -2,111 +2,137 @@
 
 **Deadline:** Tuesday, 8 December 2026  
 **Timezone:** Asia/Kolkata (IST)  
-**Release target:** a verified, usable student platform—not a clickable mockup.  
-**Scope rule:** discovery, teammate matching, skill-gap analysis, team formation, task management and in-app notifications remain in scope. WhatsApp delivery remains in scope as an integration target, subject to provider access, verification and consent requirements.
+**Release target:** a real, verified student platform—not a clickable mockup.  
+**Scope rule:** Discover, Match, Skill Gaps, Team, Task Manager and live in-app notifications remain required. WhatsApp integration remains the final communication channel and is not to be simulated.
 
 ## 1. Product promise
 
-Code Nexus connects the student journey:
-
 **DISCOVER → UNDERSTAND → MATCH → TEAM → CLOSE SKILL GAPS → PLAN → BUILD → TRACK**
 
-The 34-response survey reports 52.9% late hackathon discovery, 55.9% difficulty finding a suitable team, 50% difficulty finding the right skills, 64.7% need project ideas/problem-solving guidance and 73.5% report project-progress tracking difficulty at least sometimes. The sample is small and 79.4% first-semester students, so these are directional findings—not proof of universal adoption.
+The 34-response survey found 52.9% late hackathon discovery, 55.9% difficulty finding a suitable team, 50% difficulty finding the right skills, 64.7% needing project ideas/problem-solving guidance and 73.5% reporting project-progress tracking difficulty at least sometimes. This sample is directional (n=34; 79.4% first-semester respondents).
 
 ## 2. Required feature acceptance scope
 
 ### Discover
-- Real sourced listings, provenance, verification/freshness state, accurate official event and registration destinations.
+- Real sourced listings with provenance, verification/freshness state and accurate official event/registration destinations.
 - Search and filters for skills/domain, mode, location, prize, team size, deadline and eligibility where source data exists.
-- Details page with known facts, missing-data indicators, deadlines, save/compare and reminders.
-- Never invent unknown facts, registration URLs or verification.
+- Detail pages with known facts, unknown-data warnings, save/compare and deadline reminders.
+- Never invent event facts, registration URLs or verification.
 
 ### Match and skill-gap analysis
-- Real authenticated student profiles with skills, proficiency, interests, preferred roles, availability, education/branch/semester and optional links.
+- Authenticated student profiles with skills/proficiency, interests, preferred roles, availability, education/branch/semester and optional links.
 - Explicit opt-in discoverability and privacy controls.
-- Explainable, deterministic matching using complementary skills, role fit, interests, availability and event eligibility; unknown dimensions are excluded and remaining weights re-normalized.
-- Skill-gap report compares team required skills with actual member skills, identifies missing/under-covered skills and recommends actionable learning resources/roles. Clearly label suggestions as guidance, not proof of skill.
+- Explainable deterministic matching for skill coverage, role fit, interests and availability. Exclude unknown dimensions and re-normalize the remaining weights.
+- Team skill-gap report from real member skill records; identify missing/under-covered skills and give practical learning guidance.
+- Label the engine rules-based; do not claim AI or treat self-reported proficiency as verified ability.
 
 ### Team formation
-- Create team/project tied to a hackathon; define objective, required skills/roles and open positions.
-- Discover teams, invite students and accept join requests.
-- Accept/reject/cancel requests, assign roles, leave/remove member flows.
-- Team leader/member permissions and strict team-scoped private workspace access.
+- Create a team/project linked to a hackathon; define goal, required skills/roles and team size.
+- Discover teams, request to join, accept/reject/cancel join requests.
+- Manage membership, roles, leadership transfer, leave/remove flows.
+- Enforce team leader/member permissions and private workspace isolation.
 
 ### Project task manager
-- Persisted team project task board: title, description, owner, priority, status, due date, comments and ordering.
+- Persisted shared task board with title, description, assignee, priority, status, due date, comments and ordering.
 - Create, assign, edit, move, complete and delete tasks.
-- Progress and overdue/upcoming views derived from real tasks, not sample counters.
-- Milestones and project resource links; task changes available to authorized teammates.
+- Progress and overdue/upcoming views derived from persisted tasks.
+- Milestones and project resource links; authorized teammates see updates.
 
 ### Live notifications and WhatsApp
-- Persisted in-app notifications for invites, join requests, accept/reject, task assignment/status changes and event deadlines.
-- Supabase Realtime unread updates; notification preferences and read/unread management.
-- WhatsApp connection for opt-in users with phone verification, consent/opt-out, template/rate-limit handling and delivery callback reconciliation.
-- WhatsApp uses an approved Business API/provider and server-side secrets only. Do not claim delivery without provider confirmation.
+- Persisted in-app notifications for team invitations/join requests, accept/reject, task assignment/status changes and event deadlines.
+- Supabase Realtime for live notification updates; unread/read controls and preferences.
+- WhatsApp connection for opted-in users with phone verification, explicit consent/opt-out, template/rate-limit handling and delivery callback reconciliation.
+- Use an approved WhatsApp Business provider/API and server-side secrets. No delivery claim without provider confirmation.
 
 ### Beginner project guidance
-- Curated/reviewed learning resources linked to skill gaps and event themes.
-- Beginner-first explanations, actionable steps and optional mentoring extension later.
-- Do not fabricate resource links or pretend AI has run when it hasn't.
+- Curated/reviewed project, coding and problem-solving resources tied to event themes and actual skill gaps.
+- Beginner-first explanations and actionable learning steps.
+- Do not invent links or claim a user completed learning.
 
 ### Release quality
 - Supabase Auth, RLS and server-side validation on every private record.
-- Mobile/desktop responsive, keyboard accessible and proper loading/empty/error/permission states.
-- Automated unit, integration and RLS isolation tests.
-- Staging smoke/E2E tests; production migration, rollback and deployment gates.
-- No production secrets in frontend variables or Git.
+- Responsive accessible UI with loading/empty/error/permission states.
+- Automated matching, skill-gap, task, notification and RLS isolation checks.
+- Two-account browser E2E, direct-route refresh checks, migration-history reconciliation, release rollback and deployment smoke tests.
+- Never expose service-role, provider or cron secrets in frontend variables or Git.
 
 ## 3. Reference prototype
 
-Reference UI: https://github.com/01010011S/CODE-NEXUS-v1.O
+Reference: https://github.com/01010011S/CODE-NEXUS-v1.O
 
-Use its navigation and interaction ideas: dashboard, discover/save/compare, team management, progress, task board, profile and notifications. Its reviewed version relies on mock event/user data and browser-persisted local state for core workflows. That is not acceptable for Code Nexus production; replace it with shared Supabase records and enforce permissions.
+Use its dashboard, discovery, comparison, team, progress, task board, profile and notification interactions as UI reference. The reviewed README states that its demo state is browser-persisted and it has no database or messaging integrations. Do not copy its fixed demo login, sample users, mock listings or local-only workflows into production.
 
-## 4. Current verified state — 5 December 2026
+## 4. Verified state — 5 December 2026, latest
 
-- Discovery ingestion/enrichment are deployed to Supabase staging; Brabble duplicate/slug-collision fixes passed a repeat run (425 discovered, 364 updated, 0 failures).
-- Saved-hackathon Dashboard and Compare are implemented against live Supabase rows; Compare selection itself remains local to the browser.
-- PR #3 on `automation/brabble-source-adapter` is still draft/unmerged. CI on latest release branch commit was green.
-- Render staging static site is live at https://code-nexus-staging-preview.onrender.com using only the two public Supabase frontend variables. Configure Dashboard rewrite `/* → /index.html` (Rewrite) and directly test /explore, /dashboard and /compare.
-- Student/team/task/notifications tables do not yet exist on staging. A first additive schema migration is under review on `feature/team-matching-collaboration`; it has not been applied.
-- Team Finder and Project Workspace are currently placeholders; do not claim those routes are functional.
-- No WhatsApp Business provider credentials, verified sender or phone-consent flow has been configured. Do not deploy a fake bot or store unverified phone details as verified.
-- Production database and frontend have not been deployed. Keep production separate until release gates pass.
+### Implemented in the current collaboration branch
+- Student profile and skill CRUD backed by Supabase; discoverability is opt-in.
+- Explainable rules-based teammate matching. Unknown inputs are omitted from scoring and the remaining weights re-normalized.
+- Skill-gap calculation against team required skills and member skill records; unit-tested.
+- Team creation with required skills/roles, team discovery, join requests and leader notifications.
+- Team membership/role/leadership management and team settings.
+- Shared Supabase-backed project task board with owners, priorities, due dates, statuses and comments.
+- Persisted in-app notifications, read/unread management and Supabase Realtime subscription.
+- Database triggers for join requests, task assignment and task updates; hourly hackathon-deadline notification cron.
+- New collaboration schema tables exist in staging with RLS enabled. The table set includes profiles, skills, teams, members, required skills, join requests, project tasks, task comments, user notifications and notification preferences.
+- Privileged helper/trigger functions were audited for fixed search paths and execute grants; private table policies were inspected.
+- Latest collaboration commit: `6ff7994ea6af86e6305a9e57e5621612c6e7dd66`.
+- Latest CI run `47548875589` passed all three jobs: app tests/lint/build, Edge Function/fresh-database migration/pgTAP tests and pinned-egress proxy security/build checks.
 
-## 5. Execution sequence
+### Discovery and saved-opportunity foundation
+- Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
+- Targeted Brabble rerun request 1260: 425 discovered, 364 updated, 0 failures; duplicate slug cases remain imported exactly once.
+- Saved Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
+- Compare uses up to three real published records; compare selection is browser-local, not cross-device.
 
-### 5 Dec — Foundation and quality
-1. Keep discovery healthy, preserve Brabble slug/idempotency fix and green CI.
-2. Finish reviewing profile/skill/team/task/notification schema and RLS.
-3. Add matching and skill-gap pure functions with tests.
-4. Ensure new feature branch has CI coverage and keep the current staging baseline stable.
+### Current previews
+- Discovery preview: https://code-nexus-staging-preview.onrender.com
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com, Live on latest CI-tested commit `6ff7994`.
+- Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
+- Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare`.
 
-### 6 Dec — Profiles, matching and team formation
-1. Apply reviewed additive schema to staging.
-2. Profile create/edit and skills/proficiency persistence.
-3. Explainable matching and skill-gap analysis.
-4. Team discovery/create, required skills, invites/join requests and permission tests.
-5. Realtime channel policy and private team data isolation.
+## 5. Real blockers — do not hide them
 
-### 7 Dec — Task board, notification workflow, release candidate
-1. Shared task board backed by the new tables; task assignment/comments/status/due dates.
-2. Persisted in-app notifications and live unread updates.
-3. WhatsApp provider research/setup only if provider, sender verification, credentials and opt-in process exist.
-4. Mobile/accessibility QA, migrations/RLS tests, production release review and rollback plan.
+1. **Two-account E2E is pending.** The browser walkthrough must prove profile opt-in, find/match, team create/join, leader acceptance, task assignment/comments and live notification behavior with two separate authenticated users.
+2. **Render deep-route fallback is pending.** The current static-site deployment is live, but direct-route refresh is not verified until the rewrite is configured and tested.
+3. **Staging migration-history reconciliation is pending.** The collaboration schema/tables exist and fresh-database CI passes, but some live migration version/name entries do not match current filenames; the initial foundation migration is absent from the recorded history. Do not blindly replay/push migrations to staging or production. Reconcile history and object definitions first.
+4. **WhatsApp is not live.** Preference fields exist, but there is no connected WhatsApp provider, verified sender, verified phone/consent workflow, webhook or provider delivery callback. This requires an approved provider account and server-side credentials. Never use a fake bot.
+5. **Beginner learning-resource guidance needs review.** Add only useful links that have been checked.
+6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.
 
-### 8 Dec — Deploy and verify
-1. Deploy only passing release commits to staging/production.
-2. Test real signup/login, Explore, Save, Compare, profile, match, team create/join, task assignment and notification flows.
-3. Validate WhatsApp only if a real provider confirms it.
-4. Capture the actual working demo. Unfinished integrations must be clearly described rather than hidden behind a fake simulation.
+## 6. Work sequence to the deadline
 
-## 6. Non-negotiable definition of done
+### Saturday 5 December — verify the real collaboration foundation
+- Preserve the green discovery pipeline and current staging.
+- Keep all profile, matching, skill-gap, team and task code in the release branch.
+- Complete database/RLS/function review and fix issues found.
+- Collaboration branch CI and latest Render preview are now green/live.
 
-A feature is done only if its persistent data flow, access control, UI states and automated checks pass. The team and task workspace must be usable by more than one authenticated account; browser-local state is not shared collaboration. Match percentages must include explanations and be labelled rules-based unless a real model exists. WhatsApp must be opt-in and provider-confirmed.
+### Sunday 6 December — end-to-end student workflows
+- Configure Render SPA rewrite and check direct route refresh.
+- Use two separate authenticated accounts to test profile opt-in, matching, team create/join, approval, member permissions, task create/assign/status/comment and live notifications.
+- Fix actual defects and add regression tests.
+- Review beginner resource content and link quality.
+- Reconcile staging migration history against the checked-in migration chain before any additional schema push.
 
-If external provider approval blocks WhatsApp, report that blocker precisely while keeping the in-app notification system live. Do not postpone or pretend; finish every independent feature and deploy each verified increment.
+### Monday 7 December — release candidate and provider setup
+- Freeze features only after the required workflows have passed; do not cut the differentiators.
+- Run audit, lint, application tests, build, Edge Function tests, fresh DB migrations/pgTAP and proxy security checks on the exact release SHA.
+- Validate production migration plan, RLS, Auth redirect URLs, secrets, monitoring and rollback.
+- Configure WhatsApp only if the provider account, verified sender, credentials and opt-in/phone verification flow are available. Test provider delivery callbacks; do not pretend.
+- Deploy the verified candidate to production only after explicit release approval.
 
-## 7. Demo journey
+### Tuesday 8 December — production verification and presentation
+- Run production signup/login, Explore, detail, Save, Compare, profile, matching, skill gaps, team creation/join, task assignment/status and Realtime notification walkthrough.
+- Confirm direct route refresh, mobile/desktop UI, logs and data persistence.
+- Demonstrate WhatsApp only when provider-confirmed delivery is enabled; otherwise state the precise provider onboarding blocker.
+- Capture the real product, not demo data.
 
-Home → Explore/filter → event detail → signup/login → complete profile/skills → find compatible teammates → inspect match reasons and skill gaps → create/join team → assign project tasks → see realtime in-app notifications → show WhatsApp only if provider delivery is actually enabled.
+## 7. Definition of done
+
+A feature is complete only if the persisted data flow, access control, UI states and automated checks pass. Team and task workflows must work across separate authenticated accounts. Match results must show their reasoning and disclose missing inputs. Notifications must arrive in the persisted inbox and update live. WhatsApp messages must be opt-in and provider-confirmed.
+
+Do not remove or hide the differentiating capabilities. If provider approval/credentials block WhatsApp, keep the in-app notification system live and report WhatsApp as not connected; continue deploying every independent, verified feature without faking delivery.
+
+## 8. Demo journey
+
+Home → Explore/filter → event detail → sign in → build student profile and skills → find teammates → inspect match reasoning and skill gaps → create/request a team → approve membership → open workspace → assign and update tasks → receive live in-app notifications → show verified WhatsApp delivery only if connected.
