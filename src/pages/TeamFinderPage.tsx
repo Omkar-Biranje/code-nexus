@@ -34,6 +34,8 @@ const emptyTeam = {
   name: '',
   description: '',
   goal: '',
+  interests: [] as string[],
+  availabilitySlots: [] as string[],
   maxMembers: 5,
   hackathonId: '',
   skills: [{ skill_name: '', min_proficiency: 2, importance: 'required' as 'required' | 'preferred', role_name: '' }],
@@ -203,7 +205,7 @@ function TeamFinderPage() {
     setBusyId('create')
     setError('')
     const selectedSkills=teamDraft.skills.filter(item=>item.skill_name.trim())
-    const {error:rpcError}=await supabase.rpc('create_team_with_requirements',{
+    const {data:teamId,error:rpcError}=await supabase.rpc('create_team_with_requirements',{
       p_name:teamDraft.name.trim(),
       p_description:teamDraft.description.trim(),
       p_goal:teamDraft.goal.trim(),
@@ -213,10 +215,15 @@ function TeamFinderPage() {
     })
     if(rpcError) setError(rpcError.message)
     else {
-      setNotice('Your team has been created with you as leader.')
+      const {error:contextError}=await supabase.from('team_projects').update({
+        interests:teamDraft.interests,
+        availability:{slots:teamDraft.availabilitySlots},
+      }).eq('id',teamId)
       setCreateOpen(false)
       setTeamDraft(emptyTeam)
       await load()
+      if(contextError) setError(`Team created, but matching preferences were not saved: ${contextError.message}`)
+      else setNotice('Your team has been created with you as leader.')
     }
     setBusyId('')
   }
@@ -347,8 +354,8 @@ function TeamFinderPage() {
             const matches=myTeams.map(item=>{
               const requirements=item.requirements.map(toRequirement)
               const result=matchCandidates([candidate],requirements,{
-                interests:item.team.goal?[item.team.goal]:[],
-                availability:{},
+                interests:item.team.interests ?? [],
+                availability:item.team.availability as Record<string,unknown>,
               })[0]
               const gaps=analyseSkillGaps(requirements,[candidate.skills??[]])
               return {item,result,gaps}
@@ -405,6 +412,8 @@ function TeamFinderPage() {
           <Field label="Team name"><input required minLength={2} maxLength={100} value={teamDraft.name} onChange={e=>setTeamDraft(s=>({...s,name:e.target.value}))} className={inputClass}/></Field>
           <Field label="Project description"><textarea maxLength={1200} rows={3} value={teamDraft.description} onChange={e=>setTeamDraft(s=>({...s,description:e.target.value}))} className={inputClass}/></Field>
           <Field label="Project goal"><input maxLength={1200} value={teamDraft.goal} onChange={e=>setTeamDraft(s=>({...s,goal:e.target.value}))} className={inputClass}/></Field>
+          <Field label="Team interests (comma separated)"><input value={teamDraft.interests.join(', ')} onChange={e=>setTeamDraft(s=>({...s,interests:parseList(e.target.value)}))} placeholder="AI, healthcare, sustainability" className={inputClass}/></Field>
+          <Field label="Collaboration availability (comma separated)"><input value={teamDraft.availabilitySlots.join(', ')} onChange={e=>setTeamDraft(s=>({...s,availabilitySlots:parseList(e.target.value)}))} placeholder="Weekends, evenings, weekdays" className={inputClass}/></Field>
           <div className="grid gap-4 sm:grid-cols-2"><Field label="Hackathon"><select value={teamDraft.hackathonId} onChange={e=>setTeamDraft(s=>({...s,hackathonId:e.target.value}))} className={inputClass}><option value="">Independent project</option>{hackathons.map(h=><option key={h.id} value={h.id}>{h.title}</option>)}</select></Field><Field label="Maximum members"><select value={teamDraft.maxMembers} onChange={e=>setTeamDraft(s=>({...s,maxMembers:Number(e.target.value)}))} className={inputClass}>{[2,3,4,5,6,7,8,9,10].map(n=><option key={n} value={n}>{n}</option>)}</select></Field></div>
           <div><div className="mb-2 text-sm font-semibold">Required skills and roles</div>{teamDraft.skills.map((skill,index)=><div key={index} className="mb-3 grid gap-2 rounded-xl border border-[#E5EAF2] p-3 sm:grid-cols-[1fr_100px_1fr]"><input aria-label="Skill name" placeholder="React, Python, Figma…" value={skill.skill_name} onChange={e=>setTeamDraft(s=>({...s,skills:s.skills.map((item,i)=>i===index?{...item,skill_name:e.target.value}:item)}))} className={inputClass}/><select aria-label="Importance" value={skill.importance} onChange={e=>setTeamDraft(s=>({...s,skills:s.skills.map((item,i)=>i===index?{...item,importance:e.target.value as 'required'|'preferred'}:item)}))} className={inputClass}><option value="required">Required</option><option value="preferred">Preferred</option></select><input aria-label="Role" placeholder="Role, e.g. frontend" value={skill.role_name} onChange={e=>setTeamDraft(s=>({...s,skills:s.skills.map((item,i)=>i===index?{...item,role_name:e.target.value}:item)}))} className={inputClass}/></div>)}<button type="button" onClick={()=>setTeamDraft(s=>({...s,skills:[...s.skills,{skill_name:'',min_proficiency:2,importance:'required',role_name:''}]}))} className="text-xs font-semibold text-[#4263EB]">+ Add another skill</button></div>
           <div className="flex justify-end gap-3 pt-3"><button type="button" onClick={()=>setCreateOpen(false)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-sm font-semibold">Cancel</button><button disabled={busyId==='create'} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busyId==='create'?'Creating…':'Create team'}</button></div>
@@ -413,6 +422,8 @@ function TeamFinderPage() {
     </section>
   )
 }
+
+function parseList(value:string):string[]{return [...new Set(value.split(',').map(item=>item.trim()).filter(Boolean))].slice(0,20)}
 
 function toRequirement(row:Requirement):TeamSkillRequirement {
   return {skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred':'required',role_name:row.role_name ?? null}
