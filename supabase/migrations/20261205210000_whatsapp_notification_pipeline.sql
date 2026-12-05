@@ -49,6 +49,10 @@ create table if not exists public.whatsapp_webhook_receipts (
 );
 
 
+create unique index if not exists notification_preferences_whatsapp_phone_uidx
+  on public.notification_preferences(whatsapp_phone)
+  where whatsapp_enabled is true and whatsapp_phone is not null;
+
 alter table public.whatsapp_link_codes enable row level security;
 alter table public.whatsapp_notification_outbox enable row level security;
 alter table public.whatsapp_webhook_receipts enable row level security;
