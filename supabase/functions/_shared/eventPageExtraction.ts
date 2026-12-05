@@ -133,6 +133,45 @@ export function unstopEventPageUrl(value: string): string | null {
   }
 }
 
+
+function extractUnstopEventId(value: string | null): string | null {
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    if (
+      url.protocol !== 'https:' ||
+      !['unstop.com', 'www.unstop.com', 'api.unstop.com'].includes(url.hostname.toLowerCase())
+    ) return null
+    const match = url.pathname.match(/(?:^|[-/])(\d{5,})(?:\/register)?\/?$/i)
+    return match?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A title can be abbreviated on Unstop's page chrome. Accept that page only
+ * when its stable numeric event ID agrees with the same event's stored
+ * organiser/registration URL or Brabble source record ID.
+ */
+export function unstopEventIdentityMatches(
+  candidateUrl: string,
+  sourceRecordId: string | null,
+  ...knownEventUrls: Array<string | null>
+): boolean {
+  const candidateId = extractUnstopEventId(candidateUrl)
+  if (!candidateId) return false
+
+  const sourceIdMatch = sourceRecordId?.match(/^unstop[-_](\d{5,})$/i)
+  const knownIds = new Set(
+    knownEventUrls
+      .map(extractUnstopEventId)
+      .filter((value): value is string => Boolean(value)),
+  )
+  if (sourceIdMatch?.[1]) knownIds.add(sourceIdMatch[1])
+  return knownIds.has(candidateId)
+}
+
 export function normalizeEventTitle(value: string): string {
   return value
     .replace(/\s*(?:[-–—|·]\s*)(?:closes?|deadline|registration\s+(?:closes?|ends?)|apply\s+by|register\s+by)\b[\s\S]*$/i, '')
