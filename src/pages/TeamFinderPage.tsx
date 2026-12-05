@@ -15,7 +15,14 @@ type TeamCardData = {
   team: Team
   requirements: Requirement[]
   activeMembers: number
+  memberUserIds: string[]
+  invitedUserIds: string[]
   pendingRequest: boolean
+}
+
+type InvitationCardData = {
+  membership: Tables<'team_members'>
+  team: Team | null
 }
 
 type StudentCardData = {
@@ -36,8 +43,10 @@ function TeamFinderPage() {
   const supabase = getSupabaseClient()
   const [userId, setUserId] = useState('')
   const [teams, setTeams] = useState<TeamCardData[]>([])
+  const [myTeams, setMyTeams] = useState<TeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
-  const [tab, setTab] = useState<'teams' | 'students'>('teams')
+  const [invitations, setInvitations] = useState<InvitationCardData[]>([])
+  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>('teams')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
@@ -79,18 +88,52 @@ function TeamFinderPage() {
     setHackathons(eventsRes.data ?? [])
 
     const teamRows = teamRes.data ?? []
-    const ownMembershipRes = await supabase.from('team_members').select('team_id').eq('user_id',id).eq('status','active')
-    if (ownMembershipRes.error) {
-      setError(ownMembershipRes.error.message)
+    const [ownMembershipRes, invitationRes] = await Promise.all([
+      supabase.from('team_members').select('team_id,member_role').eq('user_id',id).eq('status','active'),
+      supabase.from('team_members').select('*').eq('user_id',id).eq('status','invited'),
+    ])
+    const membershipError = [ownMembershipRes,invitationRes].find(item=>item.error)
+    if (membershipError?.error) {
+      setError(membershipError.error.message)
       setLoading(false)
       return
     }
-    const ownTeamIds = new Set((ownMembershipRes.data ?? []).map(row=>row.team_id))
+
+    const ownMemberships = ownMembershipRes.data ?? []
+    const ownTeamIds = new Set(ownMemberships.map(row=>row.team_id))
+    const leaderTeamIds = new Set(ownMemberships.filter(row=>row.member_role==='leader').map(row=>row.team_id))
+    const invitedMemberships = invitationRes.data ?? []
+    const invitedTeamIds = [...new Set(invitedMemberships.map(row=>row.team_id))]
+    const [leaderTeamsRes,invitedTeamsRes] = await Promise.all([
+      leaderTeamIds.size
+        ? supabase.from('team_projects').select('*').in('id',[...leaderTeamIds]).in('status',['recruiting','active'])
+        : Promise.resolve({data:[],error:null}),
+      invitedTeamIds.length
+        ? supabase.from('team_projects').select('*').in('id',invitedTeamIds)
+        : Promise.resolve({data:[],error:null}),
+    ])
+    const teamAccessError = [leaderTeamsRes,invitedTeamsRes].find(item=>item.error)
+    if (teamAccessError?.error) {
+      setError(teamAccessError.error.message)
+      setLoading(false)
+      return
+    }
+
+    const leaderTeamRows = leaderTeamsRes.data ?? []
+    const invitedTeamById = new Map((invitedTeamsRes.data ?? []).map(team=>[team.id,team]))
+    setInvitations(invitedMemberships.map(membership=>({
+      membership,
+      team:invitedTeamById.get(membership.team_id) ?? null,
+    })))
 
     const visibleTeamRows = teamRows.filter(team => !ownTeamIds.has(team.id))
+    const matchingTeamRows = [...new Map(
+      [...visibleTeamRows,...leaderTeamRows].map(team=>[team.id,team])
+    ).values()]
+
     const [reqRes, memberRes, requestRes, publicSkillsRes] = await Promise.all([
-      visibleTeamRows.length ? supabase.from('team_required_skills').select('*').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
-      visibleTeamRows.length ? supabase.from('team_members').select('team_id').in('team_id',visibleTeamRows.map(t=>t.id)).eq('status','active') : Promise.resolve({data:[],error:null}),
+      matchingTeamRows.length ? supabase.from('team_required_skills').select('*').in('team_id',matchingTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
+      matchingTeamRows.length ? supabase.from('team_members').select('team_id,user_id,status').in('team_id',matchingTeamRows.map(t=>t.id)).in('status',['active','invited']) : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_join_requests').select('team_id').eq('applicant_id',id).eq('status','pending').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       (studentsRes.data?.length ?? 0) ? supabase.from('student_skills').select('*').in('user_id',(studentsRes.data ?? []).map(p=>p.user_id)) : Promise.resolve({data:[],error:null}),
     ])
@@ -102,20 +145,40 @@ function TeamFinderPage() {
     }
 
     const reqs = reqRes.data ?? []
+    const teamMembers = memberRes.data ?? []
     const memberCounts = new Map<string,number>()
-    for (const row of memberRes.data ?? []) memberCounts.set(row.team_id,(memberCounts.get(row.team_id) ?? 0)+1)
+    const activeIdsByTeam = new Map<string,string[]>()
+    const invitedIdsByTeam = new Map<string,string[]>()
+    for (const row of teamMembers) {
+      if (row.status==='active') {
+        memberCounts.set(row.team_id,(memberCounts.get(row.team_id) ?? 0)+1)
+        activeIdsByTeam.set(row.team_id,[...(activeIdsByTeam.get(row.team_id) ?? []),row.user_id])
+      } else if (row.status==='invited') {
+        invitedIdsByTeam.set(row.team_id,[...(invitedIdsByTeam.get(row.team_id) ?? []),row.user_id])
+      }
+    }
     const pending = new Set((requestRes.data ?? []).map(row=>row.team_id))
-    setTeams(visibleTeamRows.map(team=>({
+    const toCard = (team:Team):TeamCardData=>({
       team,
       requirements:reqs.filter(row=>row.team_id===team.id),
       activeMembers:memberCounts.get(team.id) ?? 0,
+      memberUserIds:activeIdsByTeam.get(team.id) ?? [],
+      invitedUserIds:invitedIdsByTeam.get(team.id) ?? [],
       pendingRequest:pending.has(team.id),
-    })))
+    })
+    setTeams(visibleTeamRows.map(toCard))
+    setMyTeams(leaderTeamRows.filter(team=>team.status==='recruiting').map(toCard))
+
+    const alreadyAttached = new Set(teamMembers
+      .filter(row=>leaderTeamIds.has(row.team_id))
+      .map(row=>row.user_id))
     const publicSkills = publicSkillsRes.data ?? []
-    setStudents((studentsRes.data ?? []).map(profileRow=>({
-      profile:profileRow,
-      skills:publicSkills.filter(skill=>skill.user_id===profileRow.user_id),
-    })))
+    setStudents((studentsRes.data ?? [])
+      .filter(profileRow=>!alreadyAttached.has(profileRow.user_id))
+      .map(profileRow=>({
+        profile:profileRow,
+        skills:publicSkills.filter(skill=>skill.user_id===profileRow.user_id),
+      })))
     setLoading(false)
   },[supabase])
 
@@ -171,6 +234,71 @@ function TeamFinderPage() {
     setBusyId('')
   }
 
+  async function inviteStudent(teamId:string,candidateId:string) {
+    if(!supabase) return
+    const team = myTeams.find(item=>item.team.id===teamId)
+    if(!team) return
+    const busyKey = `invite:${teamId}:${candidateId}`
+    setBusyId(busyKey)
+    setError('')
+    setNotice('')
+
+    const existing = await supabase.from('team_members')
+      .select('status')
+      .eq('team_id',teamId)
+      .eq('user_id',candidateId)
+      .maybeSingle()
+
+    if(existing.error) {
+      setError(existing.error.message)
+      setBusyId('')
+      return
+    }
+    if(existing.data?.status==='active') {
+      setError('This student is already a team member.')
+      setBusyId('')
+      return
+    }
+    if(existing.data?.status==='invited') {
+      setError('An invitation is already pending for this student.')
+      setBusyId('')
+      return
+    }
+    if(team.activeMembers + team.invitedUserIds.length >= team.team.max_members) {
+      setError('This team has no remaining seats for another invitation.')
+      setBusyId('')
+      return
+    }
+
+    const write = existing.data
+      ? await supabase.from('team_members').update({member_role:'member',status:'invited',joined_at:null}).eq('team_id',teamId).eq('user_id',candidateId)
+      : await supabase.from('team_members').insert({team_id:teamId,user_id:candidateId,member_role:'member',status:'invited'})
+    if(write.error) setError(write.error.message)
+    else {
+      setNotice('Invitation sent. The student will receive an in-app notification.')
+      await load()
+    }
+    setBusyId('')
+  }
+
+  async function respondToInvitation(teamId:string,accept:boolean) {
+    if(!supabase) return
+    setBusyId(`respond:${teamId}`)
+    setError('')
+    setNotice('')
+    const {error:responseError}=await supabase.rpc('respond_to_team_invite',{
+      p_team_id:teamId,
+      p_accept:accept,
+    })
+    if(responseError) setError(responseError.message)
+    else {
+      setNotice(accept?'Invitation accepted. You are now on the team.':'Invitation declined.')
+      if(accept) window.location.assign(`/workspace/${teamId}`)
+      else await load()
+    }
+    setBusyId('')
+  }
+
 
 
   return (
@@ -190,6 +318,7 @@ function TeamFinderPage() {
         <div className="inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1">
           <button onClick={()=>setTab('teams')} className={tab==='teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Users className="mr-2 inline h-4 w-4"/> Teams</button>
           <button onClick={()=>setTab('students')} className={tab==='students'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Sparkles className="mr-2 inline h-4 w-4"/> Teammates</button>
+          <button onClick={()=>setTab('invitations')} className={tab==='invitations'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}>Invitations ({invitations.length})</button>
         </div>
         <label className="relative block w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search skills, projects or roles" className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-[#4263EB]"/></label>
       </div>
@@ -212,9 +341,10 @@ function TeamFinderPage() {
 
       {!loading && tab==='students' ? (
         <div className="mt-6 space-y-7">
-          {filteredStudents.length ? filteredStudents.map(student=>{
+          {myTeams.length===0 ? <Empty title="Create a recruiting team first" description="The teammate matcher compares opted-in student profiles against teams you lead. Create a team and list the skills and roles you need to discover relevant teammates."/> : null}
+          {filteredStudents.length && myTeams.length ? filteredStudents.map(student=>{
             const candidate=toCandidate(student)
-            const matches=teams.map(item=>{
+            const matches=myTeams.map(item=>{
               const requirements=item.requirements.map(toRequirement)
               const result=matchCandidates([candidate],requirements,{
                 interests:item.team.goal?[item.team.goal]:[],
@@ -230,16 +360,40 @@ function TeamFinderPage() {
               </div>
               <div className="mt-4 flex flex-wrap gap-2">{student.skills.length?student.skills.map(skill=><span key={skill.id} className="rounded-lg bg-[#F2F5FA] px-2.5 py-1 text-xs text-[#47556B]">{skill.skill_name} · {skill.proficiency}/5</span>):<span className="text-xs text-[#8995A9]">No skills shared yet</span>}</div>
               <div className="mt-5 border-t border-[#EEF1F6] pt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Best-fit recruiting teams</p>
-                {matches.length?matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="mt-3 rounded-2xl bg-[#F7F9FC] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} members · {item.team.status}</p></div><span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% skill/role fit</span></div>
-                  <div className="mt-3 flex flex-wrap gap-2">{gaps.filter(g=>!g.covered).map(gap=><span key={gap.skillName} className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">Needs {gap.skillName}</span>)}{gaps.length===0?<span className="text-xs text-[#8995A9]">Team has not defined required skills</span>:null}</div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Match to teams you lead</p>
+                {matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="mt-3 rounded-2xl bg-[#F7F9FC] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} active members · {item.team.status}</p></div><span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% rules-based fit</span></div>
+                  <div className="mt-3 flex flex-wrap gap-2">{gaps.filter(g=>!g.covered).map(gap=><span key={gap.skillName} className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">Still needs {gap.skillName}</span>)}{gaps.length===0?<span className="text-xs text-[#8995A9]">No skill requirements defined</span>:null}</div>
                   <div className="mt-3 space-y-1">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
-                  <button disabled={item.pendingRequest||busyId===item.team.id} onClick={()=>void requestJoin(item.team.id)} className="mt-3 rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{item.pendingRequest?'Request pending':busyId===item.team.id?'Sending…':'Request to join'}</button>
-                </div>):<p className="mt-3 text-xs text-[#8995A9]">No recruiting teams currently list skill requirements. The profile remains visible to opted-in students.</p>}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      disabled={busyId===`invite:${item.team.id}:${student.profile.user_id}` || item.memberUserIds.includes(student.profile.user_id) || item.invitedUserIds.includes(student.profile.user_id) || item.activeMembers+item.invitedUserIds.length>=item.team.max_members}
+                      onClick={()=>void inviteStudent(item.team.id,student.profile.user_id)}
+                      className="rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >{item.memberUserIds.includes(student.profile.user_id)?'Already a member':item.invitedUserIds.includes(student.profile.user_id)?'Invitation pending':item.activeMembers+item.invitedUserIds.length>=item.team.max_members?'Team full':busyId===`invite:${item.team.id}:${student.profile.user_id}`?'Sending…':'Invite to team'}</button>
+                    <Link to={`/workspace/${item.team.id}`} className="text-xs font-semibold text-[#4263EB]">Open workspace</Link>
+                  </div>
+                </div>)}
               </div>
             </article>
-          }):<Empty title="No discoverable students yet" description="Students appear here only after they create a profile and turn on discoverability. We do not seed fake student accounts."/>}
+          }):null}
+          {!filteredStudents.length && myTeams.length ? <Empty title="No matching student profiles yet" description="Only students who opt in to discovery appear. Add the skills and role requirements to your team so matching can explain fit."/> : null}
+        </div>
+      ):null}
+
+      {!loading && tab==='invitations' ? (
+        <div className="mt-6 space-y-4">
+          {invitations.length ? invitations.map(({membership,team})=>(
+            <article key={membership.team_id} className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div><h2 className="font-semibold text-[#172033]">{team?.name??'Team invitation'}</h2><p className="mt-1 text-sm text-[#65738B]">{team?.description??'You have been invited to join a Code Nexus team.'}</p><p className="mt-2 text-xs text-[#8995A9]">Review the team details before accepting.</p></div>
+                <div className="flex gap-2">
+                  <button disabled={busyId===`respond:${membership.team_id}`} onClick={()=>void respondToInvitation(membership.team_id,false)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button>
+                  <button disabled={busyId===`respond:${membership.team_id}`} onClick={()=>void respondToInvitation(membership.team_id,true)} className="rounded-xl bg-[#4263EB] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Accept invitation</button>
+                </div>
+              </div>
+            </article>
+          )):<Empty title="No pending invitations" description="Invitations from teams you are eligible to join will appear here. You can also send join requests from the Teams tab."/>}
         </div>
       ):null}
 
