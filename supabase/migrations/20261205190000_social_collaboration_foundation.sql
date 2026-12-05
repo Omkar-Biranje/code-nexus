@@ -3,6 +3,8 @@
 -- All user-owned records are protected by row-level security.
 begin;
 
+create schema if not exists private;
+
 create table public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 2 and 100),
@@ -144,12 +146,12 @@ create table public.notification_preferences (
   )
 );
 
-create or replace function public.is_active_team_member(p_team_id uuid)
+create or replace function private.is_active_team_member(p_team_id uuid)
 returns boolean
 language sql
 stable
-security invoker
-set search_path = public
+security definer
+set search_path = ''
 as $$
   select exists (
     select 1 from public.team_members tm
@@ -159,12 +161,12 @@ as $$
   );
 $$;
 
-create or replace function public.is_team_leader(p_team_id uuid)
+create or replace function private.is_team_leader(p_team_id uuid)
 returns boolean
 language sql
 stable
-security invoker
-set search_path = public
+security definer
+set search_path = ''
 as $$
   select exists (
     select 1 from public.team_members tm
@@ -174,6 +176,11 @@ as $$
       and tm.status = 'active'
   );
 $$;
+
+revoke all on function private.is_active_team_member(uuid) from public, anon;
+revoke all on function private.is_team_leader(uuid) from public, anon;
+grant execute on function private.is_active_team_member(uuid) to authenticated;
+grant execute on function private.is_team_leader(uuid) to authenticated;
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -235,14 +242,14 @@ for select to authenticated
 using (
   visibility = 'discoverable'
   or created_by = (select auth.uid())
-  or public.is_active_team_member(id)
+  or private.is_active_team_member(id)
 );
 create policy team_projects_create_self on public.team_projects
 for insert to authenticated
 with check (created_by = (select auth.uid()));
 create policy team_projects_update_leader on public.team_projects
 for update to authenticated
-using (public.is_team_leader(id))
+using (private.is_team_leader(id))
 with check (public.is_team_leader(id));
 create policy team_projects_delete_leader on public.team_projects
 for delete to authenticated
@@ -365,7 +372,7 @@ for select to authenticated using (user_id = (select auth.uid()));
 create policy user_notifications_update_own on public.user_notifications
 for update to authenticated
 using (user_id = (select auth.uid()))
-with check (user_id = (select auth.uid()));
+with check (user_id = (select auth.uid()) and actor_id is not distinct from (select actor_id from public.user_notifications n where n.id = user_notifications.id));
 create policy notification_preferences_manage_own on public.notification_preferences
 for all to authenticated
 using (user_id = (select auth.uid()))
