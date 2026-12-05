@@ -13,6 +13,7 @@ import OrganizerDashboardPage from '../pages/OrganizerDashboardPage'
 import ProfilePage from '../pages/ProfilePage'
 import NotificationsPage from '../pages/NotificationsPage'
 import ProjectWorkspacePage from '../pages/ProjectWorkspacePage'
+import ProjectGuidesPage from '../pages/ProjectGuidesPage'
 import SignupPage from '../pages/SignupPage'
 import TeamFinderPage from '../pages/TeamFinderPage'
 
@@ -24,6 +25,7 @@ function AppRoutes() {
         <Route path="explore" element={<ExplorePage />} />
         <Route path="hackathons/:hackathonId" element={<HackathonDetailsPage />} />
         <Route path="compare" element={<ComparePage />} />
+        <Route path="project-guides" element={<ProjectGuidesPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route element={<RequireAuth />}>
