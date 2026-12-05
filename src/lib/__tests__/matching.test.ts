@@ -13,7 +13,6 @@ describe('skill gap analysis', () => {
       [{ skill_name: 'React', proficiency: 4 }],
       [{ skill_name: 'Python', proficiency: 1 }, { skill_name: 'Figma', proficiency: 3 }],
     ])
-
     expect(result).toEqual([
       { skillName: 'React', minimumProficiency: 3, importance: 'required', bestTeamProficiency: 4, covered: true, suggestedRoles: ['Frontend developer'] },
       { skillName: 'Python', minimumProficiency: 2, importance: 'required', bestTeamProficiency: 1, covered: false, suggestedRoles: ['AI developer'] },
@@ -26,7 +25,7 @@ describe('skill gap analysis', () => {
     expect(result.every(item => item.bestTeamProficiency === null && !item.covered)).toBe(true)
   })
 
-  it('merges duplicate skill requirements and preserves the stronger threshold', () => {
+  it('merges duplicate skill requirements and preserves all suggested roles', () => {
     const result = analyseSkillGaps([
       ...requirements,
       { skill_name: 'react', min_proficiency: 5, importance: 'preferred', role_name: 'UI engineer' },
@@ -34,7 +33,7 @@ describe('skill gap analysis', () => {
 
     expect(result[0].minimumProficiency).toBe(5)
     expect(result[0].importance).toBe('required')
-    expect(result[0].suggestedRoles).toEqual(['Frontend developer'])
+    expect(result[0].suggestedRoles).toEqual(['Frontend developer', 'UI engineer'])
   })
 })
 
@@ -59,6 +58,7 @@ describe('explainable teammate matching', () => {
     expect(result.factors.availabilityFit).toBe(1)
     expect(result.factors.roleFit).toBe(1)
     expect(result.explanations.length).toBe(4)
+    expect(result.contributingFactors).toBe(4)
   })
 
   it('excludes unknown factors and re-normalizes the remaining weights', () => {
@@ -75,13 +75,14 @@ describe('explainable teammate matching', () => {
     expect(result.factors.roleFit).toBeNull()
     expect(result.score).toBe(100)
     expect(result.explanations).toHaveLength(1)
+    expect(result.contributingFactors).toBe(1)
   })
 
   it('does not penalize missing dimensions when no useful values exist', () => {
     const candidate: MatchCandidate = { user_id: 'student-3', display_name: 'New learner' }
     const result = matchCandidates([candidate], [], undefined)[0]
     expect(result.score).toBe(0)
-    expect(result.contributingFactors).toBe(1)
+    expect(result.contributingFactors).toBe(0)
     expect(result.explanations[0]).toContain('Not enough')
   })
 
