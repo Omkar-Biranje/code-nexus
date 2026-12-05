@@ -144,3 +144,13 @@ This section is authoritative and supersedes the historical deployment/status st
 - Next: test genuinely new event insertion and idempotency; verify the v19 registration extraction on subsequent runs; improve permitted page extraction; add only documented/approved sources; review stale/failed-source monitoring; complete desktop/mobile UI QA.
 - Additional source crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll remain disabled unless a documented, permitted API/feed or explicit approval is available.
 - Do not claim all events are covered, all imported events are verified, or the feature is production deployed.
+
+
+## Live new-event insertion validation — 2026-12-05
+
+- The owner pulled the idempotency test commit and local validation passed: Vitest 77/77 plus Apps Script Node tests 7/7 (84 total), ESLint and Vite/TypeScript build passed; the npm lockfile change from the security fix remains local.
+- Added a stateful pipeline test: first scheduled discovery run creates one new event; the next run updates the same event and creates no duplicate. GitHub Actions run #308 passed all three jobs (application, edge/database including fresh migrations/pgTAP, and pinned-egress proxy).
+- Live Supabase staging database proves actual insertions: 16 new Brabble rows on 2026-12-04 03:00 UTC and 19 new Brabble rows on 2026-12-05 11:00 UTC. Later hourly source responses updated those rows with zero additional creates, demonstrating idempotent refresh behavior on real records.
+- The 2026-12-05 11:00 UTC Brabble run discovered 426 source rows, created 19, updated 344, routed 61 to review and encountered 2 record-processing errors. Subsequent runs have repeated the same two errors while updating existing records. The affected source IDs are `mlh-code-for-change-a8` (Code for Change) and `unstop-1759192` (BeachHack Season 8); their discovery rows have no linked hackathon. Exact underlying error remains unresolved; Brabble run status therefore remains failed/degraded and its lastSuccessfulSyncAt timestamp is stale.
+- Last inspected staging inventory: Brabble 459 rows (368 published, 53 draft, 38 archived); Hackalendar 12 (8 published, 4 archived). Production remains untouched.
+- Immediate next task: identify the underlying persistence failure for the two Brabble records and fix or explicitly quarantine them so the rest of the source run can be reported accurately. Then verify the next hourly run health, direct registration-link quality and frontend display.
