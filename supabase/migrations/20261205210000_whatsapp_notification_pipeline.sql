@@ -161,6 +161,16 @@ security definer
 set search_path = ''
 as $body$
 begin
+  update public.whatsapp_notification_outbox
+  set status='failed',
+      failed_at=coalesce(failed_at,now()),
+      locked_at=null,
+      last_error=coalesce(last_error,'worker_lock_expired_after_final_attempt'),
+      updated_at=now()
+  where status='processing'
+    and locked_at < now()-interval '5 minutes'
+    and attempt_count >= 5;
+
   return query
   with candidates as (
     select id
@@ -187,5 +197,51 @@ $body$;
 
 revoke all on function public.claim_whatsapp_notification_outbox(integer) from public,anon,authenticated;
 grant execute on function public.claim_whatsapp_notification_outbox(integer) to service_role;
+ 
+
+-- Reuse the existing Vault-backed cron configuration. The worker is safe to
+-- schedule before Meta onboarding: it returns a paused response until provider
+-- access token and phone-number ID are configured as Edge Function secrets.
+do $body$
+declare
+  v_project_url text;
+  v_cron_secret text;
+  v_job_id bigint;
+begin
+  if to_regclass('vault.decrypted_secrets') is null
+     or to_regprocedure('cron.schedule(text,text,text)') is null then
+    return;
+  end if;
+
+  select decrypted_secret into v_project_url
+  from vault.decrypted_secrets
+  where name='CODE_NEXUS_PROJECT_URL'
+  limit 1;
+
+  select decrypted_secret into v_cron_secret
+  from vault.decrypted_secrets
+  where name='CODE_NEXUS_CRON_SECRET'
+  limit 1;
+
+  if coalesce(v_project_url,'')='' or coalesce(v_cron_secret,'')='' then
+    return;
+  end if;
+
+  select jobid into v_job_id
+  from cron.job
+  where jobname='code-nexus-whatsapp-outbox-dispatch';
+  if v_job_id is not null then perform cron.unschedule(v_job_id); end if;
+
+  perform cron.schedule(
+    'code-nexus-whatsapp-outbox-dispatch',
+    '* * * * *',
+    format(
+      'select net.http_post(url := %L, headers := jsonb_build_object(''Content-Type'',''application/json'',''x-cron-secret'',%L), body := jsonb_build_object(''source'',''pg_cron''));',
+      rtrim(v_project_url,'/')||'/functions/v1/whatsapp-dispatch',
+      v_cron_secret
+    )
+  );
+end
+$body$;
 
 commit;
