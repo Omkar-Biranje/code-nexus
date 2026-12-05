@@ -1260,6 +1260,14 @@ export type Database = {
         }
         Returns: string
       }
+      is_team_visible_member: {
+        Args: { p_team_id: string }
+        Returns: boolean
+      }
+      respond_to_team_invite: {
+        Args: { p_accept: boolean; p_team_id: string }
+        Returns: boolean
+      }
       respond_to_team_join_request: {
         Args: { p_accept: boolean; p_request_id: string }
         Returns: boolean
