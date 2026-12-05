@@ -96,7 +96,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`), redeployed Live on commit `6ff7994`.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Last confirmed live deploy is still commit `6ff7994`; latest branch head awaits redeploy.
 - Both Render services have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` frontend variable names configured.
 - Render SPA rewrite `/* → /index.html` is not confirmed configured. Direct-refresh route testing is pending; public site fetches were unavailable from the current inspection environment.
 - Production Supabase and production frontend remain untouched. PRs #2, #3 and #4 remain open/draft; no merge has been performed.
