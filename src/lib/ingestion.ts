@@ -317,16 +317,19 @@ export function deduplicateEvent(
   event: NormalizedHackathon,
   existing: ExistingHackathonIdentity[],
 ): DeduplicationResult {
+  // Hosted CODE NEXUS events participate in the global unique-slug check,
+  // but must not be treated as duplicates of external source listings.
+  const externalExisting = existing.filter((row) => row.event_origin !== 'hosted')
   const normalizedUrl = normalizeOfficialUrlForComparison(event.officialUrl)
   if (normalizedUrl) {
-    const byUrl = existing.find((e) => normalizeOfficialUrlForComparison(e.official_url) === normalizedUrl)
+    const byUrl = externalExisting.find((e) => normalizeOfficialUrlForComparison(e.official_url) === normalizedUrl)
     if (byUrl) {
       return { action: 'update', matchedHackathonId: byUrl.id, reason: 'Matched by normalized official URL.' }
     }
   }
 
   if (event.sourceName && event.sourceRecordId) {
-    const bySourceRecord = existing.find(
+    const bySourceRecord = externalExisting.find(
       (e) =>
         e.source_name?.toLowerCase() === event.sourceName?.toLowerCase() &&
         e.source_record_id === event.sourceRecordId,
@@ -339,7 +342,7 @@ export function deduplicateEvent(
   const title = normalizeComparableTitle(event.title)
   const org = normalizeComparableOrganizer(event.organizerName)
   if (title && org) {
-    const byTitleOrg = existing.find(
+    const byTitleOrg = externalExisting.find(
       (e) => normalizeComparableTitle(e.title) === title && normalizeComparableOrganizer(e.organizer_name) === org,
     )
     if (byTitleOrg) {
