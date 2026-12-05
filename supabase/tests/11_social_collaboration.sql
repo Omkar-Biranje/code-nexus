@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(20);
+select plan(21);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -32,5 +32,6 @@ select ok(has_function_privilege('service_role','public.create_hackathon_deadlin
 select ok(not has_function_privilege('authenticated','public.create_hackathon_deadline_notifications()','execute'),'normal users cannot trigger bulk deadline notifications');
 select has_column('public','user_notifications','dedupe_key','notification dedupe key exists');
 select ok(exists(select 1 from cron.job where jobname='code-nexus-hackathon-deadline-reminders'),'hourly deadline reminder job is scheduled');
+select ok((select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications'))=7,'all collaboration tables are in Realtime publication');
 select * from finish();
 rollback;
