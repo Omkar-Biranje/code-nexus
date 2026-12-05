@@ -13,17 +13,14 @@ interface HackathonActionsProps {
 function HackathonActions({ hackathonId, compact = false }: HackathonActionsProps) {
   const [userId, setUserId] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(getSupabaseClient()))
   const [saving, setSaving] = useState(false)
   const [compared, setCompared] = useState(() => getCompareSelection().includes(hackathonId))
   const [message, setMessage] = useState<string | null>(null)
 
   useEffect(() => {
     const client = getSupabaseClient()
-    if (!client) {
-      setLoading(false)
-      return
-    }
+    if (!client) return
 
     let active = true
     const syncSession = async (id: string | null) => {
