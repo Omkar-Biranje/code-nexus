@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(47);
+select plan(56);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -29,6 +29,18 @@ select ok(not has_table_privilege('authenticated','public.whatsapp_webhook_recei
 
 -- RLS is enabled for every social table.
 select ok((select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('student_profiles','student_skills','team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications','notification_preferences','whatsapp_link_codes','whatsapp_notification_outbox','whatsapp_webhook_receipts')),'RLS enabled on social and WhatsApp pipeline tables');
+
+-- SECURITY DEFINER helpers are restricted to the roles and identities
+-- that need them; anonymous public reads do not invoke privileged helpers.
+select ok(not has_function_privilege('anon','public.is_admin(uuid)','execute'),'anonymous users cannot call the admin helper');
+select ok(not has_function_privilege('anon','public.is_organizer_member(uuid,text[])','execute'),'anonymous users cannot call the organiser membership helper');
+select ok(not has_function_privilege('anon','public.record_hackathon_link_changes()','execute'),'anonymous users cannot execute the link-history trigger function');
+select ok(not has_function_privilege('authenticated','public.record_hackathon_link_changes()','execute'),'signed-in users cannot execute the link-history trigger function');
+select ok(has_function_privilege('authenticated','public.is_admin(uuid)','execute'),'authenticated RLS policies retain the admin helper');
+select like(pg_get_functiondef('public.is_admin(uuid)'::regprocedure),'%uid = auth.uid()%','admin helper binds the checked user id to the caller');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='organizer_profiles' and policyname='organizer_profiles_public_read_verified' and 'anon'=any(roles) and coalesce(qual,'') ilike '%verification_status%' and coalesce(qual,'') not ilike '%is_admin%' and coalesce(qual,'') not ilike '%is_organizer_member%'),'anonymous organiser reads are limited to verified profiles');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='organizer_profiles' and policyname='organizer_profiles_read_verified_or_member' and 'authenticated'=any(roles)),'authenticated members keep the private organiser profile policy');
+select ok(not exists(select 1 from pg_policies where schemaname='public' and 'anon'=any(roles) and (coalesce(qual,'') ilike '%is_admin%' or coalesce(qual,'') ilike '%is_organizer_member%' or coalesce(with_check,'') ilike '%is_admin%' or coalesce(with_check,'') ilike '%is_organizer_member%')),'anonymous RLS policies do not call privileged admin or organiser membership helpers');
 
 -- Server-side atomic team creation function is authenticated-only.
 select ok(has_function_privilege('authenticated','public.create_team_with_requirements(text,text,text,uuid,smallint,jsonb)','execute'),'authenticated users can create teams through validated RPC');
