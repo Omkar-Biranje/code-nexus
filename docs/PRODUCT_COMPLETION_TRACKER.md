@@ -91,7 +91,8 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Policies were inspected for user-owned profiles/notifications, discoverable opt-in profiles/teams and active-team-only task/comment reads.
 - Privileged helper/trigger functions use fixed empty search paths and execute grants were checked; sensitive trigger functions are not executable by PUBLIC/anon.
 - Team/task/comment/notification tables are in the Supabase Realtime publication. The hourly deadline-reminder cron is active.
-- **Migration-history reconciliation remains a release blocker:** the live staging schema contains collaboration objects, but some applied migration version/name entries differ from the current source filenames and the initial foundation migration is absent from the recorded history. The fresh-database CI chain passes, but do not blindly push/replay migrations against this staging database or production until history and object definitions are reconciled.
+- The invitation and explicit team matching-context migrations were applied to staging via Supabase and verified. Supabase recorded `20261205180042_team_invites` and `20261205180048_team_matching_context`; source filenames are aligned to those version/name pairs. `team_projects.interests`/`availability`, the invite RPC, visibility helper, RLS policy and invite trigger are present.
+- **Legacy migration-history drift remains:** the initial social-collaboration foundation migration is absent from recorded history although its objects exist, and several older migration version/name pairs differ from checked-in filenames. Do not run a broad `supabase db push` until older history is reconciled deliberately.
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
