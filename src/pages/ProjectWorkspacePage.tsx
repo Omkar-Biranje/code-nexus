@@ -33,6 +33,7 @@ function ProjectWorkspacePage(){
   const [joinRequests,setJoinRequests]=useState<Array<{request:JoinRequest;profile:Profile|null}>>([])
   const [skillGaps,setSkillGaps]=useState<SkillGap[]>([])
   const [hiddenSkillMembers,setHiddenSkillMembers]=useState(0)
+  const [teamSettingsOpen,setTeamSettingsOpen]=useState(false)
   const [userId,setUserId]=useState('')
   const [selectedTask,setSelectedTask]=useState('')
   const [commentDraft,setCommentDraft]=useState('')
@@ -128,6 +129,63 @@ function ProjectWorkspacePage(){
   },[tasks])
   const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks,now])
 
+  const isLeader=members.some(item=>item.member.user_id===userId&&item.member.member_role==='leader')
+
+  async function updateMemberRole(targetUserId:string,role:'leader'|'member'){
+    if(!supabase)return
+    setBusy(true);setError('');setNotice('')
+    const {error:roleError}=await supabase.rpc('update_team_member_role',{p_team_id:projectId,p_user_id:targetUserId,p_role:role})
+    if(roleError)setError(roleError.message)
+    else{setNotice('Team role updated.');await load()}
+    setBusy(false)
+  }
+
+  async function transferLeadership(targetUserId:string){
+    if(!supabase)return
+    setBusy(true);setError('');setNotice('')
+    const {error:transferError}=await supabase.rpc('transfer_team_leadership',{p_team_id:projectId,p_new_leader:targetUserId})
+    if(transferError)setError(transferError.message)
+    else{setNotice('Team leadership transferred.');await load()}
+    setBusy(false)
+  }
+
+  async function removeMember(targetUserId:string){
+    if(!supabase||targetUserId===userId)return
+    setBusy(true);setError('');setNotice('')
+    const {error:removeError}=await supabase.from('team_members').delete().eq('team_id',projectId).eq('user_id',targetUserId)
+    if(removeError)setError(removeError.message)
+    else{setNotice('Member removed from the team.');await load()}
+    setBusy(false)
+  }
+
+  async function leaveTeam(){
+    if(!supabase)return
+    if(isLeader){setError('Transfer leadership before leaving the team.');return}
+    setBusy(true);setError('');setNotice('')
+    const {error:leaveError}=await supabase.from('team_members').update({status:'left'}).eq('team_id',projectId).eq('user_id',userId)
+    if(leaveError)setError(leaveError.message)
+    else{window.location.assign('/teams')}
+    setBusy(false)
+  }
+
+  async function saveTeamSettings(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(!supabase||!team)return
+    setBusy(true);setError('');setNotice('')
+    const form=new FormData(event.currentTarget)
+    const {error:saveError}=await supabase.from('team_projects').update({
+      name:String(form.get('name')??'').trim(),
+      description:String(form.get('description')??'').trim(),
+      goal:String(form.get('goal')??'').trim()||null,
+      status:String(form.get('status')??team.status) as Team['status'],
+      visibility:String(form.get('visibility')??team.visibility) as Team['visibility'],
+      max_members:Number(form.get('max_members')??team.max_members),
+    }).eq('id',projectId)
+    if(saveError)setError(saveError.message)
+    else{setNotice('Team settings updated.');setTeamSettingsOpen(false);await load()}
+    setBusy(false)
+  }
+
   async function reviewJoinRequest(requestId:string,accept:boolean){
     if(!supabase)return
     setBusy(true);setError('');setNotice('')
@@ -182,7 +240,7 @@ function ProjectWorkspacePage(){
     <Link to="/teams" className="inline-flex items-center gap-2 text-sm font-semibold text-[#65738B] hover:text-[#4263EB]"><ArrowLeft className="h-4 w-4"/> Back to teams</Link>
     <div className="mt-6 flex flex-wrap items-start justify-between gap-5">
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Collaborative workspace</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">{team.name}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#65738B]">{team.description||team.goal||'Plan tasks, assign owners and build together.'}</p></div>
-      <div className="flex items-center gap-3"><span className={connection==='live'?'rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800'}>{connection==='live'?'Live updates connected':connection==='fallback'?'Realtime reconnecting':'Connecting…'}</span><button onClick={()=>setCreateOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-sm font-semibold text-white"><Plus className="h-4 w-4"/> Add task</button></div>
+      <div className="flex items-center gap-3"><span className={connection==='live'?'rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800'}>{connection==='live'?'Live updates connected':connection==='fallback'?'Realtime reconnecting':'Connecting…'}</span><div className="flex flex-wrap gap-2">{isLeader?<button onClick={()=>setTeamSettingsOpen(true)} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Team settings</button>:<button disabled={busy} onClick={()=>void leaveTeam()} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Leave team</button>}<button onClick={()=>setCreateOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-sm font-semibold text-white"><Plus className="h-4 w-4"/> Add task</button></div></div>
     </div>
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     {notice?<div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
@@ -215,10 +273,11 @@ function ProjectWorkspacePage(){
         </section>)}
       </div>
       <aside className="space-y-5">
-        <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Team members</h2><div className="mt-4 space-y-3">{members.map(({member,profile})=><div key={member.user_id} className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.display_name??'Student'}</p><p className="text-xs text-[#8995A9]">{profile?.branch??'Branch not shared'}</p></div><span className="rounded-lg bg-[#F2F5FA] px-2 py-1 text-[10px] font-semibold uppercase text-[#65738B]">{member.member_role}</span></div>)}</div></section>
+        <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Team members</h2><div className="mt-4 space-y-3">{members.map(({member,profile})=><div key={member.user_id} className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.display_name??'Student'} {member.user_id===userId?'(you)':''}</p><p className="text-xs text-[#8995A9]">{profile?.branch??'Branch not shared'}</p></div><div className="flex items-center gap-2"><span className="rounded-lg bg-[#F2F5FA] px-2 py-1 text-[10px] font-semibold uppercase text-[#65738B]">{member.member_role}</span>{isLeader&&member.user_id!==userId?<><button disabled={busy} onClick={()=>void updateMemberRole(member.user_id,member.member_role==='leader'?'member':'leader')} className="rounded-lg border border-[#DCE3EF] px-2 py-1.5 text-[10px] font-semibold text-[#47556B] disabled:opacity-50">{member.member_role==='leader'?'Demote':'Make leader'}</button>{member.member_role==='member'?<button disabled={busy} onClick={()=>void removeMember(member.user_id)} className="rounded-lg border border-rose-200 px-2 py-1.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50">Remove</button>:null}</>:null}</div></div>)}</div></section>
         <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Task discussion</h2>{selected?<><p className="mt-1 text-xs text-[#65738B]">{selected.title}</p><div className="mt-4 max-h-64 space-y-3 overflow-y-auto">{comments.length?comments.map(comment=><div key={comment.id} className="rounded-xl bg-[#F7F9FC] p-3"><p className="text-xs text-[#65738B]">{members.find(m=>m.member.user_id===comment.author_id)?.profile?.display_name??(comment.author_id===userId?'You':'Team member')} · {new Date(comment.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm text-[#344158]">{comment.body}</p></div>):<p className="text-xs text-[#8995A9]">No comments on this task yet.</p>}</div><form onSubmit={addComment} className="mt-4"><textarea rows={2} value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a task comment…" className={inputClass}/><button disabled={busy||!commentDraft.trim()} className="mt-2 w-full rounded-xl bg-[#172033] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Add comment</button></form></>:<p className="mt-3 text-sm leading-6 text-[#8995A9]">Select a task to view its comments and discuss progress with your team.</p>}</section>
       </aside>
     </div>
+    {teamSettingsOpen&&team?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="team-settings-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="team-settings-title" className="text-xl font-semibold">Team settings</h2><button onClick={()=>setTeamSettingsOpen(false)} aria-label="Close settings">✕</button></div><form onSubmit={saveTeamSettings} className="mt-5 space-y-4"><Field label="Team name"><input name="name" required minLength={2} maxLength={100} defaultValue={team.name} className={inputClass}/></Field><Field label="Description"><textarea name="description" maxLength={1200} defaultValue={team.description} rows={3} className={inputClass}/></Field><Field label="Goal"><input name="goal" maxLength={1200} defaultValue={team.goal??''} className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Status"><select name="status" defaultValue={team.status} className={inputClass}><option value="recruiting">Recruiting</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></Field><Field label="Visibility"><select name="visibility" defaultValue={team.visibility} className={inputClass}><option value="discoverable">Discoverable</option><option value="invite_only">Invite only</option></select></Field><Field label="Maximum members"><select name="max_members" defaultValue={team.max_members} className={inputClass}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}</option>)}</select></Field></div><div className="flex justify-between gap-3 pt-3">{members.length>1?<button type="button" disabled={busy} onClick={()=>{const next=members.find(m=>m.member.user_id!==userId);if(next)void transferLeadership(next.member.user_id)}} className="rounded-xl border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-800 disabled:opacity-50">Transfer leadership to next member</button>:<span/>}<button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Saving…':'Save settings'}</button></div></form></div></div>:null}
     {createOpen?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="add-task-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="add-task-title" className="text-xl font-semibold">Create a task</h2><button onClick={()=>setCreateOpen(false)} aria-label="Close dialog">✕</button></div><form onSubmit={createTask} className="mt-5 space-y-4"><Field label="Task title"><input required maxLength={160} value={taskDraft.title} onChange={e=>setTaskDraft(s=>({...s,title:e.target.value}))} className={inputClass}/></Field><Field label="Description"><textarea rows={3} maxLength={2000} value={taskDraft.description} onChange={e=>setTaskDraft(s=>({...s,description:e.target.value}))} className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Assign to"><select value={taskDraft.owner_user_id} onChange={e=>setTaskDraft(s=>({...s,owner_user_id:e.target.value}))} className={inputClass}><option value="">Unassigned</option>{members.map(m=><option key={m.member.user_id} value={m.member.user_id}>{m.profile?.display_name??'Student'}</option>)}</select></Field><Field label="Priority"><select value={taskDraft.priority} onChange={e=>setTaskDraft(s=>({...s,priority:e.target.value as Priority}))} className={inputClass}>{['low','medium','high','urgent'].map(p=><option key={p} value={p}>{p}</option>)}</select></Field><Field label="Due date"><input type="datetime-local" value={taskDraft.due_at} onChange={e=>setTaskDraft(s=>({...s,due_at:e.target.value}))} className={inputClass}/></Field></div><div className="flex justify-end gap-3 pt-3"><button type="button" onClick={()=>setCreateOpen(false)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-sm font-semibold">Cancel</button><button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Creating…':'Create task'}</button></div></form></div></div>:null}
   </section>
 }
