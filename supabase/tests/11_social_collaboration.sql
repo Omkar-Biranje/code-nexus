@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(21);
+select plan(27);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -24,6 +24,12 @@ select ok((select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n
 -- Server-side atomic team creation function is authenticated-only.
 select ok(has_function_privilege('authenticated','public.create_team_with_requirements(text,text,text,uuid,smallint,jsonb)','execute'),'authenticated users can create teams through validated RPC');
 select ok(not has_function_privilege('anon','public.create_team_with_requirements(text,text,text,uuid,smallint,jsonb)','execute'),'anonymous users cannot create teams');
+select has_function('public','is_team_visible_member','invited team visibility helper exists');
+select ok(has_function_privilege('authenticated','public.is_team_visible_member(uuid)','execute'),'authenticated invitees can resolve their team visibility');
+select has_function('public','respond_to_team_invite','team invitation response RPC exists');
+select ok(has_function_privilege('authenticated','public.respond_to_team_invite(uuid,boolean)','execute'),'authenticated users can respond to their own invitation');
+select ok(not has_function_privilege('anon','public.respond_to_team_invite(uuid,boolean)','execute'),'anonymous users cannot respond to team invitations');
+select has_function('public','notify_team_invited_member','team invite notification trigger function exists');
 
 -- The realtime publication carries team task and notification events.
 select ok(exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='project_tasks'),'project task table is in realtime publication');
@@ -33,5 +39,6 @@ select ok(not has_function_privilege('authenticated','public.create_hackathon_de
 select has_column('public','user_notifications','dedupe_key','notification dedupe key exists');
 select ok(exists(select 1 from cron.job where jobname='code-nexus-hackathon-deadline-reminders'),'hourly deadline reminder job is scheduled');
 select ok((select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications'))=7,'all collaboration tables are in Realtime publication');
+select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='team_members' and t.tgname='team_members_notify_invitee' and not t.tgisinternal),'team invite notification trigger is installed');
 select * from finish();
 rollback;
