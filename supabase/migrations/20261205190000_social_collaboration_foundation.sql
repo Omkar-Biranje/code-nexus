@@ -1,41 +1,5 @@
 -- Code Nexus social collaboration foundation.
 
-create or replace function public.is_active_team_member(p_team_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $body$
-  select exists (
-    select 1 from public.team_members tm
-    where tm.team_id = p_team_id
-      and tm.user_id = auth.uid()
-      and tm.status = 'active'
-  );
-$body$;
-
-create or replace function public.is_team_leader(p_team_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $body$
-  select exists (
-    select 1 from public.team_members tm
-    where tm.team_id = p_team_id
-      and tm.user_id = auth.uid()
-      and tm.member_role = 'leader'
-      and tm.status = 'active'
-  );
-$body$;
-
-revoke all on function public.is_active_team_member(uuid) from public, anon;
-revoke all on function public.is_team_leader(uuid) from public, anon;
-grant execute on function public.is_active_team_member(uuid) to authenticated;
-grant execute on function public.is_team_leader(uuid) to authenticated;
-
 create table public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 2 and 100),
@@ -94,6 +58,43 @@ create table public.team_members (
   primary key(team_id, user_id)
 );
 create index team_members_user_idx on public.team_members(user_id, status);
+
+create or replace function public.is_active_team_member(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $body$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = p_team_id
+      and tm.user_id = auth.uid()
+      and tm.status = 'active'
+  );
+$body$;
+
+create or replace function public.is_team_leader(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $body$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = p_team_id
+      and tm.user_id = auth.uid()
+      and tm.member_role = 'leader'
+      and tm.status = 'active'
+  );
+$body$;
+
+revoke all on function public.is_active_team_member(uuid) from public, anon;
+revoke all on function public.is_team_leader(uuid) from public, anon;
+grant execute on function public.is_active_team_member(uuid) to authenticated;
+grant execute on function public.is_team_leader(uuid) to authenticated;
+
 
 create table public.team_required_skills (
   id uuid primary key default gen_random_uuid(),
