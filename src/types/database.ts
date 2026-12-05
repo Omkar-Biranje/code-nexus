@@ -1203,7 +1203,7 @@ export type Database = {
         Args: {
           p_description: string
           p_goal: string
-          p_hackathon_id: string
+          p_hackathon_id: string | null
           p_max_members: number
           p_name: string
           p_required_skills: Json
