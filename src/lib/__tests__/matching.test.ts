@@ -14,8 +14,8 @@ describe('skill gap analysis', () => {
       [{ skill_name: 'Python', proficiency: 1 }, { skill_name: 'Figma', proficiency: 3 }],
     ])
     expect(result).toEqual([
-      { skillName: 'React', minimumProficiency: 3, importance: 'required', bestTeamProficiency: 4, covered: true, suggestedRoles: ['Frontend developer'] },
       { skillName: 'Python', minimumProficiency: 2, importance: 'required', bestTeamProficiency: 1, covered: false, suggestedRoles: ['AI developer'] },
+      { skillName: 'React', minimumProficiency: 3, importance: 'required', bestTeamProficiency: 4, covered: true, suggestedRoles: ['Frontend developer'] },
       { skillName: 'Figma', minimumProficiency: 2, importance: 'preferred', bestTeamProficiency: 3, covered: true, suggestedRoles: ['Designer'] },
     ])
   })
