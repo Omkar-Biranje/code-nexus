@@ -39,7 +39,9 @@ Deno.serve(async (request: Request) => {
 
   if (!supabaseUrl || !serviceRoleKey) return new Response('Server configuration is incomplete', { status: 500 })
   if (!accessToken || !phoneNumberId || !/^v\d+\.\d+$/.test(apiVersion)) {
-    return Response.json({ error: 'WhatsApp provider is not configured' }, { status: 503 })
+    // Keep the scheduled worker healthy while Meta onboarding is pending.
+    // No rows are claimed and no message is sent until provider secrets exist.
+    return Response.json({ ok: true, paused: true, reason: 'whatsapp_provider_not_configured' })
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
