@@ -76,11 +76,12 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Shared Supabase-backed task board with owners, priorities, due dates, statuses, comments and create/edit/delete workflows.
 - Persisted in-app notifications, read/unread management and Supabase Realtime subscription.
 - Database triggers for join requests, task assignment and task updates; hourly hackathon-deadline notification cron.
+- WhatsApp outbox migration was applied and verified at recorded version `20261205182151`. The three Edge Functions are Active and the one-minute cron receives HTTP 200 with `paused: true` because Meta provider secrets are not configured. No WhatsApp message has been sent.
 - Collaboration tables exist in staging with RLS enabled, including profiles, skills, teams, members, required skills, join requests, tasks, comments, notifications and preferences.
 - Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
 - Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
-- Latest branch head `fc7100fcbb5455ec52322ac9c71f23a8a20d94be` passed all three jobs in CI run `47551465854`: app tests/lint/TypeScript/build, fresh-database migrations/pgTAP and proxy security/build.
+- CI run `47553210816` passed all three jobs on `99de56b`, including Vitest, Deno unit tests/type checks, clean migrations/pgTAP and proxy security. A later run `47553493023` on the renamed WhatsApp migration has application and proxy jobs green; database job still running.
 
 ### Discovery and saved-opportunity foundation
 - Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
@@ -90,7 +91,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 
 ### Current previews
 - Discovery preview: https://code-nexus-staging-preview.onrender.com
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Last confirmed Live deploy is `6ff7994`; latest collaboration source awaits redeploy after CI.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Last confirmed Live deploy is `6ff7994`; latest collaboration source awaits redeploy after CI. Render auto-deploy did not start after the latest GitHub changes.
 - Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
 - Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard`, `/compare` and `/project-guides`.
 
@@ -99,8 +100,8 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 1. **Two-account E2E is pending.** The browser walkthrough must prove profile opt-in, find/match, team create/join, leader acceptance, task assignment/comments and live notification behavior with two separate authenticated users.
 2. **Render deep-route fallback is pending.** The current static-site deployment is live, but direct-route refresh is not verified until the rewrite is configured and tested.
 3. **Legacy staging migration-history reconciliation is pending.** The two new invite/matching migrations have been applied and aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
-4. **WhatsApp is not live.** Preference fields exist, but there is no connected WhatsApp provider, verified sender, verified phone/consent workflow, webhook or provider delivery callback. This requires an approved provider account and server-side credentials. Never use a fake bot.
-5. **WhatsApp remains disconnected.** No provider account, verified sender, token, webhook or approved template is configured; no outbound WhatsApp delivery is live. Beginner resource page is implemented and needs student usability review.
+4. **WhatsApp provider onboarding is pending.** The staging schema, consent/verification flow, webhook, dispatcher and cron are deployed. Meta WABA/registered sender, credentials, approved template and a real test recipient are still missing; the cron is safely paused and no WhatsApp message is live.
+5. **Render release preview is stale.** Auto-deploy did not run after branch changes; the current Live build is `6ff7994`, not the latest branch. Use Render Dashboard → Manual Deploy → Deploy latest commit, configure the SPA rewrite and run direct-route checks. Project Guides needs a student usability review.
 6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.
 
 ## 6. Work sequence to the deadline
@@ -109,7 +110,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Preserve the green discovery pipeline and current staging.
 - Keep all profile, matching, skill-gap, team and task code in the release branch.
 - Complete database/RLS/function review and fix issues found.
-- Collaboration branch CI and latest Render preview are now green/live.
+- Collaboration CI is green on SHA `99de56b`; the migration-filename validation run is still running. The latest collaboration source is not yet live on Render (last Live SHA `6ff7994`).
 
 ### Sunday 6 December — end-to-end student workflows
 - Configure Render SPA rewrite and check direct route refresh.
