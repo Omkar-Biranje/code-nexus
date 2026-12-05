@@ -11,6 +11,7 @@ import LoginPage from '../pages/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import OrganizerDashboardPage from '../pages/OrganizerDashboardPage'
 import ProfilePage from '../pages/ProfilePage'
+import NotificationsPage from '../pages/NotificationsPage'
 import ProjectWorkspacePage from '../pages/ProjectWorkspacePage'
 import SignupPage from '../pages/SignupPage'
 import TeamFinderPage from '../pages/TeamFinderPage'
@@ -28,6 +29,7 @@ function AppRoutes() {
         <Route element={<RequireAuth />}>
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
           <Route path="teams" element={<TeamFinderPage />} />
           <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
           <Route path="organizer" element={<OrganizerDashboardPage />} />
