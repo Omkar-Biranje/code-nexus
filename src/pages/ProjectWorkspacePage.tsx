@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound, Users, Sparkles } from 'lucide-react'
+import { analyseSkillGaps, type SkillGap } from '../lib/matching'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
 
@@ -9,6 +10,7 @@ type Member = Tables<'team_members'>
 type Profile = Tables<'student_profiles'>
 type Task = Tables<'project_tasks'>
 type Comment = Tables<'task_comments'>
+type JoinRequest = Tables<'team_join_requests'>
 type Status = 'todo' | 'in_progress' | 'blocked' | 'done'
 type Priority = 'low' | 'medium' | 'high' | 'urgent'
 
@@ -28,6 +30,9 @@ function ProjectWorkspacePage(){
   const [members,setMembers]=useState<Array<{member:Member;profile:Profile|null}>>([])
   const [tasks,setTasks]=useState<Task[]>([])
   const [comments,setComments]=useState<Comment[]>([])
+  const [joinRequests,setJoinRequests]=useState<Array<{request:JoinRequest;profile:Profile|null}>>([])
+  const [skillGaps,setSkillGaps]=useState<SkillGap[]>([])
+  const [hiddenSkillMembers,setHiddenSkillMembers]=useState(0)
   const [userId,setUserId]=useState('')
   const [selectedTask,setSelectedTask]=useState('')
   const [commentDraft,setCommentDraft]=useState('')
@@ -59,11 +64,13 @@ function ProjectWorkspacePage(){
     if(teamError){setError(teamError.message);setLoading(false);return}
     if(!teamRow){setError('This team does not exist or you do not have access to it.');setLoading(false);return}
 
-    const [memberRes,taskRes]=await Promise.all([
+    const [memberRes,taskRes,requirementsRes,requestsRes]=await Promise.all([
       supabase.from('team_members').select('*').eq('team_id',projectId).eq('status','active'),
       supabase.from('project_tasks').select('*').eq('team_id',projectId).order('position',{ascending:true}).order('created_at',{ascending:true}),
+      supabase.from('team_required_skills').select('*').eq('team_id',projectId),
+      supabase.from('team_join_requests').select('*').eq('team_id',projectId).eq('status','pending').order('created_at',{ascending:true}),
     ])
-    const failed=[memberRes,taskRes].find(item=>item.error)
+    const failed=[memberRes,taskRes,requirementsRes,requestsRes].find(item=>item.error)
     if(failed?.error){setError(failed.error.message);setLoading(false);return}
     const memberRows=memberRes.data??[]
     const memberIds=memberRows.map(member=>member.user_id)
@@ -71,6 +78,18 @@ function ProjectWorkspacePage(){
       ? await supabase.from('student_profiles').select('*').in('user_id',memberIds)
       : {data:[],error:null}
     if(profileRes.error){setError(profileRes.error.message);setLoading(false);return}
+    const [skillsRes,requestProfilesRes]=await Promise.all([
+      memberIds.length ? supabase.from('student_skills').select('*').in('user_id',memberIds) : Promise.resolve({data:[],error:null}),
+      (requestsRes.data??[]).length ? supabase.from('student_profiles').select('*').in('user_id',(requestsRes.data??[]).map(request=>request.applicant_id)) : Promise.resolve({data:[],error:null}),
+    ])
+    if(skillsRes.error||requestProfilesRes.error){setError(skillsRes.error?.message??requestProfilesRes.error?.message??'Unable to load team skill information.');setLoading(false);return}
+    const visibleSkills=skillsRes.data??[]
+    const discoverableMembers=(profileRes.data??[]).filter(profile=>profile.discoverable).map(profile=>profile.user_id)
+    const membersWithPrivateSkills=memberIds.filter(id=>!discoverableMembers.includes(id)&&id!==auth.user.id)
+    const calculatedGaps=analyseSkillGaps((requirementsRes.data??[]).map(row=>({skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred' as const:'required' as const,role_name:row.role_name})),memberIds.map(id=>visibleSkills.filter(skill=>skill.user_id===id).map(skill=>({skill_name:skill.skill_name,proficiency:skill.proficiency}))))
+    setSkillGaps(calculatedGaps)
+    setHiddenSkillMembers(membersWithPrivateSkills.length)
+    setJoinRequests((requestsRes.data??[]).map(request=>({request,profile:(requestProfilesRes.data??[]).find(profile=>profile.user_id===request.applicant_id)??null})))
     setTeam(teamRow)
     setMembers(memberRows.map(member=>({member,profile:(profileRes.data??[]).find(profile=>profile.user_id===member.user_id)??null})))
     setTasks(taskRes.data??[])
@@ -108,6 +127,15 @@ function ProjectWorkspacePage(){
     return Math.round(tasks.filter(task=>task.status==='done').length/tasks.length*100)
   },[tasks])
   const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks])
+
+  async function reviewJoinRequest(requestId:string,accept:boolean){
+    if(!supabase)return
+    setBusy(true);setError('');setNotice('')
+    const {error:reviewError}=await supabase.rpc('respond_to_team_join_request',{p_request_id:requestId,p_accept:accept})
+    if(reviewError)setError(reviewError.message)
+    else{setNotice(accept?'Student added to the team.':'Join request declined.');await load()}
+    setBusy(false)
+  }
 
   async function createTask(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
@@ -158,6 +186,18 @@ function ProjectWorkspacePage(){
     </div>
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     {notice?<div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
+    <div className="mt-7 grid gap-5 xl:grid-cols-2">
+      <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+        <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Team skill-gap analysis</h2></div>
+        <p className="mt-1 text-xs leading-5 text-[#65738B]">Coverage uses member skills visible to this team. Private profiles are not treated as missing skills.</p>
+        {skillGaps.length ? <div className="mt-4 space-y-3">{skillGaps.map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F9FC] p-3"><div><p className="text-sm font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#65738B]">Needs level {gap.minimumProficiency}/5 · {gap.importance}{gap.suggestedRoles.length ? ' · '+gap.suggestedRoles.join(', ') : ''}</p></div><span className={gap.covered?'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800'}>{gap.bestTeamProficiency===null?'Unknown':gap.covered?'Covered '+gap.bestTeamProficiency+'/5':'Gap '+gap.bestTeamProficiency+'/5'}</span></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No required skills have been added to this team.</p>}
+        {hiddenSkillMembers>0 ? <p className="mt-3 text-xs text-[#8995A9]">{hiddenSkillMembers} member profiles have not shared their skills; those skills are excluded from coverage.</p> : null}
+      </section>
+      <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+        <div className="flex items-center gap-2"><Users className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Join requests</h2><span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs font-semibold text-[#4263EB]">{joinRequests.length}</span></div>
+        {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,true)} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Accept</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
+      </section>
+    </div>
     <div className="mt-7 grid gap-4 sm:grid-cols-3">
       <Stat label="Task completion" value={`${progress}%`} detail={`${tasks.filter(t=>t.status==='done').length} of ${tasks.length} complete`}/>
       <Stat label="Team members" value={String(members.length)} detail={`${team.max_members} maximum seats`}/>
