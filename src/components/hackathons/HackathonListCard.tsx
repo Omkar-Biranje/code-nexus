@@ -12,6 +12,7 @@ import {
   isSafeExternalHttpUrl,
 } from '../../lib/hackathonFormat'
 import { isRegistrationClosedForDisplay } from '../../lib/hackathonValidation'
+import HackathonActions from './HackathonActions'
 
 interface HackathonListCardProps {
   hackathon: HackathonRecord
