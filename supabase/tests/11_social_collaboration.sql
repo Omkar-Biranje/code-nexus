@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(44);
+select plan(47);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -56,5 +56,8 @@ select has_function('public','enqueue_whatsapp_notification','WhatsApp enqueue t
 select ok(not has_function_privilege('authenticated','public.enqueue_whatsapp_notification()','execute'),'authenticated users cannot execute WhatsApp enqueue function');
 select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='user_notifications' and t.tgname='user_notifications_enqueue_whatsapp' and not t.tgisinternal),'in-app notification inserts enqueue eligible WhatsApp messages');
 select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='notification_preferences_whatsapp_phone_uidx'),'one active account per WhatsApp number is enforced');
+select has_function('public','guard_whatsapp_preference_changes','WhatsApp verification fields have a database guard');
+select ok(not has_function_privilege('authenticated','public.guard_whatsapp_preference_changes()','execute'),'users cannot call the WhatsApp preference guard directly');
+select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='notification_preferences' and t.tgname='notification_preferences_guard_whatsapp' and not t.tgisinternal),'WhatsApp consent and verification fields are server-managed');
 select * from finish();
 rollback;
