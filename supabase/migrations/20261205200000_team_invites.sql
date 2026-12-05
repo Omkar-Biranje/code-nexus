@@ -1,6 +1,26 @@
 -- Secure invitation delivery and acceptance for discoverable teammates.
 begin;
 
+-- Use a SECURITY DEFINER membership predicate so the team_projects policy
+-- does not recurse through team_members row-level policies.
+create or replace function public.is_team_visible_member(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $body$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = p_team_id
+      and tm.user_id = auth.uid()
+      and tm.status in ('active', 'invited')
+  );
+$body$;
+
+revoke all on function public.is_team_visible_member(uuid) from public, anon;
+grant execute on function public.is_team_visible_member(uuid) to authenticated;
+
 -- Invitees may view only the team record to which they have a pending invite.
 drop policy if exists team_projects_read_discoverable_or_member on public.team_projects;
 create policy team_projects_read_discoverable_or_member on public.team_projects
@@ -9,12 +29,7 @@ using (
   visibility = 'discoverable'
   or created_by = (select auth.uid())
   or public.is_active_team_member(id)
-  or exists (
-    select 1 from public.team_members tm
-    where tm.team_id = team_projects.id
-      and tm.user_id = (select auth.uid())
-      and tm.status = 'invited'
-  )
+  or public.is_team_visible_member(id)
 );
 
 -- The invitee may accept or decline only their own outstanding invitation.
