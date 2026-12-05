@@ -76,8 +76,9 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Shared Supabase-backed task board with owners, priorities, due dates, statuses, comments and create/edit/delete workflows.
 - Persisted in-app notifications, read/unread management and Supabase Realtime subscription.
 - Database triggers for join requests, task assignment and task updates; hourly hackathon-deadline notification cron.
-- New collaboration schema tables exist in staging with RLS enabled. The table set includes profiles, skills, teams, members, required skills, join requests, project tasks, task comments, user notifications and notification preferences.
-- Privileged helper/trigger functions were audited for fixed search paths and execute grants; private table policies were inspected.
+- Collaboration tables exist in staging with RLS enabled, including profiles, skills, teams, members, required skills, join requests, tasks, comments, notifications and preferences.
+- Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
+- Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
 - CI run `47550860546` passed all three jobs on `edc07c6`: app tests/lint/TypeScript/build, fresh-database migrations/pgTAP and proxy security/build. Migration filename alignment commits require final CI.
 
