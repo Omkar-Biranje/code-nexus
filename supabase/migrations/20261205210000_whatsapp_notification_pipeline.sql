@@ -63,6 +63,48 @@ grant all on table public.whatsapp_link_codes to service_role;
 grant all on table public.whatsapp_notification_outbox to service_role;
 grant all on table public.whatsapp_webhook_receipts to service_role;
 
+create or replace function public.guard_whatsapp_preference_changes()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $body$
+begin
+  if coalesce(auth.role(),'') = 'service_role'
+     or public.is_admin(auth.uid()) then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.whatsapp_enabled is true
+       or new.whatsapp_phone is not null
+       or new.whatsapp_verified_at is not null
+       or new.whatsapp_opted_in_at is not null
+       or new.whatsapp_opted_out_at is not null then
+      raise exception 'WhatsApp consent and verification must be managed through the secure linking flow';
+    end if;
+    return new;
+  end if;
+
+  if new.whatsapp_enabled is distinct from old.whatsapp_enabled
+     or new.whatsapp_phone is distinct from old.whatsapp_phone
+     or new.whatsapp_verified_at is distinct from old.whatsapp_verified_at
+     or new.whatsapp_opted_in_at is distinct from old.whatsapp_opted_in_at
+     or new.whatsapp_opted_out_at is distinct from old.whatsapp_opted_out_at then
+    raise exception 'WhatsApp phone, consent and verification fields are server-managed';
+  end if;
+
+  return new;
+end;
+$body$;
+
+revoke all on function public.guard_whatsapp_preference_changes() from public,anon,authenticated;
+
+drop trigger if exists notification_preferences_guard_whatsapp on public.notification_preferences;
+create trigger notification_preferences_guard_whatsapp
+before insert or update on public.notification_preferences
+for each row execute function public.guard_whatsapp_preference_changes();
+
 create or replace function public.enqueue_whatsapp_notification()
 returns trigger
 language plpgsql
