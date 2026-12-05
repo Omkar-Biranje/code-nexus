@@ -88,10 +88,12 @@ select ok(not exists(select 1 from cron.job where jobname='code-nexus-whatsapp-o
 -- Exercise the real auth.users trigger inside this rollback-only test
 -- transaction; no shared staging user or fake user is ever created.
 select lives_ok(
-  $insert into auth.users(id,email,raw_user_meta_data)
+  $auth_insert$
+    insert into auth.users(id,email,raw_user_meta_data)
     select id, 'code-nexus-auth-bootstrap-test@example.invalid',
       jsonb_build_object('full_name','Code Nexus Test Student','college','Test College','branch','CSE')
-    from test_auth_signup_user$,
+    from test_auth_signup_user
+  $auth_insert$,
   'a new Auth user can be inserted while the profile bootstrap trigger runs'
 );
 select is(
