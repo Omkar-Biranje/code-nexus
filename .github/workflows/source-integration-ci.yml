@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - automation/brabble-source-adapter
+      - feature/team-matching-collaboration
   pull_request:
     branches:
       - integration/phase5-code-nexus
