@@ -111,6 +111,7 @@ function ProfilePage() {
       skills.length > 0,
       profile.interests.length > 0,
       profile.preferred_roles.length > 0,
+      availabilitySlots(profile.availability).length > 0,
     ]
     return Math.round((fields.filter(Boolean).length / fields.length) * 100)
   }, [profile, skills.length])
@@ -133,6 +134,7 @@ function ProfilePage() {
         bio: profile.bio?.trim() || null,
         interests: profile.interests,
         preferred_roles: profile.preferred_roles,
+        availability: profile.availability,
         experience_level: profile.experience_level,
         discoverable: profile.discoverable,
         github_url: profile.github_url?.trim() || null,
@@ -241,6 +243,7 @@ function ProfilePage() {
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
               <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={profile.interests.join(', ')} onChange={e => updateProfile('interests', splitList(e.target.value))} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
               <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={profile.preferred_roles.join(', ')} onChange={e => updateProfile('preferred_roles', splitList(e.target.value))} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilitySlots(profile.availability).join(', ')} onChange={e => updateProfile('availability', { slots: splitList(e.target.value) })} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
             </div>
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
             <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
@@ -274,6 +277,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function splitList(value: string): string[] {
   return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))].slice(0, 20)
+}
+
+function availabilitySlots(value: StudentProfile['availability']): string[] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
+  const slots = value.slots
+  return Array.isArray(slots) ? slots.filter((item): item is string => typeof item === 'string') : []
 }
 
 export default ProfilePage
