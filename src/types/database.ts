@@ -1111,6 +1111,7 @@ export type Database = {
           actor_id: string | null
           body: string
           created_at: string
+          dedupe_key: string | null
           id: string
           notification_type: string
           payload: NonNullable<Json>
@@ -1124,6 +1125,7 @@ export type Database = {
           actor_id?: string | null
           body?: string
           created_at?: string
+          dedupe_key?: string | null
           id?: string
           notification_type: string
           payload?: NonNullable<Json>
@@ -1136,6 +1138,7 @@ export type Database = {
           actor_id?: string | null
           body?: string
           created_at?: string
+          dedupe_key?: string | null
           id?: string
           notification_type?: string
           payload?: NonNullable<Json>
@@ -1199,11 +1202,15 @@ export type Database = {
         Args: { p_lease_seconds?: number; p_source_id: string }
         Returns: Json
       }
+      create_hackathon_deadline_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       create_team_with_requirements: {
         Args: {
           p_description: string
           p_goal: string
-          p_hackathon_id: string | null
+          p_hackathon_id: string
           p_max_members: number
           p_name: string
           p_required_skills: Json
@@ -1255,6 +1262,14 @@ export type Database = {
       }
       respond_to_team_join_request: {
         Args: { p_accept: boolean; p_request_id: string }
+        Returns: boolean
+      }
+      transfer_team_leadership: {
+        Args: { p_new_leader: string; p_team_id: string }
+        Returns: boolean
+      }
+      update_team_member_role: {
+        Args: { p_role: string; p_team_id: string; p_user_id: string }
         Returns: boolean
       }
     }
