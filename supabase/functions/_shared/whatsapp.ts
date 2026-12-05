@@ -48,9 +48,12 @@ export function getCorsHeaders(request: Request, allowedOrigins: string[]): Head
 }
 
 export function getAllowedOrigins(): string[] {
-  return (Deno.env.get('CORS_ALLOWED_ORIGINS') ?? 'https://code-nexus-collaboration-preview.onrender.com,https://code-nexus-staging-preview.onrender.com')
-    .split(',')
-    .map((origin) => origin.trim())
+  const defaults = [
+    'https://code-nexus-collaboration-preview.onrender.com',
+    'https://code-nexus-staging-preview.onrender.com',
+  ]
+  const configured = (Deno.env.get('CORS_ALLOWED_ORIGINS') ?? '').split(',')
+  return [...new Set([...defaults, ...configured.map((origin) => origin.trim())])]
     .filter((origin) => {
       try {
         const parsed = new URL(origin)
