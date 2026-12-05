@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, Github, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables, TablesInsert } from '../types/database'
 
