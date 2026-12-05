@@ -143,7 +143,7 @@ export function matchCandidates(
       score: denominator > 0 ? Math.round((numerator / denominator) * 100) : 0,
       factors,
       explanations,
-      contributingFactors: explanations.length,
+      contributingFactors: [factors.skillFit, factors.interestFit, factors.availabilityFit, factors.roleFit].filter(value => value !== null).length,
     }
   }).sort((a, b) => b.score - a.score || a.candidate.display_name.localeCompare(b.candidate.display_name))
 }
