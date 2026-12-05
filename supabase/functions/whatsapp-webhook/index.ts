@@ -390,6 +390,7 @@ async function sendTextReply(to: string, message: string): Promise<void> {
   if (!response.ok) {
     // Do not expose provider responses or tokens to webhook callers.
     await response.body?.cancel()
+    throw new Error('whatsapp_reply_delivery_failed')
   }
 }
 
