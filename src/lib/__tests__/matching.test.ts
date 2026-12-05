@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { analyseSkillGaps, matchCandidates, type MatchCandidate, type TeamSkillRequirement } from '../matching'
+
+const requirements: TeamSkillRequirement[] = [
+  { skill_name: 'React', min_proficiency: 3, importance: 'required', role_name: 'Frontend developer' },
+  { skill_name: 'Python', min_proficiency: 2, importance: 'required', role_name: 'AI developer' },
+  { skill_name: 'Figma', min_proficiency: 2, importance: 'preferred', role_name: 'Designer' },
+]
+
+describe('skill gap analysis', () => {
+  it('reports uncovered and under-covered requirements with the best known proficiency', () => {
+    const result = analyseSkillGaps(requirements, [
+      [{ skill_name: 'React', proficiency: 4 }],
+      [{ skill_name: 'Python', proficiency: 1 }, { skill_name: 'Figma', proficiency: 3 }],
+    ])
+
+    expect(result).toEqual([
+      { skillName: 'React', minimumProficiency: 3, importance: 'required', bestTeamProficiency: 4, covered: true, suggestedRoles: ['Frontend developer'] },
+      { skillName: 'Python', minimumProficiency: 2, importance: 'required', bestTeamProficiency: 1, covered: false, suggestedRoles: ['AI developer'] },
+      { skillName: 'Figma', minimumProficiency: 2, importance: 'preferred', bestTeamProficiency: 3, covered: true, suggestedRoles: ['Designer'] },
+    ])
+  })
+
+  it('marks unknown skills as uncovered rather than pretending the team has them', () => {
+    const result = analyseSkillGaps(requirements, [])
+    expect(result.every(item => item.bestTeamProficiency === null && !item.covered)).toBe(true)
+  })
+
+  it('merges duplicate skill requirements and preserves the stronger threshold', () => {
+    const result = analyseSkillGaps([
+      ...requirements,
+      { skill_name: 'react', min_proficiency: 5, importance: 'preferred', role_name: 'UI engineer' },
+    ], [[{ skill_name: 'React', proficiency: 4 }]])
+
+    expect(result[0].minimumProficiency).toBe(5)
+    expect(result[0].importance).toBe('required')
+    expect(result[0].suggestedRoles).toEqual(['Frontend developer'])
+  })
+})
+
+describe('explainable teammate matching', () => {
+  it('uses skill fit and returns a breakdown rather than only a score', () => {
+    const candidate: MatchCandidate = {
+      user_id: 'student-1',
+      display_name: 'A Student',
+      preferred_roles: ['Frontend developer'],
+      skills: [{ skill_name: 'React', proficiency: 4 }, { skill_name: 'Figma', proficiency: 2 }],
+      interests: ['AI', 'Accessibility'],
+      availability: { weekdays: ['evenings'] },
+    }
+    const result = matchCandidates([candidate], requirements, {
+      interests: ['AI', 'Accessibility'],
+      availability: { weekdays: ['evenings'] },
+    })[0]
+
+    expect(result.score).toBeGreaterThan(0)
+    expect(result.factors.skillFit).not.toBeNull()
+    expect(result.factors.interestFit).toBe(1)
+    expect(result.factors.availabilityFit).toBe(1)
+    expect(result.factors.roleFit).toBe(1)
+    expect(result.explanations.length).toBe(4)
+  })
+
+  it('excludes unknown factors and re-normalizes the remaining weights', () => {
+    const candidate: MatchCandidate = {
+      user_id: 'student-2',
+      display_name: 'B Student',
+      skills: [{ skill_name: 'React', proficiency: 3 }],
+    }
+    const result = matchCandidates([candidate], requirements)[0]
+
+    expect(result.factors.skillFit).not.toBeNull()
+    expect(result.factors.interestFit).toBeNull()
+    expect(result.factors.availabilityFit).toBeNull()
+    expect(result.factors.roleFit).toBeNull()
+    expect(result.score).toBe(100)
+    expect(result.explanations).toHaveLength(1)
+  })
+
+  it('does not penalize missing dimensions when no useful values exist', () => {
+    const candidate: MatchCandidate = { user_id: 'student-3', display_name: 'New learner' }
+    const result = matchCandidates([candidate], [], undefined)[0]
+    expect(result.score).toBe(0)
+    expect(result.contributingFactors).toBe(1)
+    expect(result.explanations[0]).toContain('Not enough')
+  })
+
+  it('matches case-insensitively and sorts candidates deterministically', () => {
+    const candidates: MatchCandidate[] = [
+      { user_id: '2', display_name: 'Zara', skills: [{ skill_name: 'react', proficiency: 2 }] },
+      { user_id: '1', display_name: 'Amir', skills: [{ skill_name: 'REACT', proficiency: 3 }] },
+    ]
+    const result = matchCandidates(candidates, [requirements[0]])
+    expect(result.map(item => item.candidate.display_name)).toEqual(['Amir', 'Zara'])
+  })
+})
