@@ -153,3 +153,26 @@ Fix now committed on the feature branch:
 **Status:** code is committed; GitHub Actions validation for the latest slug-collision fix is queued. The Supabase staging `ingest-events`/refresh runtime has not yet been redeployed with this code. Keep the staging configuration unchanged until CI passes; then deploy the updated ingest/refresh function bundle and confirm the two records no longer fail.
 
 Latest fix commit: `57a849978c310e58ee6c3e09fdb322865563f7a7`.
+
+
+## Release deadline and latest slug-collision validation — 5 December 2026
+
+The release target is **Tuesday, 8 December 2026**. The agreed release scope is a student-facing discovery MVP; do not claim the full long-term platform is complete. See `docs/LAUNCH_PLAN_2026-12-08.md` for the daily schedule, release gates and explicit deferrals.
+
+### Slug-collision fix — CI passed
+
+- Live failures were caused by the unique `hackathons.slug` constraint: different events named “Code for Change” and “BeachHack Season 8” collided with existing event slugs.
+- Existing slug lookup now includes both external and hosted records, while external matching excludes hosted events so distinct hosted events are never deduplicated as source imports.
+- New external events receive a stable source-name/source-record suffix only when the title slug is already occupied. Existing slugs are preserved.
+- After each successful create, the in-memory identity cache now records the actual inserted slug and `event_origin='external'`, preventing two same-title events in a single incoming batch from reusing the same suffix.
+- Regression tests cover collision with an existing hosted event and two different same-title events in the same discovery batch.
+- CI passed all three jobs on runtime-code commit `cf8d05e377b6d14a00b826f5aa8be9f0a5796c0b`: application, edge/database (including fresh migrations and pgTAP), and pinned-egress proxy.
+- The latest documentation/VS Code task commits have their own CI run in progress; application job passed, edge/database and proxy jobs were still running at last check.
+- **Not yet deployed:** Supabase staging `ingest-events` and `refresh-events` still need the tested collision-handling bundle deployed, followed by a staging refresh confirming the two affected rows insert successfully and later refreshes do not duplicate them.
+
+### VS Code deadline support
+
+- Added `.vscode/tasks.json` with a single sequential **Code Nexus: Release checks** task (audit → lint → tests → production build), plus dev-server and preview tasks.
+- Added `docs/LAUNCH_PLAN_2026-12-08.md` with must-pass scope, daily tasks and production-release gates.
+- The current repo also contains placeholder routes for Dashboard, Compare, Team Finder, Project Workspace, Organizer Dashboard and Admin Dashboard. The existing database has `saved_hackathons` and organizer tables, but no student-profile/team-post tables. These need a time-boxed MVP treatment or must be clearly deferred/hidden for the launch; do not present placeholders as completed features.
+- Immediate priority: deploy the passed slug fix to staging, then complete saved-hackathon dashboard and comparison, verify auth/RLS, complete UI QA, and deploy the frontend by Monday with Tuesday reserved for final smoke tests.
