@@ -82,9 +82,9 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Skill-gap analysis is implemented and unit-tested; missing skill data is not treated as proven coverage.
 - Shared team tasks and comments persist in Supabase; workspace supports assignment, priority, due date, status, create/edit/delete workflows. Delete controls are restricted to team leaders/task creators.
 - In-app Notifications page reads/writes persisted notification rows and subscribes to Supabase Realtime. Database triggers generate team/task notifications; hourly hackathon deadline reminders are scheduled.
-- Matching/skill-gap tests and fresh-database migration/pgTAP tests are included.
-- Latest collaboration head: `feature/team-matching-collaboration`, commit `6ff7994ea6af86e6305a9e57e5621612c6e7dd66`.
-- Latest GitHub Actions run `47548875589` passed all three jobs: application tests/lint/build, Edge Function + fresh database migration/pgTAP checks, and pinned-egress proxy security/build checks.
+- Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
+- `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
+- GitHub Actions run `47550860546` passed all three jobs on commit `edc07c6`: app tests/lint/TypeScript/production build, fresh-database migrations + pgTAP, and pinned-egress proxy security/build. A final CI run is still required after migration filename alignment commits.
 
 ### Staging database and security
 - Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each.
