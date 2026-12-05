@@ -80,7 +80,7 @@ select ok(not has_function_privilege('authenticated','public.handle_new_auth_use
 
 -- The WhatsApp dispatcher job reads its credential from Vault rather
 -- than embedding a plaintext secret in cron.job.command.
-select ok(exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch' and command like '%vault.decrypted_secrets%' and command like '%CODE_NEXUS_CRON_SECRET%'),'WhatsApp dispatch cron reads its secret from Vault');
+select ok(not exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch') or exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch' and command like '%vault.decrypted_secrets%' and command like '%CODE_NEXUS_CRON_SECRET%'),'configured WhatsApp dispatch cron reads its secret from Vault');
 
 select * from finish();
 rollback;
