@@ -64,20 +64,18 @@ function TeamFinderPage() {
     const id = auth.user.id
     setUserId(id)
 
-    const [profileRes, teamRes, studentsRes, eventsRes] = await Promise.all([
-      supabase.from('student_profiles').select('*').eq('user_id', id).maybeSingle(),
+    const [teamRes, studentsRes, eventsRes] = await Promise.all([
       supabase.from('team_projects').select('*').eq('visibility','discoverable').in('status',['recruiting','active']).order('created_at',{ascending:false}),
       supabase.from('student_profiles').select('*').eq('discoverable',true).neq('user_id',id).order('updated_at',{ascending:false}).limit(60),
       supabase.from('hackathons').select('id,title').eq('publication_status','published').order('registration_deadline',{ascending:true}).limit(100),
     ])
-    const failed = [profileRes,teamRes,studentsRes,eventsRes].find(item => item.error)
+    const failed = [teamRes,studentsRes,eventsRes].find(item => item.error)
     if (failed?.error) {
       setError(failed.error.message)
       setLoading(false)
       return
     }
 
-    const profile = profileRes.data
     setHackathons(eventsRes.data ?? [])
 
     const teamRows = teamRes.data ?? []
