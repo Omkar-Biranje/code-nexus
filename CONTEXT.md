@@ -161,3 +161,15 @@ This section is authoritative and supersedes the historical deployment/status st
 - Feature-branch fix: load existing slugs across external and hosted events; exclude hosted rows from external deduplication; when creating a distinct new event whose base title slug is already used, append a deterministic source-name/source-record suffix. Existing slugs remain unchanged.
 - Added regression coverage for an external listing whose title slug is already owned by a CODE NEXUS-hosted event.
 - Latest code commit: `57a849978c310e58ee6c3e09fdb322865563f7a7`. GitHub Actions validation for this revision is queued. Do not redeploy the staging ingest/refresh functions until CI passes; production remains untouched.
+
+
+## Hard launch deadline — 8 December 2026 (updated 5 December)
+
+- User deadline: complete and deploy the whole site by Tuesday, 8 December 2026. Work is now time-boxed to a student-facing MVP; do not expand scope for non-essential features.
+- Release plan: `docs/LAUNCH_PLAN_2026-12-08.md`. VS Code workflow tasks: `.vscode/tasks.json` (Terminal → Run Task → Code Nexus: Release checks).
+- Repo inspection showed Home, Explore, Hackathon Details, Login and Signup pages are implemented. Dashboard, Compare, Team Finder, Project Workspace, Organizer Dashboard and Admin Dashboard currently render placeholders. Supabase has a `saved_hackathons` table and organizer tables, but no student-profile/team-post tables.
+- Discovery: live staging verified 16 new Brabble rows on 4 Dec and 19 on 5 Dec, followed by later refreshes updating without duplicate inserts. 5 Dec Brabble run: discovered 426, created 19, updated 344, routed 61 to review, failed 2 due to slug uniqueness collisions.
+- Slug fix on feature branch: loads all existing slugs including hosted events, excludes hosted rows from external duplicate matching, adds stable source-specific suffixes only for occupied slugs, and updates the in-memory identity cache after create. Regression coverage tests hosted slug conflict and same-title events in one discovery batch.
+- CI passed all 3 jobs on code commit `cf8d05e377b6d14a00b826f5aa8be9f0a5796c0b`. The latest docs/task commits trigger a further run; check it before production.
+- The slug fix has **not yet been deployed to staging**. Next: deploy `ingest-events` and `refresh-events` to staging with all imported/shared dependencies, rerun Brabble, confirm the two previous failures no longer fail and refresh is idempotent. Production remains untouched.
+- Daily priority: 5 Dec stabilize discovery; 6 Dec implement saved-hackathon dashboard + compare and clean navigation; 7 Dec staging/production release candidate, auth/RLS/security QA and frontend deploy; 8 Dec final public URL smoke tests and demo. Team profiles, advanced matching, full project workspace, organizer/admin tooling are deferred unless already usable.
