@@ -76,8 +76,11 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Compare works for up to three real published hackathons; its selection is browser-local, not cross-device.
 - Student profile and skill editing is implemented against Supabase.
 - Team discovery/creation, required skills, join requests, leader/member actions and explainable rules-based matching are implemented in the collaboration branch.
+- Teammate matching ranks opted-in students against recruiting teams led by the signed-in user, excludes existing/invited members and supports sending invitations.
+- Invitees have an Invitations tab and can accept or decline using an authenticated, capacity-locked RPC; invitation and response notifications are persisted.
+- Student and team profiles store explicit interest tags and availability. Empty/unknown preferences are excluded from match scoring; explicit conflicts remain scoreable.
 - Skill-gap analysis is implemented and unit-tested; missing skill data is not treated as proven coverage.
-- Shared team tasks and comments persist in Supabase; workspace supports assignment, priority, due date and status workflows.
+- Shared team tasks and comments persist in Supabase; workspace supports assignment, priority, due date, status, create/edit/delete workflows. Delete controls are restricted to team leaders/task creators.
 - In-app Notifications page reads/writes persisted notification rows and subscribes to Supabase Realtime. Database triggers generate team/task notifications; hourly hackathon deadline reminders are scheduled.
 - Matching/skill-gap tests and fresh-database migration/pgTAP tests are included.
 - Latest collaboration head: `feature/team-matching-collaboration`, commit `6ff7994ea6af86e6305a9e57e5621612c6e7dd66`.
