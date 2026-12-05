@@ -154,3 +154,10 @@ This section is authoritative and supersedes the historical deployment/status st
 - The 2026-12-05 11:00 UTC Brabble run discovered 426 source rows, created 19, updated 344, routed 61 to review and encountered 2 record-processing errors. Subsequent runs have repeated the same two errors while updating existing records. The affected source IDs are `mlh-code-for-change-a8` (Code for Change) and `unstop-1759192` (BeachHack Season 8); their discovery rows have no linked hackathon. Exact underlying error remains unresolved; Brabble run status therefore remains failed/degraded and its lastSuccessfulSyncAt timestamp is stale.
 - Last inspected staging inventory: Brabble 459 rows (368 published, 53 draft, 38 archived); Hackalendar 12 (8 published, 4 archived). Production remains untouched.
 - Immediate next task: identify the underlying persistence failure for the two Brabble records and fix or explicitly quarantine them so the rest of the source run can be reported accurately. Then verify the next hourly run health, direct registration-link quality and frontend display.
+
+## Brabble slug-collision defect identified — 2026-12-05
+
+- The recurring Brabble failures were traced to the global unique `hackathons.slug` constraint: incoming “Code for Change” conflicts with another event's `code-for-change` slug; incoming “BeachHack Season 8” conflicts with another event's `beachhack-season-8` slug. Their source IDs/organizers/official URLs differ, so these are distinct events and should not be merged.
+- Feature-branch fix: load existing slugs across external and hosted events; exclude hosted rows from external deduplication; when creating a distinct new event whose base title slug is already used, append a deterministic source-name/source-record suffix. Existing slugs remain unchanged.
+- Added regression coverage for an external listing whose title slug is already owned by a CODE NEXUS-hosted event.
+- Latest code commit: `57a849978c310e58ee6c3e09fdb322865563f7a7`. GitHub Actions validation for this revision is queued. Do not redeploy the staging ingest/refresh functions until CI passes; production remains untouched.
