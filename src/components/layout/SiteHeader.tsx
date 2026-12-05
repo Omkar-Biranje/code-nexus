@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
-import { Menu, Network, X } from 'lucide-react'
+import { Menu, Network, UserRound, X } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
 import { getSupabaseClient } from '../../lib/supabase'
 
@@ -60,6 +60,9 @@ function SiteHeader() {
       <>
         <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', base || 'px-3 py-2')}>
           Dashboard
+        </Link>
+        <Link to="/profile" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>
+          <UserRound className="h-4 w-4" aria-hidden="true" /> Profile
         </Link>
         <button type="button" onClick={() => void signOut()} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#172033]'}>
           Sign out
