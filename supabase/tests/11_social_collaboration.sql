@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(60);
+select plan(61);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -77,6 +77,10 @@ select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid j
 select has_function('public','handle_new_auth_user_profile','auth user profile bootstrap trigger function exists');
 select ok(not has_function_privilege('anon','public.handle_new_auth_user_profile()','execute'),'anonymous users cannot execute the auth profile bootstrap function');
 select ok(not has_function_privilege('authenticated','public.handle_new_auth_user_profile()','execute'),'signed-in users cannot execute the auth profile bootstrap function');
+
+-- The WhatsApp dispatcher job reads its credential from Vault rather
+-- than embedding a plaintext secret in cron.job.command.
+select ok(exists(select 1 from cron.job where jobname='code-nexus-whatsapp-outbox-dispatch' and command like '%vault.decrypted_secrets%' and command like '%CODE_NEXUS_CRON_SECRET%'),'WhatsApp dispatch cron reads its secret from Vault');
 
 select * from finish();
 rollback;
