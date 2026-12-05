@@ -176,3 +176,32 @@ The release target is **Tuesday, 8 December 2026**. The agreed release scope is 
 - Added `docs/LAUNCH_PLAN_2026-12-08.md` with must-pass scope, daily tasks and production-release gates.
 - The current repo also contains placeholder routes for Dashboard, Compare, Team Finder, Project Workspace, Organizer Dashboard and Admin Dashboard. The existing database has `saved_hackathons` and organizer tables, but no student-profile/team-post tables. These need a time-boxed MVP treatment or must be clearly deferred/hidden for the launch; do not present placeholders as completed features.
 - Immediate priority: deploy the passed slug fix to staging, then complete saved-hackathon dashboard and comparison, verify auth/RLS, complete UI QA, and deploy the frontend by Monday with Tuesday reserved for final smoke tests.
+
+
+## 5 December late-session release update
+
+### Saved opportunities and comparison MVP
+- Added `fetchSavedHackathons`, `getHackathonSavedState` and `setHackathonSaved` to `src/lib/hackathons.ts`, using the existing `saved_hackathons` table and owner-only RLS. No schema migration was needed.
+- Added Save/unsave and Compare actions to hackathon cards and detail pages.
+- Replaced the Dashboard placeholder with an account-backed saved-hackathon list, real empty/error/loading states and refresh.
+- Replaced Compare placeholder with a side-by-side comparison of up to three current published records. Compared IDs are stored locally in the browser; the actual event data is always fetched from Supabase.
+- Main header now offers Compare instead of linking the unfinished Team Finder. Team Finder and Project Workspace/Organizer Dashboard explicitly say “coming next”; Admin Dashboard is a restricted preview. These routes are deferred from the Tuesday MVP.
+
+### Frontend deployment preparation
+- Added `vercel.json` with Vite build command, `dist` output and SPA deep-link rewrite.
+- Required frontend environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` only. Do not add service-role, source API, cron or egress proxy secrets to Vercel/frontend.
+- Vercel integration is not yet connected in this ChatGPT session; connect it to speed up the frontend deployment workflow, or deploy from the Vercel dashboard/CLI.
+ 
+### Latest CI and staging validation
+- Full green GitHub Actions run [#47540899551](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47540899551) on the saved-dashboard/compare code: all 3 jobs succeeded.
+- CI executed 83 Vitest tests and 7 Apps Script discovery tests (90 total), ESLint and production build; Deno Edge Function checks/tests; fresh DB migrations and pgTAP; pinned-egress proxy security tests/build.
+- Staging functions now: `ingest-events` v17, `refresh-events` v16, `enrich-events` v19.
+- Targeted Brabble staging rerun request ID 1260 succeeded: 425 discovered, 0 created, 364 updated, zero record errors. Both previous slug-collision records remain `imported` and linked; each has exactly one hackathon row. Brabble successful-sync timestamp advanced to `2026-12-05T16:16:09.736Z`.
+- Production Supabase and public frontend remain unchanged/not deployed.
+
+### Immediate release blockers
+1. Connect Vercel or confirm an existing free frontend host/project; configure the two public Vite environment variables; deploy and test deep links.
+2. Owner must commit/push their local `package-lock.json` security fix (after reviewing `git diff -- package-lock.json`); it remains a local modification and is not included in branch CI.
+3. Pull latest branch into VS Code, preserve the local lockfile change, and run the VS Code Release checks task.
+4. Browser-test signup/login, save/unsave, Dashboard, Compare, mobile Explore/detail and refresh/deep links.
+5. Apply only reviewed production migrations/functions and deploy production after staging/CI/release checks. Production remains untouched.
