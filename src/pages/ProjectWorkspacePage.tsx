@@ -38,6 +38,7 @@ function ProjectWorkspacePage(){
   const [selectedTask,setSelectedTask]=useState('')
   const [commentDraft,setCommentDraft]=useState('')
   const [taskDraft,setTaskDraft]=useState(blankTask)
+  const [editingTaskId,setEditingTaskId]=useState('')
   const [createOpen,setCreateOpen]=useState(false)
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState(false)
@@ -199,13 +200,40 @@ function ProjectWorkspacePage(){
     event.preventDefault()
     if(!supabase||!taskDraft.title.trim())return
     setBusy(true);setError('');setNotice('')
-    const {error:insertError}=await supabase.from('project_tasks').insert({
-      team_id:projectId,title:taskDraft.title.trim(),description:taskDraft.description.trim(),
-      owner_user_id:taskDraft.owner_user_id||null,created_by:userId,priority:taskDraft.priority,
-      due_at:taskDraft.due_at?new Date(taskDraft.due_at).toISOString():null,position:tasks.length,
-    })
-    if(insertError)setError(insertError.message)
-    else{setCreateOpen(false);setTaskDraft(blankTask);setNotice('Task created. Assigned teammates will receive an in-app notification.');await load()}
+    const wasEditing=Boolean(editingTaskId)
+    const payload={
+      title:taskDraft.title.trim(),
+      description:taskDraft.description.trim(),
+      owner_user_id:taskDraft.owner_user_id||null,
+      priority:taskDraft.priority,
+      due_at:taskDraft.due_at?new Date(taskDraft.due_at).toISOString():null,
+    }
+    const writeError=wasEditing
+      ? (await supabase.from('project_tasks').update(payload).eq('id',editingTaskId).eq('team_id',projectId)).error
+      : (await supabase.from('project_tasks').insert({
+          ...payload,team_id:projectId,created_by:userId,position:tasks.length,
+        })).error
+    if(writeError)setError(writeError.message)
+    else{
+      setCreateOpen(false)
+      setEditingTaskId('')
+      setTaskDraft(blankTask)
+      setNotice(wasEditing?'Task updated.':'Task created. Assigned teammates will receive an in-app notification.')
+      await load()
+    }
+    setBusy(false)
+  }
+
+  async function deleteTask(taskId:string){
+    if(!supabase||!window.confirm('Delete this task and its discussion? This cannot be undone.'))return
+    setBusy(true);setError('');setNotice('')
+    const {error:deleteError}=await supabase.from('project_tasks').delete().eq('id',taskId).eq('team_id',projectId)
+    if(deleteError)setError(deleteError.message)
+    else{
+      if(selectedTask===taskId){setSelectedTask('');setComments([])}
+      setNotice('Task deleted.')
+      await load()
+    }
     setBusy(false)
   }
 
@@ -240,7 +268,7 @@ function ProjectWorkspacePage(){
     <Link to="/teams" className="inline-flex items-center gap-2 text-sm font-semibold text-[#65738B] hover:text-[#4263EB]"><ArrowLeft className="h-4 w-4"/> Back to teams</Link>
     <div className="mt-6 flex flex-wrap items-start justify-between gap-5">
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Collaborative workspace</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">{team.name}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#65738B]">{team.description||team.goal||'Plan tasks, assign owners and build together.'}</p></div>
-      <div className="flex items-center gap-3"><span className={connection==='live'?'rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800'}>{connection==='live'?'Live updates connected':connection==='fallback'?'Realtime reconnecting':'Connecting…'}</span><div className="flex flex-wrap gap-2">{isLeader?<button onClick={()=>setTeamSettingsOpen(true)} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Team settings</button>:<button disabled={busy} onClick={()=>void leaveTeam()} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Leave team</button>}<button onClick={()=>setCreateOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-sm font-semibold text-white"><Plus className="h-4 w-4"/> Add task</button></div></div>
+      <div className="flex items-center gap-3"><span className={connection==='live'?'rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800'}>{connection==='live'?'Live updates connected':connection==='fallback'?'Realtime reconnecting':'Connecting…'}</span><div className="flex flex-wrap gap-2">{isLeader?<button onClick={()=>setTeamSettingsOpen(true)} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Team settings</button>:<button disabled={busy} onClick={()=>void leaveTeam()} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Leave team</button>}<button onClick={()=>{setEditingTaskId('');setTaskDraft(blankTask);setCreateOpen(true)}} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-sm font-semibold text-white"><Plus className="h-4 w-4"/> Add task</button></div></div>
     </div>
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     {notice?<div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
@@ -269,6 +297,25 @@ function ProjectWorkspacePage(){
             <button className="block w-full text-left" onClick={()=>setSelectedTask(task.id)}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
             <div className="mt-3 space-y-2 text-xs text-[#65738B]"><div><UserRound className="mr-1 inline h-3.5 w-3.5"/>{members.find(m=>m.member.user_id===task.owner_user_id)?.profile?.display_name??(task.owner_user_id?'Member':'Unassigned')}</div>{task.due_at?<div><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>{new Date(task.due_at).toLocaleDateString()}</div>:null}</div>
             <label className="mt-3 block"><span className="sr-only">Task status</span><select disabled={busy} value={task.status} onChange={e=>void updateTask(task.id,{status:e.target.value as Status})} className="w-full rounded-lg border border-[#E5EAF2] bg-[#FAFBFD] px-2 py-2 text-xs"><option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></label>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={()=>{
+                  setEditingTaskId(task.id)
+                  setTaskDraft({
+                    title:task.title,
+                    description:task.description??'',
+                    owner_user_id:task.owner_user_id??'',
+                    priority:task.priority,
+                    due_at:toLocalDateTimeInput(task.due_at),
+                  })
+                  setCreateOpen(true)
+                }}
+                className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#47556B] disabled:opacity-50"
+              >Edit</button>
+              {isLeader||task.created_by===userId?<button type="button" disabled={busy} onClick={()=>void deleteTask(task.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button>:null}
+            </div>
           </article>)}</div>
         </section>)}
       </div>
@@ -278,13 +325,14 @@ function ProjectWorkspacePage(){
       </aside>
     </div>
     {teamSettingsOpen&&team?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="team-settings-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="team-settings-title" className="text-xl font-semibold">Team settings</h2><button onClick={()=>setTeamSettingsOpen(false)} aria-label="Close settings">✕</button></div><form onSubmit={saveTeamSettings} className="mt-5 space-y-4"><Field label="Team name"><input name="name" required minLength={2} maxLength={100} defaultValue={team.name} className={inputClass}/></Field><Field label="Description"><textarea name="description" maxLength={1200} defaultValue={team.description} rows={3} className={inputClass}/></Field><Field label="Goal"><input name="goal" maxLength={1200} defaultValue={team.goal??''} className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Status"><select name="status" defaultValue={team.status} className={inputClass}><option value="recruiting">Recruiting</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></Field><Field label="Visibility"><select name="visibility" defaultValue={team.visibility} className={inputClass}><option value="discoverable">Discoverable</option><option value="invite_only">Invite only</option></select></Field><Field label="Maximum members"><select name="max_members" defaultValue={team.max_members} className={inputClass}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}</option>)}</select></Field></div><div className="flex justify-between gap-3 pt-3">{members.length>1?<button type="button" disabled={busy} onClick={()=>{const next=members.find(m=>m.member.user_id!==userId);if(next)void transferLeadership(next.member.user_id)}} className="rounded-xl border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-800 disabled:opacity-50">Transfer leadership to next member</button>:<span/>}<button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Saving…':'Save settings'}</button></div></form></div></div>:null}
-    {createOpen?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="add-task-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="add-task-title" className="text-xl font-semibold">Create a task</h2><button onClick={()=>setCreateOpen(false)} aria-label="Close dialog">✕</button></div><form onSubmit={createTask} className="mt-5 space-y-4"><Field label="Task title"><input required maxLength={160} value={taskDraft.title} onChange={e=>setTaskDraft(s=>({...s,title:e.target.value}))} className={inputClass}/></Field><Field label="Description"><textarea rows={3} maxLength={2000} value={taskDraft.description} onChange={e=>setTaskDraft(s=>({...s,description:e.target.value}))} className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Assign to"><select value={taskDraft.owner_user_id} onChange={e=>setTaskDraft(s=>({...s,owner_user_id:e.target.value}))} className={inputClass}><option value="">Unassigned</option>{members.map(m=><option key={m.member.user_id} value={m.member.user_id}>{m.profile?.display_name??'Student'}</option>)}</select></Field><Field label="Priority"><select value={taskDraft.priority} onChange={e=>setTaskDraft(s=>({...s,priority:e.target.value as Priority}))} className={inputClass}>{['low','medium','high','urgent'].map(p=><option key={p} value={p}>{p}</option>)}</select></Field><Field label="Due date"><input type="datetime-local" value={taskDraft.due_at} onChange={e=>setTaskDraft(s=>({...s,due_at:e.target.value}))} className={inputClass}/></Field></div><div className="flex justify-end gap-3 pt-3"><button type="button" onClick={()=>setCreateOpen(false)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-sm font-semibold">Cancel</button><button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Creating…':'Create task'}</button></div></form></div></div>:null}
+    {createOpen?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="add-task-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="add-task-title" className="text-xl font-semibold">{editingTaskId?'Edit task':'Create a task'}</h2><button onClick={()=>{setCreateOpen(false);setEditingTaskId('');setTaskDraft(blankTask)}} aria-label="Close dialog">✕</button></div><form onSubmit={createTask} className="mt-5 space-y-4"><Field label="Task title"><input required maxLength={160} value={taskDraft.title} onChange={e=>setTaskDraft(s=>({...s,title:e.target.value}))} className={inputClass}/></Field><Field label="Description"><textarea rows={3} maxLength={2000} value={taskDraft.description} onChange={e=>setTaskDraft(s=>({...s,description:e.target.value}))} className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Assign to"><select value={taskDraft.owner_user_id} onChange={e=>setTaskDraft(s=>({...s,owner_user_id:e.target.value}))} className={inputClass}><option value="">Unassigned</option>{members.map(m=><option key={m.member.user_id} value={m.member.user_id}>{m.profile?.display_name??'Student'}</option>)}</select></Field><Field label="Priority"><select value={taskDraft.priority} onChange={e=>setTaskDraft(s=>({...s,priority:e.target.value as Priority}))} className={inputClass}>{['low','medium','high','urgent'].map(p=><option key={p} value={p}>{p}</option>)}</select></Field><Field label="Due date"><input type="datetime-local" value={taskDraft.due_at} onChange={e=>setTaskDraft(s=>({...s,due_at:e.target.value}))} className={inputClass}/></Field></div><div className="flex justify-end gap-3 pt-3"><button type="button" onClick={()=>setCreateOpen(false)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-sm font-semibold">Cancel</button><button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?(editingTaskId?'Saving…':'Creating…'):(editingTaskId?'Save changes':'Create task')}</button></div></form></div></div>:null}
   </section>
 }
 
 function Stat({label,value,detail}:{label:string;value:string;detail:string}){return <div className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">{label}</p><p className="mt-2 text-3xl font-semibold text-[#172033]">{value}</p><p className="mt-1 text-xs text-[#65738B]">{detail}</p></div>}
 function Field({label,children}:{label:string;children:ReactNode}){return <label className="block"><span className="mb-2 block text-sm font-semibold text-[#172033]">{label}</span>{children}</label>}
 function priorityClass(priority:string){return priority==='urgent'?'bg-rose-100 text-rose-700':priority==='high'?'bg-amber-100 text-amber-700':priority==='low'?'bg-slate-100 text-slate-600':'bg-blue-50 text-blue-700'}
+function toLocalDateTimeInput(value:string|null){if(!value)return '';const date=new Date(value);if(Number.isNaN(date.getTime()))return '';return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 const inputClass='w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10'
 
 export default ProjectWorkspacePage
