@@ -361,7 +361,8 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
           })
         }
       } else {
-        const payload = toHackathonInsert(normalized, confidence)
+        const eventForInsert = withCollisionSafeSlug(normalized, existingHackathons)
+        const payload = toHackathonInsert(eventForInsert, confidence)
         const verificationNotes = `Automated ingestion create from ${adapter.name}. ${confidence.reasons.join('; ')}`
         const persistence = deps.persistRecord
           ? await deps.persistRecord({
@@ -477,6 +478,33 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
     errors,
     outcomes,
   }
+}
+
+function withCollisionSafeSlug(
+  event: NormalizedHackathon,
+  existing: ExistingHackathonIdentity[],
+): NormalizedHackathon {
+  const baseSlug = event.slug
+  if (!baseSlug || !existing.some((row) => row.slug === baseSlug)) return event
+
+  const identity = [event.sourceName, event.sourceRecordId ?? event.officialUrl ?? event.registrationUrl]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .join('-')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 96) || 'external-event'
+
+  let candidate = `${baseSlug}-${identity}`
+  let suffix = 2
+  while (existing.some((row) => row.slug === candidate)) {
+    candidate = `${baseSlug}-${identity}-${suffix}`
+    suffix += 1
+  }
+
+  return { ...event, slug: candidate }
 }
 
 async function persistDiscovery(
