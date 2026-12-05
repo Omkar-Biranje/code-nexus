@@ -357,9 +357,13 @@ async function handleDeliveryStatus(admin: SupabaseClient, status: WhatsAppStatu
     default:
       return
   }
-  await admin.from('whatsapp_notification_outbox')
+  const { error: updateError } = await admin.from('whatsapp_notification_outbox')
     .update(patch)
     .eq('provider_message_id', status.id)
+  if (updateError) {
+    await admin.from('whatsapp_webhook_receipts').delete().eq('event_key', eventKey)
+    throw new Error('delivery_status_update_failed')
+  }
 }
 
 async function sendTextReply(to: string, message: string): Promise<void> {
