@@ -41,6 +41,7 @@ function TeamFinderPage() {
   const [tab, setTab] = useState<'teams' | 'students'>('teams')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
+  const [initialLoadStarted, setInitialLoadStarted] = useState(false)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -124,6 +125,11 @@ function TeamFinderPage() {
   },[supabase])
 
 
+
+  if (!initialLoadStarted) {
+    setInitialLoadStarted(true)
+    void load()
+  }
 
   const filteredTeams = useMemo(()=>teams.filter(item=>{
     const haystack = [item.team.name,item.team.description,item.team.goal ?? '',...item.requirements.map(r=>r.skill_name)].join(' ').toLocaleLowerCase()
