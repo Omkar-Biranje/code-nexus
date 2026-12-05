@@ -124,3 +124,12 @@ This path prioritizes the product's strongest verified value: **Discover. Connec
 - Targeted Brabble staging rerun (request ID 1260) succeeded: 425 discovered, 0 created, 364 updated, no record failures. Both `mlh-code-for-change-a8` and `unstop-1759192` are imported and linked; each has exactly one Brabble hackathon row. Brabble `lastSuccessfulSyncAt` advanced to `2026-12-05T16:16:09.736Z`.
 - Production Supabase and public frontend are not yet deployed. Vercel integration must be connected (or deployment done manually); then configure only public Vite Supabase env vars.
 - Owner's local `package-lock.json` still contains the uncommitted audit-fix change. Preserve it and commit/push it before production release after checking the diff; CI currently uses the tracked lockfile, not the local modification.
+
+
+### Render frontend hosting preparation — 5 December 2026
+
+- Render static-site documentation confirms Vite uses build command `npm ci && npm run build`, publishes `dist`, supports a free static-site tier, and provides a CDN-backed `onrender.com` URL. The service counts against workspace bandwidth and pipeline-minute allowances.
+- Connected Render workspace list currently contains one workspace: `My Workspace`. Read-only service list shows the existing egress proxy only; no frontend site exists.
+- Static site creation is ready but paused for explicit workspace confirmation. Planned name: `code-nexus-staging-preview`; branch: `automation/brabble-source-adapter`.
+- After creation, configure Render Dashboard Settings → Redirects/Rewrites with `/*` → `/index.html` (rewrite). Then verify direct navigation to `/explore`, `/dashboard` and `/compare`.
+- Render tools cannot currently set this redirect rule through the direct-create action. Keep Vercel config as an alternate, not as the active Render routing config.
