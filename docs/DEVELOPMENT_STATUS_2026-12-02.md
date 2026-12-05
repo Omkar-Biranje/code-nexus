@@ -106,3 +106,12 @@ The Vite bundle still emits a non-blocking chunk-size warning (the main JavaScri
 > CODE NEXUS has a working staging discovery pipeline for Brabble.ai and Hackalendar. It automatically refreshes sources, normalizes and deduplicates event records, stores them in Supabase, and runs scheduled enrichment and expiry. A controlled staging refresh processed 407 source records with zero failures. The next focus is proving genuinely new-event creation, improving event-detail completeness and validating direct registration links. Records with incomplete or unverified facts are identified rather than filled with guesses.
 
 **Do not claim** that all hackathons on the internet are covered, every imported event is verified, the new-event insertion path is fully proven, or production is deployed.
+
+
+## Additional idempotency coverage — 5 December 2026
+
+- Added `creates a new source event once and updates the same record on the next discovery run` to `src/lib/__tests__/ingestionPipeline.test.ts`.
+- The test uses a stateful in-memory persistence adapter: the first discovery run creates one event; a subsequent scheduled run sees the stored identity and updates it instead of creating a second row.
+- This is deterministic unit-level coverage of the new-event/idempotency path. It does **not** replace a live staging test against a genuinely new source item.
+- Commit: `bbe1d96651dddfd03dbeb401322b15694d111240`.
+- CI run [#47537881874](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47537881874) was queued when this note was written; do not claim it passed until the run completes.
