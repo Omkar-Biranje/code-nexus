@@ -172,6 +172,7 @@ async function stopWhatsAppNotifications(admin: SupabaseClient, phone: string): 
   const { data, error } = await admin.from('notification_preferences')
     .update({
       whatsapp_enabled: false,
+      whatsapp_phone: null,
       whatsapp_opted_in_at: null,
       whatsapp_opted_out_at: now,
       whatsapp_verified_at: null,
