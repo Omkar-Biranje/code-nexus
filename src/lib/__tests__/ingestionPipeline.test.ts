@@ -187,7 +187,7 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
 
     expect(result).toMatchObject({ discovered: 1, created: 1, failed: 0 })
-    expect(insertedPayload?.slug).toBe('beachhack-season-8-test-official-source-unstop-1759192')
+    expect(insertedPayload?.slug).toBe('beachhack-season-8-official-source-unstop-1759192')
     expect(insertedPayload?.slug).not.toBe('beachhack-season-8')
   })
 
