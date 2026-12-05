@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { Bell, CheckCheck, Circle, Inbox, RefreshCw } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -27,7 +27,6 @@ function NotificationsPage(){
     setLoading(false)
   },[supabase])
 
-  useEffect(()=>{void load()},[load])
   useEffect(()=>{
     if(!supabase||!userId)return
     const channel=supabase.channel(`notifications-page-${userId}`)
