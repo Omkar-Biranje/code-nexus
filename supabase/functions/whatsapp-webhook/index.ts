@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.1
 import {
   constantTimeEqual,
   hmacSha256Hex,
-  normalizeWhatsAppPhone,
+  normalizeWhatsAppSender,
 } from '../_shared/whatsapp.ts'
 
 type JsonRecord = Record<string, unknown>
@@ -103,7 +103,7 @@ function verifyWebhook(request: Request): Response {
 
 async function handleIncomingMessage(admin: SupabaseClient, message: WhatsAppMessage): Promise<void> {
   const messageId = message.id
-  const sender = normalizeWhatsAppPhone(message.from)
+  const sender = normalizeWhatsAppSender(message.from)
   if (!messageId || !sender) return
 
   const receipt = await admin.from('whatsapp_webhook_receipts').insert({
