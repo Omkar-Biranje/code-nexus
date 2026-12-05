@@ -1,0 +1,88 @@
+# WhatsApp Cloud API setup for Code Nexus
+
+Status: code is implemented on `feature/team-matching-collaboration`; provider onboarding is not complete. No WhatsApp message is sent until the business number, provider credentials and approved template are configured.
+
+## Architecture
+
+1. An authenticated student opens Profile, enters an international E.164 phone number and explicitly opts in.
+2. The server stores the consent timestamp and an HMAC-hashed, one-time 8-digit link code (10-minute expiry, five attempts). The code is shown only to the signed-in student.
+3. The student sends `LINK 12345678` from that phone to the Code Nexus WhatsApp Business number. The webhook validates Meta's SHA-256 signature, verifies the sender matches the pending phone, and marks the phone verified.
+4. Inserts into `user_notifications` are copied to a service-role-only outbox only when WhatsApp is enabled, phone-verified and opted in.
+5. A one-minute Supabase cron invokes `whatsapp-dispatch`. The dispatcher re-checks consent immediately before each send and uses an approved Utility template. Retry/backoff and provider message IDs are stored.
+6. Meta status webhooks update the outbox to sent, delivered, read or failed. Provider acceptance is not described as delivery.
+7. Inbound commands: `HELP`, `TASKS`, `TEAMS`, `DEADLINES`. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
+
+The outbox, link codes and webhook receipts have RLS enabled and no anon/authenticated table grants. A database guard prevents client-side changes to WhatsApp phone, consent or verification fields. One active Code Nexus account per WhatsApp number is enforced.
+
+## Required Meta setup
+
+Use a Meta Developer app connected to a WhatsApp Business Account (WABA) and a registered business phone number. A temporary test number is suitable only for controlled testing; a real launch requires the account/phone onboarding and recipient requirements that apply to the business.
+
+Configure the WhatsApp product and obtain:
+- WhatsApp Business Account ID (for Meta dashboard subscriptions).
+- Phone Number ID (used in the Graph API URL; not the display phone number).
+- A system-user/permanent access token with the required WhatsApp Business messaging permissions.
+- Meta App Secret (used to validate `X-Hub-Signature-256`).
+- A webhook verify token that you create yourself.
+- The business display phone number in E.164 format.
+- An approved message template.
+
+### Approved template
+
+Create a Utility template with:
+- Name: `code_nexus_notification`
+- Language: `en_US` (or change the environment setting to the exact approved language code).
+- Body: `Code Nexus update: {{1}} — {{2}}. Open Code Nexus to view the details.`
+
+The dispatcher supplies two body parameters: notification title and notification body. The name, language and placeholder order must match the approved template exactly. If Meta rejects the template, the outbox records a failed/retryable result; it does not mark it as delivered.
+
+## Supabase Edge Function secrets
+
+In Supabase Dashboard → Project → Edge Functions → Secrets, add these values to the **staging project** first. Never add them to `.env`, Vite variables, GitHub files or client-side code.
+
+| Secret | Purpose |
+| --- | --- |
+| `WHATSAPP_ACCESS_TOKEN` | Meta access token |
+| `WHATSAPP_PHONE_NUMBER_ID` | Registered sender's Phone Number ID |
+| `WHATSAPP_APP_SECRET` | HMAC verification of webhook POST payloads |
+| `WHATSAPP_VERIFY_TOKEN` | Random GET webhook verification token |
+| `WHATSAPP_LINK_CODE_PEPPER` | Random 32-byte-or-longer secret used to HMAC link codes |
+| `WHATSAPP_BUSINESS_DISPLAY_NUMBER` | Public business number shown to students, E.164 |
+| `WHATSAPP_API_VERSION` | `v27.0` (override after checking Meta's current supported version) |
+| `WHATSAPP_TEMPLATE_NAME` | `code_nexus_notification` |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | `en_US` |
+
+The dispatcher accepts the existing `PHASE5B_CRON_SECRET` (or a dedicated `WHATSAPP_DISPATCH_SECRET`) in its `x-cron-secret` header. The scheduled Vault job uses `CODE_NEXUS_CRON_SECRET`; those secret values must match. Do not display, log or send either value in chat.
+
+Generate `WHATSAPP_LINK_CODE_PEPPER` using a cryptographically secure random generator. Do not reuse the Meta access token or App Secret as the pepper.
+
+## Webhook registration in Meta
+
+Set the callback URL to:
+
+`https://cdxrypnhpbklqxzjncso.supabase.co/functions/v1/whatsapp-webhook`
+
+Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe the WhatsApp Business Account to the `messages` webhook field (inbound messages and message status events). Meta's GET challenge is checked against the verify token; POST notifications are accepted only when the raw body matches the `X-Hub-Signature-256` HMAC signed with `WHATSAPP_APP_SECRET`.
+
+## Staging verification checklist
+
+- [ ] Store all Meta values as Supabase Edge Function secrets on the staging project.
+- [ ] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
+- [ ] Confirm the cron job `code-nexus-whatsapp-outbox-dispatch` is active and the scheduled function accepts the configured cron secret.
+- [ ] Complete Meta webhook GET verification and confirm webhook subscription.
+- [ ] Submit the Utility template and wait for Meta approval.
+- [ ] Test with a consenting test recipient: link phone, receive a team/task/deadline template, confirm provider message ID, then confirm delivered/read webhook state.
+- [ ] Test `HELP`, `TASKS`, `TEAMS`, `DEADLINES` and `STOP`. Confirm STOP clears phone and cancels queued messages; START alone must not re-enable.
+- [ ] Confirm an unverified, opted-out or disconnected number never receives an outbox message.
+- [ ] Only after staging tests pass, configure a separate production app/number or approved production sender and production secrets.
+
+## Not enabled yet
+
+The WhatsApp Edge Function code and schema are being added to the repository. They are not live until the migration is applied, functions are deployed and the required Meta secrets/approved template are configured. No outbound WhatsApp notification has been sent or verified yet.
+
+## Official references
+
+- Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
+- Meta Cloud API messages endpoint: https://developers.facebook.com/documentation/business-messaging/whatsapp/reference/whatsapp-business-phone-number/messages/
+- Meta webhook documentation: https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/
+- Meta message templates: https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/
