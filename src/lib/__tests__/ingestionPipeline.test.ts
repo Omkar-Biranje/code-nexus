@@ -161,6 +161,7 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
       source_name: 'Brabble.ai',
       source_record_id: 'mlh-beachhack-season-8',
       slug: 'beachhack-season-8',
+      event_origin: 'hosted' as const,
       publication_status: 'published' as const,
       verification_status: 'pending',
     }]
