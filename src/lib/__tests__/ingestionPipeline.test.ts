@@ -152,6 +152,76 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
   })
 
+  it('creates a new source event once and updates the same record on the next discovery run', async () => {
+    const stored: Array<{
+      id: string
+      title: string | null
+      organizer_name: string | null
+      official_url: string | null
+      source_name: string | null
+      source_record_id: string | null
+      publication_status: 'draft' | 'published' | 'archived' | null
+      verification_status: string | null
+    }> = []
+    let createCalls = 0
+    let updateCalls = 0
+
+    const base = dependencies()
+    const statefulDeps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => stored.map((row) => ({ ...row })),
+      createHackathon: async (payload) => {
+        createCalls += 1
+        const id = `persisted-${createCalls}`
+        stored.push({
+          id,
+          title: typeof payload.title === 'string' ? payload.title : null,
+          organizer_name: typeof payload.organizer_name === 'string' ? payload.organizer_name : null,
+          official_url: typeof payload.official_url === 'string' ? payload.official_url : null,
+          source_name: typeof payload.source_name === 'string' ? payload.source_name : null,
+          source_record_id: typeof payload.source_record_id === 'string' ? payload.source_record_id : null,
+          publication_status: payload.publication_status === 'published' ? 'published' : 'draft',
+          verification_status: typeof payload.verification_status === 'string' ? payload.verification_status : null,
+        })
+        return { id }
+      },
+      updateHackathon: async (id) => {
+        expect(stored.some((row) => row.id === id)).toBe(true)
+        updateCalls += 1
+      },
+    }
+
+    const raw = rawEvent('Newly Discovered Challenge', 'new-source-record-1', 'https://events.example.com/new-challenge')
+    const sourceAdapter = adapter([raw])
+
+    const firstRun = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps: statefulDeps,
+    })
+
+    expect(firstRun).toMatchObject({ discovered: 1, created: 1, updated: 0, failed: 0 })
+    expect(stored).toHaveLength(1)
+
+    const nextScheduledRun = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps: statefulDeps,
+    })
+
+    expect(nextScheduledRun).toMatchObject({
+      discovered: 1,
+      created: 0,
+      updated: 1,
+      duplicate: 1,
+      failed: 0,
+      sourceHealth: 'healthy',
+    })
+    expect(createCalls).toBe(1)
+    expect(updateCalls).toBe(1)
+    expect(stored).toHaveLength(1)
+  })
+
   it('uses atomic record persistence when the runtime provides it', async () => {
     const deps = dependencies()
     const persisted: Parameters<NonNullable<PipelineDependencies['persistRecord']>>[0][] = []
