@@ -1199,6 +1199,17 @@ export type Database = {
         Args: { p_lease_seconds?: number; p_source_id: string }
         Returns: Json
       }
+      create_team_with_requirements: {
+        Args: {
+          p_description: string
+          p_goal: string
+          p_hackathon_id: string
+          p_max_members: number
+          p_name: string
+          p_required_skills: Json
+        }
+        Returns: string
+      }
       expire_stale_hackathons: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -1241,6 +1252,10 @@ export type Database = {
           p_website_url?: string
         }
         Returns: string
+      }
+      respond_to_team_join_request: {
+        Args: { p_accept: boolean; p_request_id: string }
+        Returns: boolean
       }
     }
     Enums: {
