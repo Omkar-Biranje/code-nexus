@@ -81,7 +81,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
 - Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
-- CI run `47553210816` passed all three jobs on `99de56b`, including Vitest, Deno unit tests/type checks, clean migrations/pgTAP and proxy security. A later run `47553493023` on the renamed WhatsApp migration has application and proxy jobs green; database job still running.
+- CI run `47553493023` passed all three jobs after WhatsApp migration filename alignment. Exact branch head `95a807ba1075cbf8b577b27aaf7a35e5142da6dd` also passed all three jobs in run `47553742892`: app tests/lint/TypeScript, Deno checks/tests, clean-database migrations/pgTAP and proxy security.
 
 ### Discovery and saved-opportunity foundation
 - Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
@@ -110,7 +110,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Preserve the green discovery pipeline and current staging.
 - Keep all profile, matching, skill-gap, team and task code in the release branch.
 - Complete database/RLS/function review and fix issues found.
-- Collaboration CI is green on SHA `99de56b`; the migration-filename validation run is still running. The latest collaboration source is not yet live on Render (last Live SHA `6ff7994`).
+- Collaboration CI is green on exact branch head `95a807b`. The latest source is not yet live on Render (last Live SHA `6ff7994`).
 
 ### Sunday 6 December — end-to-end student workflows
 - Configure Render SPA rewrite and check direct route refresh.

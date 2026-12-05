@@ -85,14 +85,14 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - WhatsApp foundation is deployed on staging: private outbox/phone-link/webhook tables, server-managed consent/verification, and three Active Edge Functions (`whatsapp-link-code`, `whatsapp-webhook` and `whatsapp-dispatch`). The one-minute cron receives HTTP 200 with `paused: true` while Meta credentials are absent; no outbound WhatsApp message has been sent.
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
-- GitHub Actions run `47553210816` passed all three jobs on SHA `99de56b`, including Vitest/automation tests, lint/build/TypeScript, Deno imports/types/WhatsApp unit tests, fresh-database migrations/pgTAP and proxy security. A later migration-filename alignment run `47553493023` has app and proxy jobs green; the database job is still running.
+- CI run `47553493023` passed all three jobs after aligning the WhatsApp migration filename with staging. The latest exact branch head `95a807ba1075cbf8b577b27aaf7a35e5142da6dd` also passed all three jobs in run `47553742892`: app tests/lint/TypeScript build, Deno imports/types/WhatsApp unit tests, fresh-database migrations/pgTAP and proxy security.
 
 ### Staging database and security
 - Staging project contains `student_profiles`, `student_skills`, `team_projects`, `team_members`, `team_required_skills`, `team_join_requests`, `project_tasks`, `task_comments`, `user_notifications` and `notification_preferences`; RLS is enabled on each.
 - Policies were inspected for user-owned profiles/notifications, discoverable opt-in profiles/teams and active-team-only task/comment reads.
 - Privileged helper/trigger functions use fixed empty search paths and execute grants were checked; sensitive trigger functions are not executable by PUBLIC/anon.
 - Team/task/comment/notification tables are in the Supabase Realtime publication. The hourly deadline-reminder cron is active.
-- The invitation and explicit team matching-context migrations were applied to staging via Supabase and verified. Supabase recorded `20261205180042_team_invites` and `20261205180048_team_matching_context`; source filenames are aligned to those version/name pairs. `team_projects.interests`/`availability`, the invite RPC, visibility helper, RLS policy and invite trigger are present.
+- The invitation, team matching-context and WhatsApp outbox migrations were applied to staging and verified. Supabase recorded `20261205180042_team_invites`, `20261205180048_team_matching_context` and `20261205182151_whatsapp_notification_pipeline`; source filenames align with these versions. `team_projects.interests`/`availability`, the invite RPC, WhatsApp outbox, phone-link tables, RLS guards, enqueue trigger and dispatcher cron are present.
 - **Legacy migration-history drift remains:** the initial social-collaboration foundation migration is absent from recorded history although its objects exist, and several older migration version/name pairs differ from checked-in filenames. Do not run a broad `supabase db push` until older history is reconciled deliberately.
 
 ### Deployments
