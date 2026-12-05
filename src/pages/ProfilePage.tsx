@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, Github, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -266,7 +266,7 @@ function ProfilePage() {
 
 const inputClass = 'w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10'
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0"><span className="mb-2 block text-sm font-semibold text-[#172033]">{label}</span>{children}</label>
 }
 
