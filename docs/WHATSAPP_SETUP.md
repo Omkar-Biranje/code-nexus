@@ -1,6 +1,6 @@
 # WhatsApp Cloud API setup for Code Nexus
 
-Status: code is implemented on `feature/team-matching-collaboration`; provider onboarding is not complete. No WhatsApp message is sent until the business number, provider credentials and approved template are configured.
+Status: schema is applied to staging; `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature check) and `whatsapp-dispatch` (cron-secret check) are deployed and Active. The one-minute cron receives HTTP 200 with the dispatcher safely paused because Meta provider secrets are not configured. No outbound WhatsApp message has been sent.
 
 ## Architecture
 
@@ -67,8 +67,10 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 ## Staging verification checklist
 
 - [ ] Store all Meta values as Supabase Edge Function secrets on the staging project.
-- [ ] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
-- [ ] Confirm the cron job `code-nexus-whatsapp-outbox-dispatch` is active and the scheduled function accepts the configured cron secret.
+- [x] Apply the WhatsApp outbox migration to staging and align its source filename to `20261205182151_whatsapp_notification_pipeline.sql`.
+- [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
+- [x] Confirm the one-minute dispatcher cron is active; it returns a safe paused response while provider credentials are absent.
+- [x] Confirm the cron job `code-nexus-whatsapp-outbox-dispatch` is active and the scheduled function accepts the configured cron secret.
 - [ ] Complete Meta webhook GET verification and confirm webhook subscription.
 - [ ] Submit the Utility template and wait for Meta approval.
 - [ ] Test with a consenting test recipient: link phone, receive a team/task/deadline template, confirm provider message ID, then confirm delivered/read webhook state.
@@ -78,7 +80,7 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 
 ## Not enabled yet
 
-The WhatsApp Edge Function code and schema are being added to the repository. They are not live until the migration is applied, functions are deployed and the required Meta secrets/approved template are configured. No outbound WhatsApp notification has been sent or verified yet.
+The WhatsApp database and Edge Function foundation are live on staging, but the integration is not messaging-live until the required Meta secrets, webhook subscription, approved template and real phone-verification test are completed. No outbound WhatsApp notification has been sent or verified yet.
 
 ## Official references
 
