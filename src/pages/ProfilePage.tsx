@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables, TablesInsert } from '../types/database'
 
 type StudentProfile = Tables<'student_profiles'>
 type StudentSkill = Tables<'student_skills'>
+type NotificationPreference = Tables<'notification_preferences'>
 
 type SkillDraft = { skill_name: string; proficiency: number; evidence_note: string }
 
@@ -17,6 +18,14 @@ function ProfilePage() {
   const [email, setEmail] = useState('')
   const [profile, setProfile] = useState<StudentProfile | null>(null)
   const [skills, setSkills] = useState<StudentSkill[]>([])
+  const [notificationPreference, setNotificationPreference] = useState<NotificationPreference | null>(null)
+  const [whatsappPhone, setWhatsappPhone] = useState('')
+  const [whatsappConsent, setWhatsappConsent] = useState(false)
+  const [whatsappCode, setWhatsappCode] = useState('')
+  const [whatsappBusinessNumber, setWhatsappBusinessNumber] = useState('')
+  const [whatsappBusy, setWhatsappBusy] = useState(false)
+  const [whatsappMessage, setWhatsappMessage] = useState('')
+  const [whatsappError, setWhatsappError] = useState('')
   const [draft, setDraft] = useState<SkillDraft>(emptySkill)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -78,16 +87,39 @@ function ProfilePage() {
       currentProfile = createdProfile
     }
 
-    const { data: skillRows, error: skillsError } = await supabase
-      .from('student_skills')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('skill_name', { ascending: true })
+    const [skillResult, preferenceResult] = await Promise.all([
+      supabase.from('student_skills')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('skill_name', { ascending: true }),
+      supabase.from('notification_preferences')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+    ])
 
-    if (skillsError) {
-      setError(skillsError.message)
+    if (skillResult.error) {
+      setError(skillResult.error.message)
     } else {
-      setSkills(skillRows ?? [])
+      setSkills(skillResult.data ?? [])
+    }
+
+    if (preferenceResult.error) {
+      setError(preferenceResult.error.message)
+    } else if (preferenceResult.data) {
+      setNotificationPreference(preferenceResult.data)
+      setWhatsappPhone(preferenceResult.data.whatsapp_phone ?? '')
+    } else {
+      const { data: createdPreference, error: createPreferenceError } = await supabase
+        .from('notification_preferences')
+        .insert({ user_id: user.id })
+        .select('*')
+        .single()
+      if (createPreferenceError) setError(createPreferenceError.message)
+      else {
+        setNotificationPreference(createdPreference)
+        setWhatsappPhone(createdPreference.whatsapp_phone ?? '')
+      }
     }
 
     setProfile(currentProfile)
@@ -188,6 +220,75 @@ function ProfilePage() {
     setSaving(false)
   }
 
+  async function requestWhatsAppLink() {
+    if (!supabase || !userId) return
+    if (!whatsappConsent) {
+      setWhatsappError('Please confirm that you agree to receive WhatsApp notifications.')
+      return
+    }
+    setWhatsappBusy(true)
+    setWhatsappError('')
+    setWhatsappMessage('')
+    setWhatsappCode('')
+    const { data, error: invokeError } = await supabase.functions.invoke<{
+      ok?: boolean
+      connected?: boolean
+      alreadyLinked?: boolean
+      pendingVerification?: boolean
+      code?: string
+      expiresAt?: string
+      businessNumber?: string | null
+      error?: string
+    }>('whatsapp-link-code', {
+      body: { action: 'link', phone: whatsappPhone, consent: true },
+    })
+
+    if (invokeError || !data?.ok) {
+      setWhatsappError(data?.error ?? invokeError?.message ?? 'Could not start WhatsApp phone verification.')
+    } else {
+      setWhatsappBusinessNumber(data.businessNumber ?? '')
+      if (data.alreadyLinked) {
+        setWhatsappMessage('This number is already verified and connected.')
+        setWhatsappCode('')
+      } else if (data.code) {
+        setWhatsappCode(data.code)
+        setWhatsappMessage('Send the linking command from this number before the code expires.')
+      } else {
+        setWhatsappError('The linking service did not return a verification code.')
+      }
+      const { data: refreshedPreference } = await supabase.from('notification_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (refreshedPreference) setNotificationPreference(refreshedPreference)
+    }
+    setWhatsappBusy(false)
+  }
+
+  async function disconnectWhatsApp() {
+    if (!supabase) return
+    setWhatsappBusy(true)
+    setWhatsappError('')
+    setWhatsappMessage('')
+    const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>(
+      'whatsapp-link-code',
+      { body: { action: 'disconnect' } },
+    )
+    if (invokeError || !data?.ok) {
+      setWhatsappError(data?.error ?? invokeError?.message ?? 'Could not disconnect WhatsApp.')
+    } else {
+      setWhatsappCode('')
+      setWhatsappConsent(false)
+      setWhatsappMessage('WhatsApp notifications have been disconnected. In-app notifications remain enabled.')
+      const { data: refreshedPreference } = await supabase.from('notification_preferences')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (refreshedPreference) setNotificationPreference(refreshedPreference)
+    }
+    setWhatsappBusy(false)
+  }
+
   if (loading) {
     return <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8"><div className="animate-pulse rounded-3xl border border-[#E5EAF2] bg-white p-8"><div className="h-6 w-48 rounded bg-[#E9EEF6]" /><div className="mt-5 h-28 rounded-2xl bg-[#F2F5FA]" /><div className="mt-5 h-28 rounded-2xl bg-[#F2F5FA]" /></div></section>
   }
@@ -261,6 +362,44 @@ function ProfilePage() {
               <div className="sm:col-span-2 flex justify-end"><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-[#CAD4E4] bg-white px-4 py-2.5 text-sm font-semibold text-[#172033] hover:border-[#4263EB] disabled:opacity-50"><Plus className="h-4 w-4" /> Add skill</button></div>
             </form>
             <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" /> Skill levels are self-reported, not independently assessed. Add evidence to help teammates understand your experience.</p>
+          </section>
+          <section className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF7F3] text-[#16866B]"><MessageCircle className="h-5 w-5" /></span>
+              <div><h2 className="text-lg font-semibold text-[#172033]">WhatsApp bot and notifications</h2><p className="mt-1 text-sm text-[#65738B]">Connect a phone number to receive opted-in team and hackathon updates.</p></div>
+            </div>
+            <div className="mt-5 rounded-2xl bg-[#F7F9FC] p-4">
+              {notificationPreference?.whatsapp_enabled && notificationPreference.whatsapp_verified_at && !notificationPreference.whatsapp_opted_out_at
+                ? <p className="flex items-center gap-2 text-sm font-semibold text-[#16866B]"><ShieldCheck className="h-4 w-4"/> Verified and connected · {notificationPreference.whatsapp_phone}</p>
+                : notificationPreference?.whatsapp_enabled && notificationPreference.whatsapp_opted_in_at
+                  ? <p className="text-sm font-semibold text-amber-700">Consent saved · phone verification is still pending</p>
+                  : <p className="text-sm font-medium text-[#65738B]">Not connected. Your in-app notifications continue to work.</p>}
+              <p className="mt-2 text-xs leading-5 text-[#65738B]">The bot supports HELP, TASKS, TEAMS and DEADLINES. Send STOP at any time to opt out. START does not re-enable messages; you must opt in again here.</p>
+            </div>
+            {whatsappError ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{whatsappError}</div> : null}
+            {whatsappMessage ? <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{whatsappMessage}</div> : null}
+            {whatsappCode ? <div className="mt-4 rounded-2xl border border-[#C9D5FF] bg-[#F5F7FF] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#4263EB]">One-time verification code</p>
+              <p className="mt-2 text-2xl font-bold tracking-[0.2em] text-[#172033]">{whatsappCode}</p>
+              <p className="mt-2 text-sm leading-6 text-[#65738B]">From the phone number you entered, send <strong>LINK {whatsappCode}</strong> to <strong>{whatsappBusinessNumber || 'the Code Nexus WhatsApp Business number'}</strong>. This code expires in 10 minutes and can be used once.</p>
+              {!whatsappBusinessNumber ? <p className="mt-2 text-xs text-amber-700">The business display number is not configured on this staging deployment yet.</p> : null}
+            </div> : null}
+            <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field label="WhatsApp number (international format)">
+                <input type="tel" inputMode="tel" autoComplete="tel" value={whatsappPhone} onChange={e=>setWhatsappPhone(e.target.value)} placeholder="+919876543210" className={inputClass}/>
+              </Field>
+              <button type="button" disabled={whatsappBusy || !whatsappPhone.trim() || (notificationPreference?.whatsapp_enabled === true && notificationPreference.whatsapp_verified_at !== null && notificationPreference.whatsapp_phone === whatsappPhone)}
+                onClick={()=>void requestWhatsAppLink()}
+                className="rounded-xl bg-[#16866B] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              >{whatsappBusy?'Working…':notificationPreference?.whatsapp_enabled && !notificationPreference.whatsapp_verified_at?'Send verification code':'Connect WhatsApp'}</button>
+            </div>
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-white p-4">
+              <input type="checkbox" checked={whatsappConsent} onChange={e=>setWhatsappConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-[#16866B]"/>
+              <span className="text-sm leading-6 text-[#47556B]">I explicitly agree to receive Code Nexus team, task and hackathon deadline notifications on this WhatsApp number. I understand I can send STOP or disconnect here at any time.</span>
+            </label>
+            {notificationPreference?.whatsapp_enabled || notificationPreference?.whatsapp_phone
+              ? <button type="button" disabled={whatsappBusy} onClick={()=>void disconnectWhatsApp()} className="mt-4 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 disabled:opacity-50">Disconnect WhatsApp</button>
+              : null}
           </section>
           <div className="flex justify-between"><Link to="/dashboard" className="text-sm font-semibold text-[#4263EB]">Back to dashboard</Link><Link to="/teams" className="inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">Find teammates <ArrowRight className="h-4 w-4" /></Link></div>
         </div>
