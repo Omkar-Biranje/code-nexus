@@ -38,6 +38,14 @@ function ProjectWorkspacePage(){
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [connection,setConnection]=useState<'connecting'|'live'|'fallback'>('connecting')
+  const [now,setNow]=useState(()=>new Date())
+
+  const loadComments=useCallback(async(taskId:string)=>{
+    if(!supabase||!taskId){setComments([]);return}
+    const {data,error:commentError}=await supabase.from('task_comments').select('*').eq('task_id',taskId).order('created_at',{ascending:true})
+    if(commentError){setError(commentError.message);return}
+    setComments(data??[])
+  },[supabase])
 
   const load=useCallback(async()=>{
     if(!supabase){setError('Supabase is not configured.');setLoading(false);return}
@@ -86,20 +94,17 @@ function ProjectWorkspacePage(){
     return()=>{void supabase.removeChannel(channel)}
   },[supabase,projectId,load,selectedTask])
 
-  const loadComments=useCallback(async(taskId:string)=>{
-    if(!supabase||!taskId){setComments([]);return}
-    const {data,error:commentError}=await supabase.from('task_comments').select('*').eq('task_id',taskId).order('created_at',{ascending:true})
-    if(commentError){setError(commentError.message);return}
-    setComments(data??[])
-  },[supabase])
+
 
   useEffect(()=>{void loadComments(selectedTask)},[selectedTask,loadComments])
+
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(new Date()),60000);return()=>window.clearInterval(timer)},[])
 
   const progress=useMemo(()=>{
     if(!tasks.length)return 0
     return Math.round(tasks.filter(task=>task.status==='done').length/tasks.length*100)
   },[tasks])
-  const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<Date.now()).length,[tasks])
+  const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks])
 
   async function createTask(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
