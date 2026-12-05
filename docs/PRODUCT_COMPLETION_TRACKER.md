@@ -4,7 +4,7 @@ Last updated: 5 December 2026
 
 ## Product commitment
 
-The 8 December 2026 target is the release target, not a reason to remove the differentiating product capabilities. Team matching, skill-gap analysis, team formation, collaborative task management, and notifications remain part of Code Nexus. A feature is complete only when its real data flow, permissions, error/loading states, and tests work. Never present mock/local-only behaviour as a live feature.
+The 8 December 2026 target is the release target, not a reason to remove the differentiating product capabilities. Team matching, skill-gap analysis, team formation, collaborative task management, live notifications and a WhatsApp bot remain required parts of the product. A feature is complete only when its real data flow, permissions, error/loading states, and tests work. Never present mock/local-only behaviour as a live feature.
 
 ## Evidence from the student survey
 
@@ -16,6 +16,12 @@ The 34-response survey reports:
 - 52.9% have missed a hackathon because they discovered it too late.
 
 The survey recommends the connected journey: Discover → Match → Team → Plan → Track. Sample limitations (n=34; 79.4% first-semester students) must be disclosed when citing findings.
+
+## Reference prototype review
+
+Reference: https://github.com/01010011S/CODE-NEXUS-v1.O
+
+The reference UI demonstrates Dashboard, hackathon discovery, saved events, event compare, team management, task tracking, profile, notifications, progress and settings. Its reviewed implementation uses a fixed demo login, mock hackathons, Zustand browser-persisted state, hard-coded demo profiles and local team/task/notification arrays. Its matching helper is a simple weighted calculation. These are useful interaction references, not production-ready implementations. Rebuild the workflows on Supabase Auth/Postgres/RLS/Realtime and real sourced event records. Do not copy its demo credentials, sample users, fake stats, or mock data into production.
 
 ## Full feature acceptance scope
 
@@ -53,7 +59,11 @@ The survey recommends the connected journey: Discover → Match → Team → Pla
 - Use an approved WhatsApp Business provider/API and server-side secrets; respect consent, templates, rate limits and opt-out. Never claim a WhatsApp message was sent unless the provider confirms it.
 - Email/push channels may complement WhatsApp but must be real and explicitly configured.
 
-### 6. Production readiness
+### 6. Beginner project help
+- Beginner-friendly project/coding resources and problem-solving guidance tied to actual skills and event requirements.
+- Skill-gap guidance should produce actionable learning steps and reviewed links. Do not invent resources, claim learning completion, or imply generative AI has run when it has not.
+
+### 7. Production readiness
 - Auth, RLS and server-side validation for every private record.
 - Responsive and accessible UI, loading/empty/error states, input validation and abuse/rate-limit protection.
 - Automated tests for matching, skill gaps, team permissions, task workflows and notifications.
@@ -63,17 +73,19 @@ The survey recommends the connected journey: Discover → Match → Team → Pla
 
 - Discovery ingestion and enrichment are running in Supabase staging; the Brabble slug-collision regression was fixed and the repeat run completed without record errors.
 - Saved-hackathon Dashboard and Compare flows are implemented against real Supabase data; Compare selection remains browser-local.
-- The current feature branch passes CI on commit `c24c01260e9ea6409003367ec7d8ba16b5df4a64` (application, edge/database and pinned-egress jobs).
-- Team matching, student skill profiles, skill-gap analysis, team membership persistence, shared task persistence and WhatsApp delivery are **not yet verified as implemented**. Do not label them complete.
-- Render staging static site is deployed at https://code-nexus-staging-preview.onrender.com with the two public Supabase frontend variables. The SPA rewrite `/* → /index.html` still needs to be configured in Render Dashboard and deep routes tested.
+- GitHub Actions CI on the release branch head is green.
+- Render staging static site is deployed at https://code-nexus-staging-preview.onrender.com, with only VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY configured. The successful static build is verified; Render SPA rewrite `/* → /index.html` and deep-route browser tests remain pending.
+- The reference prototype's local demo data is not used in Code Nexus production.
+- Team matching, student skill profiles, skill-gap analysis, team membership persistence, shared task persistence, realtime notifications and WhatsApp delivery are not yet verified as implemented. Do not label them complete.
 - PR #3 remains draft and unmerged. Production remains untouched.
+- Dedicated implementation branch created: `feature/team-matching-collaboration`.
 
 ## Execution order
 
-1. Finish staging deployment configuration and verify auth, discovery, saved items and compare against real staging data.
-2. Implement profile schema/RLS and profile editing; then matching and explainable skill-gap analysis with tests.
+1. Finish staging rewrite and browser verification for auth, discovery, saved items and compare.
+2. Implement student profile schema/RLS and profile editing; then explainable matching and skill-gap analysis with tests.
 3. Implement team creation, discovery, invites/join requests, roles and membership permissions.
-4. Implement persisted collaborative tasks, project progress and realtime in-app notifications.
+4. Implement persisted collaborative tasks, project progress, milestones and realtime in-app notifications.
 5. Integrate WhatsApp only after provider account, credentials, phone verification, consent and delivery callbacks are available.
 6. Run complete end-to-end and security checks; merge/deploy only after release gates pass.
 
