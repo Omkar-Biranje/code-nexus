@@ -3,6 +3,7 @@ import {
   constantTimeEqual,
   hmacSha256Hex,
   normalizeWhatsAppPhone,
+  normalizeWhatsAppSender,
 } from '../_shared/whatsapp.ts'
 
 Deno.test('normalizes international WhatsApp numbers to E.164', () => {
@@ -11,8 +12,12 @@ Deno.test('normalizes international WhatsApp numbers to E.164', () => {
   assertEquals(normalizeWhatsAppPhone('+1 (415) 555-2671'), '+14155552671')
 })
 
+Deno.test('normalizes Meta sender numbers and rejects local-only profile phone numbers', () => {
+  assertEquals(normalizeWhatsAppSender('919876543210'), '+919876543210')
+})
+
 Deno.test('rejects malformed, local-only and overlong WhatsApp phone numbers', () => {
-  assertEquals(normalizeWhatsAppPhone('9876543210'), '+9876543210')
+  assertEquals(normalizeWhatsAppPhone('9876543210'), null)
   assertEquals(normalizeWhatsAppPhone(''), null)
   assertEquals(normalizeWhatsAppPhone('+0123456789'), null)
   assertEquals(normalizeWhatsAppPhone('+123'), null)
