@@ -1,6 +1,6 @@
 # CODE NEXUS — Development status
 
-**Last updated:** 2 December 2026  
+**Last updated:** 5 December 2026  
 **Active branch:** `automation/brabble-source-adapter`  
 **Draft pull request:** [#3 — Add Brabble discovery and pinned-egress proxy](https://github.com/Omkar-Biranje/code-nexus/pull/3)  
 **Latest branch commit at this update:** `1866478f4db955633d13027b1d24e47db08797f4`
@@ -115,3 +115,23 @@ The Vite bundle still emits a non-blocking chunk-size warning (the main JavaScri
 - This is deterministic unit-level coverage of the new-event/idempotency path. It does **not** replace a live staging test against a genuinely new source item.
 - Commit: `bbe1d96651dddfd03dbeb401322b15694d111240`.
 - CI run [#47537881874](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47537881874) was queued when this note was written; do not claim it passed until the run completes.
+
+
+## New-event creation verified against live staging data — 5 December 2026
+
+A review of the actual staging database confirms that new Brabble records were inserted by scheduled ingestion:
+
+- On 4 December at 03:00 UTC, 16 new Brabble hackathon rows were created.
+- On 5 December at 11:00 UTC, a Brabble run discovered 426 source records, created 19 new hackathon rows, updated 344 existing rows, routed 61 to review and recorded 2 record-processing failures.
+- Later hourly runs returned the same source set and updated existing rows with `records_created = 0`; the 19 inserted rows retained their original IDs. This is live evidence of create-once/update-on-refresh behavior.
+- The same two Brabble source records repeatedly fail: `mlh-code-for-change-a8` (“Code for Change”) and `unstop-1759192` (“BeachHack Season 8”). Their discovery records show `error` and have no linked hackathon row. The run-level error text is intentionally generic (“Record processing failed.”); the exact underlying database/operation exception has not yet been isolated. Investigate before marking Brabble fully healthy.
+- Brabble's `lastSuccessfulSyncAt` remains stale (last inspected: 2 December), because the two per-record errors cause the source run to be marked failed/degraded even though other records are being created and updated.
+- Last inspected staging inventory: 459 Brabble rows (368 published, 53 draft, 38 archived) and 12 Hackalendar rows (8 published, 4 archived).
+
+### Recurring-discovery unit test and CI
+
+- Added the deterministic test `creates a new source event once and updates the same record on the next discovery run`, using stateful test persistence to model two scheduled runs. The test proves one create on run one and one update/no duplicate on run two.
+- Owner pulled and ran the latest code: Vitest 77/77 plus Google Apps Script Node tests 7/7 (84 total); ESLint and Vite/TypeScript production build passed. The only build message is the non-blocking >500 KB bundle warning (main JS approximately 721 KB).
+- GitHub Actions run [#308](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47537881874) passed all three jobs: application, edge/database (including fresh migrations and pgTAP), and pinned-egress proxy.
+- Test code commit: `bbe1d96651dddfd03dbeb401322b15694d111240`.
+
