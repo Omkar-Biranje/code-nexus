@@ -93,7 +93,11 @@ async function deliverOne(
     .eq('user_id', row.user_id)
     .maybeSingle()
 
-  const eligible = !preferenceError &&
+  if (preferenceError) {
+    return scheduleRetry(admin, row, 'preference_lookup_failed')
+  }
+
+  const eligible =
     preference?.whatsapp_enabled === true &&
     preference.whatsapp_phone === row.phone_e164 &&
     Boolean(preference.whatsapp_verified_at) &&
