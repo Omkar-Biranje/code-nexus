@@ -80,7 +80,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
 - Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
-- CI run `47550860546` passed all three jobs on `edc07c6`: app tests/lint/TypeScript/build, fresh-database migrations/pgTAP and proxy security/build. Migration filename alignment commits require final CI.
+- Latest branch head `fc7100fcbb5455ec52322ac9c71f23a8a20d94be` passed all three jobs in CI run `47551465854`: app tests/lint/TypeScript/build, fresh-database migrations/pgTAP and proxy security/build.
 
 ### Discovery and saved-opportunity foundation
 - Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
