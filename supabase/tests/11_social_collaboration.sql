@@ -3,7 +3,7 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(30);
+select plan(43);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -16,12 +16,19 @@ select has_table('public','team_join_requests','team join requests table exists'
 select has_table('public','project_tasks','project task table exists');
 select has_table('public','task_comments','task comments table exists');
 select has_table('public','user_notifications','user notifications table exists');
+select has_table('public','whatsapp_link_codes','WhatsApp one-time phone link codes exist');
+select has_table('public','whatsapp_notification_outbox','WhatsApp transactional outbox exists');
+select has_table('public','whatsapp_webhook_receipts','WhatsApp webhook idempotency receipts exist');
 select ok(not has_table_privilege('anon','public.student_profiles','select'),'anonymous cannot read student profiles');
 select ok(not has_table_privilege('anon','public.team_projects','select'),'anonymous cannot read team projects');
 select ok(not has_table_privilege('anon','public.project_tasks','select'),'anonymous cannot read team tasks');
+select ok(not has_table_privilege('anon','public.whatsapp_link_codes','select'),'anonymous cannot read WhatsApp link codes');
+select ok(not has_table_privilege('authenticated','public.whatsapp_link_codes','select'),'authenticated users cannot read raw WhatsApp link codes');
+select ok(not has_table_privilege('authenticated','public.whatsapp_notification_outbox','select'),'authenticated users cannot read WhatsApp outbox');
+select ok(not has_table_privilege('authenticated','public.whatsapp_webhook_receipts','select'),'authenticated users cannot read webhook receipts');
 
 -- RLS is enabled for every social table.
-select ok((select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('student_profiles','student_skills','team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications','notification_preferences')),'RLS enabled on all social tables');
+select ok((select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('student_profiles','student_skills','team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications','notification_preferences','whatsapp_link_codes','whatsapp_notification_outbox','whatsapp_webhook_receipts')),'RLS enabled on social and WhatsApp pipeline tables');
 
 -- Server-side atomic team creation function is authenticated-only.
 select ok(has_function_privilege('authenticated','public.create_team_with_requirements(text,text,text,uuid,smallint,jsonb)','execute'),'authenticated users can create teams through validated RPC');
@@ -42,5 +49,12 @@ select has_column('public','user_notifications','dedupe_key','notification dedup
 select ok(exists(select 1 from cron.job where jobname='code-nexus-hackathon-deadline-reminders'),'hourly deadline reminder job is scheduled');
 select ok((select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename in ('team_projects','team_members','team_required_skills','team_join_requests','project_tasks','task_comments','user_notifications'))=7,'all collaboration tables are in Realtime publication');
 select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='team_members' and t.tgname='team_members_notify_invitee' and not t.tgisinternal),'team invite notification trigger is installed');
+select has_function('public','claim_whatsapp_notification_outbox','WhatsApp outbox claim function exists');
+select ok(has_function_privilege('service_role','public.claim_whatsapp_notification_outbox(integer)','execute'),'only service role can claim WhatsApp outbox jobs');
+select ok(not has_function_privilege('authenticated','public.claim_whatsapp_notification_outbox(integer)','execute'),'authenticated users cannot claim WhatsApp outbox jobs');
+select has_function('public','enqueue_whatsapp_notification','WhatsApp enqueue trigger function exists');
+select ok(not has_function_privilege('authenticated','public.enqueue_whatsapp_notification()','execute'),'authenticated users cannot execute WhatsApp enqueue function');
+select ok(exists(select 1 from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='user_notifications' and t.tgname='user_notifications_enqueue_whatsapp' and not t.tgisinternal),'in-app notification inserts enqueue eligible WhatsApp messages');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='notification_preferences_whatsapp_phone_uidx'),'one active account per WhatsApp number is enforced');
 select * from finish();
 rollback;
