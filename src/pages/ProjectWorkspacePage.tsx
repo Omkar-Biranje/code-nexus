@@ -34,6 +34,7 @@ function ProjectWorkspacePage(){
   const [taskDraft,setTaskDraft]=useState(blankTask)
   const [createOpen,setCreateOpen]=useState(false)
   const [loading,setLoading]=useState(true)
+  const [initialLoadStarted,setInitialLoadStarted]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
@@ -79,6 +80,8 @@ function ProjectWorkspacePage(){
   },[supabase,projectId,selectedTask])
 
 
+
+  if(!initialLoadStarted){setInitialLoadStarted(true);void load()}
 
   useEffect(()=>{
     if(!supabase||!projectId)return
