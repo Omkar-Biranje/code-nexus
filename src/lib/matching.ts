@@ -26,19 +26,26 @@ function availabilityScore(
   const commonKeys = Object.keys(team).filter(key => key in candidate)
   if (commonKeys.length === 0) return null
   let matches = 0
+  let comparedDimensions = 0
   for (const key of commonKeys) {
     const candidateValue = candidate[key]
     const teamValue = team[key]
+    if (candidateValue === null || candidateValue === undefined || teamValue === null || teamValue === undefined) continue
     if (Array.isArray(candidateValue) && Array.isArray(teamValue)) {
       const shared = candidateValue.map(String).map(normalize)
       const required = teamValue.map(String).map(normalize)
       if (required.length === 0) continue
       matches += required.filter(value => shared.includes(value)).length / required.length
+      comparedDimensions += 1
     } else {
-      matches += String(candidateValue) === String(teamValue) ? 1 : 0
+      const candidateText = String(candidateValue).trim()
+      const teamText = String(teamValue).trim()
+      if (!candidateText || !teamText) continue
+      matches += candidateText === teamText ? 1 : 0
+      comparedDimensions += 1
     }
   }
-  return commonKeys.length > 0 ? matches / commonKeys.length : null
+  return comparedDimensions > 0 ? matches / comparedDimensions : null
 }
 
 function skillScore(candidate: MatchCandidate, requirements: TeamSkillRequirement[]): number | null {
