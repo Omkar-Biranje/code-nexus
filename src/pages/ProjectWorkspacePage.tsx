@@ -34,7 +34,6 @@ function ProjectWorkspacePage(){
   const [taskDraft,setTaskDraft]=useState(blankTask)
   const [createOpen,setCreateOpen]=useState(false)
   const [loading,setLoading]=useState(true)
-  const [initialLoadStarted,setInitialLoadStarted]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
@@ -81,7 +80,9 @@ function ProjectWorkspacePage(){
 
 
 
-  if(!initialLoadStarted){setInitialLoadStarted(true);void load()}
+  // The effect starts an asynchronous Supabase request; state updates occur after network responses.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(()=>{void load()},[load])
 
   useEffect(()=>{
     if(!supabase||!projectId)return
