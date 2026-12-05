@@ -152,7 +152,7 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
   })
 
-  it('uses a source-specific slug when a different event already owns the title slug', async () => {
+  it('uses collision-safe slugs for distinct same-title events in a single discovery run', async () => {
     const existing = [{
       id: 'existing-beachhack',
       title: 'BeachHack Season 8',
@@ -172,25 +172,34 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
       listExistingHackathons: async () => existing.map((row) => ({ ...row })),
       createHackathon: async (payload) => {
         insertedPayloads.push(payload)
-        return { id: 'new-beachhack-record' }
+        return { id: `new-beachhack-record-${insertedPayloads.length}` }
       },
     }
-    const raw = rawEvent(
+    const first = rawEvent(
       'BeachHack Season 8',
       'unstop-1759192',
       'https://unstop.com/hackathons/beachhack-season-8',
     )
+    const second = rawEvent(
+      'BeachHack Season 8',
+      'unstop-1759200',
+      'https://unstop.com/hackathons/beachhack-season-8-build',
+    )
 
     const result = await runSourceIngestion({
       sourceId: 'source-1',
-      adapter: adapter([raw]),
+      adapter: adapter([first, second]),
       deps,
     })
 
-    expect(result).toMatchObject({ discovered: 1, created: 1, failed: 0 })
-    expect(insertedPayloads[0]?.slug).toBe('beachhack-season-8-official-source-unstop-1759192')
-    expect(insertedPayloads[0]?.slug).not.toBe('beachhack-season-8')
+    expect(result).toMatchObject({ discovered: 2, created: 2, failed: 0 })
+    expect(insertedPayloads.map((payload) => payload.slug)).toEqual([
+      'beachhack-season-8-official-source-unstop-1759192',
+      'beachhack-season-8-official-source-unstop-1759200',
+    ])
+    expect(new Set(insertedPayloads.map((payload) => payload.slug)).size).toBe(2)
   })
+
 
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
     const stored: Array<{
