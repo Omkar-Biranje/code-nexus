@@ -78,8 +78,8 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Database triggers for join requests, task assignment and task updates; hourly hackathon-deadline notification cron.
 - New collaboration schema tables exist in staging with RLS enabled. The table set includes profiles, skills, teams, members, required skills, join requests, project tasks, task comments, user notifications and notification preferences.
 - Privileged helper/trigger functions were audited for fixed search paths and execute grants; private table policies were inspected.
-- Latest collaboration commit: `6ff7994ea6af86e6305a9e57e5621612c6e7dd66`.
-- Latest CI run `47548875589` passed all three jobs: app tests/lint/build, Edge Function/fresh-database migration/pgTAP tests and pinned-egress proxy security/build checks.
+- `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
+- CI run `47550860546` passed all three jobs on `edc07c6`: app tests/lint/TypeScript/build, fresh-database migrations/pgTAP and proxy security/build. Migration filename alignment commits require final CI.
 
 ### Discovery and saved-opportunity foundation
 - Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
