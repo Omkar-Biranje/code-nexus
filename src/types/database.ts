@@ -1,2 +1,1376 @@
-// Generated from the Code Nexus Supabase staging project.
-{"types":"export type Json =\n  | string\n  | number\n  | boolean\n  | null\n  | { [key: string]: Json | undefined }\n  | Json[]\n\nexport type Database = {\n  // Allows to automatically instantiate createClient with right options\n  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)\n  __InternalSupabase: {\n    PostgrestVersion: \"17.1\"\n  }\n  public: {\n    Tables: {\n      admin_users: {\n        Row: {\n          created_at: string\n          granted_by: string | null\n          note: string | null\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          granted_by?: string | null\n          note?: string | null\n          user_id: string\n        }\n        Update: {\n          created_at?: string\n          granted_by?: string | null\n          note?: string | null\n          user_id?: string\n        }\n        Relationships: []\n      }\n      discovered_events: {\n        Row: {\n          confidence_score: number | null\n          created_at: string\n          discovered_at: string\n          discovery_status: string\n          external_url: string | null\n          id: string\n          last_seen_at: string\n          linked_hackathon_id: string | null\n          normalized_payload: Json | null\n          raw_payload: NonNullable<Json>\n          source_id: string\n          source_record_id: string | null\n          title: string | null\n          updated_at: string\n        }\n        ComputedFields: never\n        Insert: {\n          confidence_score?: number | null\n          created_at?: string\n          discovered_at?: string\n          discovery_status?: string\n          external_url?: string | null\n          id?: string\n          last_seen_at?: string\n          linked_hackathon_id?: string | null\n          normalized_payload?: Json | null\n          raw_payload?: NonNullable<Json>\n          source_id: string\n          source_record_id?: string | null\n          title?: string | null\n          updated_at?: string\n        }\n        Update: {\n          confidence_score?: number | null\n          created_at?: string\n          discovered_at?: string\n          discovery_status?: string\n          external_url?: string | null\n          id?: string\n          last_seen_at?: string\n          linked_hackathon_id?: string | null\n          normalized_payload?: Json | null\n          raw_payload?: NonNullable<Json>\n          source_id?: string\n          source_record_id?: string | null\n          title?: string | null\n          updated_at?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"discovered_events_linked_hackathon_id_fkey\"\n            columns: [\"linked_hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n          {\n            foreignKeyName: \"discovered_events_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_source_health\"\n            referencedColumns: [\"source_id\"]\n          },\n          {\n            foreignKeyName: \"discovered_events_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_sources\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      event_link_history: {\n        Row: {\n          actor_user_id: string | null\n          change_note: string | null\n          changed_at: string\n          field_name: string\n          hackathon_id: string\n          id: string\n          new_value: string | null\n          previous_value: string | null\n        }\n        ComputedFields: never\n        Insert: {\n          actor_user_id?: string | null\n          change_note?: string | null\n          changed_at?: string\n          field_name: string\n          hackathon_id: string\n          id?: string\n          new_value?: string | null\n          previous_value?: string | null\n        }\n        Update: {\n          actor_user_id?: string | null\n          change_note?: string | null\n          changed_at?: string\n          field_name?: string\n          hackathon_id?: string\n          id?: string\n          new_value?: string | null\n          previous_value?: string | null\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"event_link_history_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      event_source_history: {\n        Row: {\n          confidence_score: number | null\n          created_at: string\n          discovered_event_id: string | null\n          first_seen_at: string\n          hackathon_id: string\n          id: string\n          last_seen_at: string\n          notes: string | null\n          source_id: string | null\n          source_name: string | null\n          source_record_id: string | null\n          source_url: string | null\n        }\n        ComputedFields: never\n        Insert: {\n          confidence_score?: number | null\n          created_at?: string\n          discovered_event_id?: string | null\n          first_seen_at?: string\n          hackathon_id: string\n          id?: string\n          last_seen_at?: string\n          notes?: string | null\n          source_id?: string | null\n          source_name?: string | null\n          source_record_id?: string | null\n          source_url?: string | null\n        }\n        Update: {\n          confidence_score?: number | null\n          created_at?: string\n          discovered_event_id?: string | null\n          first_seen_at?: string\n          hackathon_id?: string\n          id?: string\n          last_seen_at?: string\n          notes?: string | null\n          source_id?: string | null\n          source_name?: string | null\n          source_record_id?: string | null\n          source_url?: string | null\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"event_source_history_discovered_event_id_fkey\"\n            columns: [\"discovered_event_id\"]\n            isOneToOne: false\n            referencedRelation: \"discovered_events\"\n            referencedColumns: [\"id\"]\n          },\n          {\n            foreignKeyName: \"event_source_history_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n          {\n            foreignKeyName: \"event_source_history_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_source_health\"\n            referencedColumns: [\"source_id\"]\n          },\n          {\n            foreignKeyName: \"event_source_history_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_sources\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      event_verification_logs: {\n        Row: {\n          actor_user_id: string | null\n          checked_at: string\n          created_at: string\n          evidence_url: string | null\n          hackathon_id: string\n          id: string\n          new_publication_status: string | null\n          new_verification_status: string | null\n          notes: string | null\n          previous_publication_status: string | null\n          previous_verification_status: string | null\n        }\n        ComputedFields: never\n        Insert: {\n          actor_user_id?: string | null\n          checked_at?: string\n          created_at?: string\n          evidence_url?: string | null\n          hackathon_id: string\n          id?: string\n          new_publication_status?: string | null\n          new_verification_status?: string | null\n          notes?: string | null\n          previous_publication_status?: string | null\n          previous_verification_status?: string | null\n        }\n        Update: {\n          actor_user_id?: string | null\n          checked_at?: string\n          created_at?: string\n          evidence_url?: string | null\n          hackathon_id?: string\n          id?: string\n          new_publication_status?: string | null\n          new_verification_status?: string | null\n          notes?: string | null\n          previous_publication_status?: string | null\n          previous_verification_status?: string | null\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"event_verification_logs_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      hackathon_enrichment: {\n        Row: {\n          attempted_at: string | null\n          attempts: number\n          created_at: string\n          enriched_at: string | null\n          error_code: string | null\n          extracted_fields: NonNullable<Json>\n          field_sources: NonNullable<Json>\n          hackathon_id: string\n          issues: NonNullable<Json>\n          page_title: string | null\n          page_url: string | null\n          status: string\n          updated_at: string\n        }\n        ComputedFields: never\n        Insert: {\n          attempted_at?: string | null\n          attempts?: number\n          created_at?: string\n          enriched_at?: string | null\n          error_code?: string | null\n          extracted_fields?: NonNullable<Json>\n          field_sources?: NonNullable<Json>\n          hackathon_id: string\n          issues?: NonNullable<Json>\n          page_title?: string | null\n          page_url?: string | null\n          status?: string\n          updated_at?: string\n        }\n        Update: {\n          attempted_at?: string | null\n          attempts?: number\n          created_at?: string\n          enriched_at?: string | null\n          error_code?: string | null\n          extracted_fields?: NonNullable<Json>\n          field_sources?: NonNullable<Json>\n          hackathon_id?: string\n          issues?: NonNullable<Json>\n          page_title?: string | null\n          page_url?: string | null\n          status?: string\n          updated_at?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"hackathon_enrichment_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: true\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      hackathons: {\n        Row: {\n          confidence_score: number | null\n          country: string | null\n          created_at: string\n          created_by: string | null\n          currency: string | null\n          description: string | null\n          description_source: string | null\n          difficulty: string | null\n          discovery_source_url: string | null\n          eligibility: string | null\n          eligible_branches: string[] | null\n          eligible_years: string[] | null\n          entry_fee: number | null\n          event_end_at: string | null\n          event_origin: string\n          event_start_at: string | null\n          first_discovered_at: string | null\n          id: string\n          is_cancelled: boolean | null\n          last_checked_at: string | null\n          last_updated_at: string\n          location: string | null\n          mode: string | null\n          official_event_url: string | null\n          official_url: string | null\n          organizer_name: string | null\n          organizer_profile_id: string | null\n          organizer_website_url: string | null\n          prize_amount: number | null\n          prize_description: string | null\n          publication_status: string\n          registration_deadline: string | null\n          registration_host_name: string | null\n          registration_host_type: string\n          registration_start_at: string | null\n          registration_url: string | null\n          registration_url_verified_at: string | null\n          skills: string[] | null\n          slug: string | null\n          source_name: string | null\n          source_record_id: string | null\n          source_url: string | null\n          submission_deadline: string | null\n          team_size_max: number | null\n          team_size_min: number | null\n          technologies: string[] | null\n          themes: string[] | null\n          title: string\n          verification_status: string\n        }\n        ComputedFields: never\n        Insert: {\n          confidence_score?: number | null\n          country?: string | null\n          created_at?: string\n          created_by?: string | null\n          currency?: string | null\n          description?: string | null\n          description_source?: string | null\n          difficulty?: string | null\n          discovery_source_url?: string | null\n          eligibility?: string | null\n          eligible_branches?: string[] | null\n          eligible_years?: string[] | null\n          entry_fee?: number | null\n          event_end_at?: string | null\n          event_origin?: string\n          event_start_at?: string | null\n          first_discovered_at?: string | null\n          id?: string\n          is_cancelled?: boolean | null\n          last_checked_at?: string | null\n          last_updated_at?: string\n          location?: string | null\n          mode?: string | null\n          official_event_url?: string | null\n          official_url?: string | null\n          organizer_name?: string | null\n          organizer_profile_id?: string | null\n          organizer_website_url?: string | null\n          prize_amount?: number | null\n          prize_description?: string | null\n          publication_status?: string\n          registration_deadline?: string | null\n          registration_host_name?: string | null\n          registration_host_type?: string\n          registration_start_at?: string | null\n          registration_url?: string | null\n          registration_url_verified_at?: string | null\n          skills?: string[] | null\n          slug?: string | null\n          source_name?: string | null\n          source_record_id?: string | null\n          source_url?: string | null\n          submission_deadline?: string | null\n          team_size_max?: number | null\n          team_size_min?: number | null\n          technologies?: string[] | null\n          themes?: string[] | null\n          title: string\n          verification_status?: string\n        }\n        Update: {\n          confidence_score?: number | null\n          country?: string | null\n          created_at?: string\n          created_by?: string | null\n          currency?: string | null\n          description?: string | null\n          description_source?: string | null\n          difficulty?: string | null\n          discovery_source_url?: string | null\n          eligibility?: string | null\n          eligible_branches?: string[] | null\n          eligible_years?: string[] | null\n          entry_fee?: number | null\n          event_end_at?: string | null\n          event_origin?: string\n          event_start_at?: string | null\n          first_discovered_at?: string | null\n          id?: string\n          is_cancelled?: boolean | null\n          last_checked_at?: string | null\n          last_updated_at?: string\n          location?: string | null\n          mode?: string | null\n          official_event_url?: string | null\n          official_url?: string | null\n          organizer_name?: string | null\n          organizer_profile_id?: string | null\n          organizer_website_url?: string | null\n          prize_amount?: number | null\n          prize_description?: string | null\n          publication_status?: string\n          registration_deadline?: string | null\n          registration_host_name?: string | null\n          registration_host_type?: string\n          registration_start_at?: string | null\n          registration_url?: string | null\n          registration_url_verified_at?: string | null\n          skills?: string[] | null\n          slug?: string | null\n          source_name?: string | null\n          source_record_id?: string | null\n          source_url?: string | null\n          submission_deadline?: string | null\n          team_size_max?: number | null\n          team_size_min?: number | null\n          technologies?: string[] | null\n          themes?: string[] | null\n          title?: string\n          verification_status?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"hackathons_organizer_profile_id_fkey\"\n            columns: [\"organizer_profile_id\"]\n            isOneToOne: false\n            referencedRelation: \"organizer_profiles\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      ingestion_runs: {\n        Row: {\n          created_at: string\n          error_message: string | null\n          finished_at: string | null\n          id: string\n          lease_expires_at: string | null\n          metadata: NonNullable<Json>\n          records_created: number\n          records_discovered: number\n          records_skipped: number\n          records_updated: number\n          source_id: string\n          started_at: string | null\n          status: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          error_message?: string | null\n          finished_at?: string | null\n          id?: string\n          lease_expires_at?: string | null\n          metadata?: NonNullable<Json>\n          records_created?: number\n          records_discovered?: number\n          records_skipped?: number\n          records_updated?: number\n          source_id: string\n          started_at?: string | null\n          status: string\n        }\n        Update: {\n          created_at?: string\n          error_message?: string | null\n          finished_at?: string | null\n          id?: string\n          lease_expires_at?: string | null\n          metadata?: NonNullable<Json>\n          records_created?: number\n          records_discovered?: number\n          records_skipped?: number\n          records_updated?: number\n          source_id?: string\n          started_at?: string | null\n          status?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"ingestion_runs_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_source_health\"\n            referencedColumns: [\"source_id\"]\n          },\n          {\n            foreignKeyName: \"ingestion_runs_source_id_fkey\"\n            columns: [\"source_id\"]\n            isOneToOne: false\n            referencedRelation: \"ingestion_sources\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      ingestion_sources: {\n        Row: {\n          base_url: string | null\n          config: NonNullable<Json>\n          created_at: string\n          id: string\n          is_enabled: boolean\n          name: string\n          notes: string | null\n          source_type: string\n          updated_at: string\n        }\n        ComputedFields: never\n        Insert: {\n          base_url?: string | null\n          config?: NonNullable<Json>\n          created_at?: string\n          id?: string\n          is_enabled?: boolean\n          name: string\n          notes?: string | null\n          source_type: string\n          updated_at?: string\n        }\n        Update: {\n          base_url?: string | null\n          config?: NonNullable<Json>\n          created_at?: string\n          id?: string\n          is_enabled?: boolean\n          name?: string\n          notes?: string | null\n          source_type?: string\n          updated_at?: string\n        }\n        Relationships: []\n      }\n      notification_preferences: {\n        Row: {\n          email_enabled: boolean\n          in_app_enabled: boolean\n          updated_at: string\n          user_id: string\n          whatsapp_enabled: boolean\n          whatsapp_opted_in_at: string | null\n          whatsapp_opted_out_at: string | null\n          whatsapp_phone: string | null\n          whatsapp_verified_at: string | null\n        }\n        ComputedFields: never\n        Insert: {\n          email_enabled?: boolean\n          in_app_enabled?: boolean\n          updated_at?: string\n          user_id: string\n          whatsapp_enabled?: boolean\n          whatsapp_opted_in_at?: string | null\n          whatsapp_opted_out_at?: string | null\n          whatsapp_phone?: string | null\n          whatsapp_verified_at?: string | null\n        }\n        Update: {\n          email_enabled?: boolean\n          in_app_enabled?: boolean\n          updated_at?: string\n          user_id?: string\n          whatsapp_enabled?: boolean\n          whatsapp_opted_in_at?: string | null\n          whatsapp_opted_out_at?: string | null\n          whatsapp_phone?: string | null\n          whatsapp_verified_at?: string | null\n        }\n        Relationships: []\n      }\n      organizer_members: {\n        Row: {\n          created_at: string\n          invited_by: string | null\n          member_role: string\n          member_status: string\n          organizer_profile_id: string\n          updated_at: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          invited_by?: string | null\n          member_role: string\n          member_status?: string\n          organizer_profile_id: string\n          updated_at?: string\n          user_id: string\n        }\n        Update: {\n          created_at?: string\n          invited_by?: string | null\n          member_role?: string\n          member_status?: string\n          organizer_profile_id?: string\n          updated_at?: string\n          user_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"organizer_members_organizer_profile_id_fkey\"\n            columns: [\"organizer_profile_id\"]\n            isOneToOne: false\n            referencedRelation: \"organizer_profiles\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      organizer_profiles: {\n        Row: {\n          created_at: string\n          created_by: string\n          description: string | null\n          display_name: string\n          id: string\n          organizer_type: string\n          updated_at: string\n          verification_evidence_url: string | null\n          verification_status: string\n          verified_at: string | null\n          verified_by: string | null\n          website_url: string | null\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          created_by: string\n          description?: string | null\n          display_name: string\n          id?: string\n          organizer_type: string\n          updated_at?: string\n          verification_evidence_url?: string | null\n          verification_status?: string\n          verified_at?: string | null\n          verified_by?: string | null\n          website_url?: string | null\n        }\n        Update: {\n          created_at?: string\n          created_by?: string\n          description?: string | null\n          display_name?: string\n          id?: string\n          organizer_type?: string\n          updated_at?: string\n          verification_evidence_url?: string | null\n          verification_status?: string\n          verified_at?: string | null\n          verified_by?: string | null\n          website_url?: string | null\n        }\n        Relationships: []\n      }\n      project_tasks: {\n        Row: {\n          created_at: string\n          created_by: string\n          description: string\n          due_at: string | null\n          id: string\n          owner_user_id: string | null\n          position: number\n          priority: string\n          status: string\n          team_id: string\n          title: string\n          updated_at: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          created_by: string\n          description?: string\n          due_at?: string | null\n          id?: string\n          owner_user_id?: string | null\n          position?: number\n          priority?: string\n          status?: string\n          team_id: string\n          title: string\n          updated_at?: string\n        }\n        Update: {\n          created_at?: string\n          created_by?: string\n          description?: string\n          due_at?: string | null\n          id?: string\n          owner_user_id?: string | null\n          position?: number\n          priority?: string\n          status?: string\n          team_id?: string\n          title?: string\n          updated_at?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"project_tasks_team_id_fkey\"\n            columns: [\"team_id\"]\n            isOneToOne: false\n            referencedRelation: \"team_projects\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      saved_hackathons: {\n        Row: {\n          created_at: string\n          hackathon_id: string\n          notes: string | null\n          saved_at: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          hackathon_id: string\n          notes?: string | null\n          saved_at?: string\n          user_id: string\n        }\n        Update: {\n          created_at?: string\n          hackathon_id?: string\n          notes?: string | null\n          saved_at?: string\n          user_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"saved_hackathons_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      student_profiles: {\n        Row: {\n          availability: NonNullable<Json>\n          bio: string | null\n          branch: string | null\n          college: string | null\n          country: string | null\n          created_at: string\n          discoverable: boolean\n          display_name: string\n          experience_level: string\n          github_url: string | null\n          interests: string[]\n          linkedin_url: string | null\n          preferred_roles: string[]\n          semester: number | null\n          timezone: string | null\n          updated_at: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          availability?: NonNullable<Json>\n          bio?: string | null\n          branch?: string | null\n          college?: string | null\n          country?: string | null\n          created_at?: string\n          discoverable?: boolean\n          display_name: string\n          experience_level?: string\n          github_url?: string | null\n          interests?: string[]\n          linkedin_url?: string | null\n          preferred_roles?: string[]\n          semester?: number | null\n          timezone?: string | null\n          updated_at?: string\n          user_id: string\n        }\n        Update: {\n          availability?: NonNullable<Json>\n          bio?: string | null\n          branch?: string | null\n          college?: string | null\n          country?: string | null\n          created_at?: string\n          discoverable?: boolean\n          display_name?: string\n          experience_level?: string\n          github_url?: string | null\n          interests?: string[]\n          linkedin_url?: string | null\n          preferred_roles?: string[]\n          semester?: number | null\n          timezone?: string | null\n          updated_at?: string\n          user_id?: string\n        }\n        Relationships: []\n      }\n      student_skills: {\n        Row: {\n          created_at: string\n          evidence_note: string | null\n          id: string\n          proficiency: number\n          skill_name: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          evidence_note?: string | null\n          id?: string\n          proficiency: number\n          skill_name: string\n          user_id: string\n        }\n        Update: {\n          created_at?: string\n          evidence_note?: string | null\n          id?: string\n          proficiency?: number\n          skill_name?: string\n          user_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"student_skills_user_id_fkey\"\n            columns: [\"user_id\"]\n            isOneToOne: false\n            referencedRelation: \"student_profiles\"\n            referencedColumns: [\"user_id\"]\n          },\n        ]\n      }\n      task_comments: {\n        Row: {\n          author_id: string\n          body: string\n          created_at: string\n          id: string\n          task_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          author_id: string\n          body: string\n          created_at?: string\n          id?: string\n          task_id: string\n        }\n        Update: {\n          author_id?: string\n          body?: string\n          created_at?: string\n          id?: string\n          task_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"task_comments_task_id_fkey\"\n            columns: [\"task_id\"]\n            isOneToOne: false\n            referencedRelation: \"project_tasks\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      team_join_requests: {\n        Row: {\n          applicant_id: string\n          created_at: string\n          id: string\n          message: string | null\n          reviewed_at: string | null\n          reviewed_by: string | null\n          status: string\n          team_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          applicant_id: string\n          created_at?: string\n          id?: string\n          message?: string | null\n          reviewed_at?: string | null\n          reviewed_by?: string | null\n          status?: string\n          team_id: string\n        }\n        Update: {\n          applicant_id?: string\n          created_at?: string\n          id?: string\n          message?: string | null\n          reviewed_at?: string | null\n          reviewed_by?: string | null\n          status?: string\n          team_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"team_join_requests_team_id_fkey\"\n            columns: [\"team_id\"]\n            isOneToOne: false\n            referencedRelation: \"team_projects\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      team_members: {\n        Row: {\n          created_at: string\n          joined_at: string | null\n          member_role: string\n          status: string\n          team_id: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          joined_at?: string | null\n          member_role?: string\n          status?: string\n          team_id: string\n          user_id: string\n        }\n        Update: {\n          created_at?: string\n          joined_at?: string | null\n          member_role?: string\n          status?: string\n          team_id?: string\n          user_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"team_members_team_id_fkey\"\n            columns: [\"team_id\"]\n            isOneToOne: false\n            referencedRelation: \"team_projects\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      team_projects: {\n        Row: {\n          created_at: string\n          created_by: string\n          description: string\n          goal: string | null\n          hackathon_id: string | null\n          id: string\n          max_members: number\n          name: string\n          status: string\n          updated_at: string\n          visibility: string\n        }\n        ComputedFields: never\n        Insert: {\n          created_at?: string\n          created_by: string\n          description?: string\n          goal?: string | null\n          hackathon_id?: string | null\n          id?: string\n          max_members?: number\n          name: string\n          status?: string\n          updated_at?: string\n          visibility?: string\n        }\n        Update: {\n          created_at?: string\n          created_by?: string\n          description?: string\n          goal?: string | null\n          hackathon_id?: string | null\n          id?: string\n          max_members?: number\n          name?: string\n          status?: string\n          updated_at?: string\n          visibility?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"team_projects_hackathon_id_fkey\"\n            columns: [\"hackathon_id\"]\n            isOneToOne: false\n            referencedRelation: \"hackathons\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      team_required_skills: {\n        Row: {\n          id: string\n          importance: string\n          min_proficiency: number\n          role_name: string | null\n          skill_name: string\n          team_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          id?: string\n          importance?: string\n          min_proficiency?: number\n          role_name?: string | null\n          skill_name: string\n          team_id: string\n        }\n        Update: {\n          id?: string\n          importance?: string\n          min_proficiency?: number\n          role_name?: string | null\n          skill_name?: string\n          team_id?: string\n        }\n        Relationships: [\n          {\n            foreignKeyName: \"team_required_skills_team_id_fkey\"\n            columns: [\"team_id\"]\n            isOneToOne: false\n            referencedRelation: \"team_projects\"\n            referencedColumns: [\"id\"]\n          },\n        ]\n      }\n      user_notifications: {\n        Row: {\n          actor_id: string | null\n          body: string\n          created_at: string\n          id: string\n          notification_type: string\n          payload: NonNullable<Json>\n          read_at: string | null\n          target_path: string | null\n          title: string\n          user_id: string\n        }\n        ComputedFields: never\n        Insert: {\n          actor_id?: string | null\n          body?: string\n          created_at?: string\n          id?: string\n          notification_type: string\n          payload?: NonNullable<Json>\n          read_at?: string | null\n          target_path?: string | null\n          title: string\n          user_id: string\n        }\n        Update: {\n          actor_id?: string | null\n          body?: string\n          created_at?: string\n          id?: string\n          notification_type?: string\n          payload?: NonNullable<Json>\n          read_at?: string | null\n          target_path?: string | null\n          title?: string\n          user_id?: string\n        }\n        Relationships: []\n      }\n    }\n    Views: {\n      admin_review_queue: {\n        Row: {\n          confidence_score: number | null\n          created_at: string | null\n          discovered_event_id: string | null\n          hackathon_id: string | null\n          last_checked_at: string | null\n          official_url: string | null\n          organizer_name: string | null\n          publication_status: string | null\n          registration_url: string | null\n          source_name: string | null\n          source_url: string | null\n          title: string | null\n          updated_at: string | null\n          verification_status: string | null\n        }\n        ComputedFields: never\n        Relationships: []\n      }\n      ingestion_source_health: {\n        Row: {\n          base_url: string | null\n          is_enabled: boolean | null\n          last_error_message: string | null\n          last_run_finished_at: string | null\n          last_run_id: string | null\n          last_run_started_at: string | null\n          last_run_status: string | null\n          name: string | null\n          records_created: number | null\n          records_discovered: number | null\n          records_skipped: number | null\n          records_updated: number | null\n          source_id: string | null\n          source_type: string | null\n          source_updated_at: string | null\n        }\n        ComputedFields: never\n        Relationships: []\n      }\n    }\n    Functions: {\n      can_manage_hackathon: {\n        Args: { p_hackathon_id: string }\n        Returns: boolean\n      }\n      claim_ingestion_run: {\n        Args: { p_lease_seconds?: number; p_source_id: string }\n        Returns: Json\n      }\n      expire_stale_hackathons: {\n        Args: Record<PropertyKey, never>\n        Returns: number\n      }\n      heartbeat_ingestion_run: {\n        Args: { p_lease_seconds?: number; p_run_id: string }\n        Returns: boolean\n      }\n      hosted_event_ready_for_auto_publish: {\n        Args: {\n          p_description: string\n          p_event_end_at: string\n          p_event_start_at: string\n          p_location: string\n          p_mode: string\n          p_official_event_url: string\n          p_registration_deadline: string\n          p_registration_host_type: string\n          p_registration_url: string\n          p_title: string\n        }\n        Returns: boolean\n      }\n      is_active_team_member: { Args: { p_team_id: string }; Returns: boolean }\n      is_admin: { Args: { uid?: string }; Returns: boolean }\n      is_organizer_member: {\n        Args: { p_allowed_roles?: string[]; p_organizer_profile_id: string }\n        Returns: boolean\n      }\n      is_team_leader: { Args: { p_team_id: string }; Returns: boolean }\n      persist_ingestion_record: {\n        Args: { p_record: Json; p_run_id: string }\n        Returns: Json\n      }\n      request_organizer_profile: {\n        Args: {\n          p_description?: string\n          p_display_name: string\n          p_organizer_type: string\n          p_website_url?: string\n        }\n        Returns: string\n      }\n    }\n    Enums: {\n      [_ in never]: never\n    }\n    CompositeTypes: {\n      [_ in never]: never\n    }\n  }\n}\n\ntype DatabaseWithoutInternals = Omit<Database, \"__InternalSupabase\">\n\ntype DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, \"public\">]\n\nexport type Tables<\n  DefaultSchemaTableNameOrOptions extends\n    | keyof (DefaultSchema[\"Tables\"] & DefaultSchema[\"Views\"])\n    | { schema: keyof DatabaseWithoutInternals },\n  TableName extends (DefaultSchemaTableNameOrOptions extends {\n    schema: keyof DatabaseWithoutInternals\n  }\n    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"] &\n        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Views\"])\n    : never) = never,\n> = DefaultSchemaTableNameOrOptions extends {\n  schema: keyof DatabaseWithoutInternals\n}\n  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"] &\n      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Views\"])[TableName] extends {\n      Row: infer R\n    }\n    ? R\n    : never\n  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema[\"Tables\"] &\n        DefaultSchema[\"Views\"])\n    ? (DefaultSchema[\"Tables\"] &\n        DefaultSchema[\"Views\"])[DefaultSchemaTableNameOrOptions] extends {\n        Row: infer R\n      }\n      ? R\n      : never\n    : never\n\nexport type TablesInsert<\n  DefaultSchemaTableNameOrOptions extends\n    | keyof DefaultSchema[\"Tables\"]\n    | { schema: keyof DatabaseWithoutInternals },\n  TableName extends (DefaultSchemaTableNameOrOptions extends {\n    schema: keyof DatabaseWithoutInternals\n  }\n    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"]\n    : never) = never,\n> = DefaultSchemaTableNameOrOptions extends {\n  schema: keyof DatabaseWithoutInternals\n}\n  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"][TableName] extends {\n      Insert: infer I\n    }\n    ? I\n    : never\n  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema[\"Tables\"]\n    ? DefaultSchema[\"Tables\"][DefaultSchemaTableNameOrOptions] extends {\n        Insert: infer I\n      }\n      ? I\n      : never\n    : never\n\nexport type TablesUpdate<\n  DefaultSchemaTableNameOrOptions extends\n    | keyof DefaultSchema[\"Tables\"]\n    | { schema: keyof DatabaseWithoutInternals },\n  TableName extends (DefaultSchemaTableNameOrOptions extends {\n    schema: keyof DatabaseWithoutInternals\n  }\n    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"]\n    : never) = never,\n> = DefaultSchemaTableNameOrOptions extends {\n  schema: keyof DatabaseWithoutInternals\n}\n  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions[\"schema\"]][\"Tables\"][TableName] extends {\n      Update: infer U\n    }\n    ? U\n    : never\n  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema[\"Tables\"]\n    ? DefaultSchema[\"Tables\"][DefaultSchemaTableNameOrOptions] extends {\n        Update: infer U\n      }\n      ? U\n      : never\n    : never\n\nexport type Enums<\n  DefaultSchemaEnumNameOrOptions extends\n    | keyof DefaultSchema[\"Enums\"]\n    | { schema: keyof DatabaseWithoutInternals },\n  EnumName extends (DefaultSchemaEnumNameOrOptions extends {\n    schema: keyof DatabaseWithoutInternals\n  }\n    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions[\"schema\"]][\"Enums\"]\n    : never) = never,\n> = DefaultSchemaEnumNameOrOptions extends {\n  schema: keyof DatabaseWithoutInternals\n}\n  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions[\"schema\"]][\"Enums\"][EnumName]\n  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema[\"Enums\"]\n    ? DefaultSchema[\"Enums\"][DefaultSchemaEnumNameOrOptions]\n    : never\n\nexport type CompositeTypes<\n  PublicCompositeTypeNameOrOptions extends\n    | keyof DefaultSchema[\"CompositeTypes\"]\n    | { schema: keyof DatabaseWithoutInternals },\n  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {\n    schema: keyof DatabaseWithoutInternals\n  }\n    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions[\"schema\"]][\"CompositeTypes\"]\n    : never) = never,\n> = PublicCompositeTypeNameOrOptions extends {\n  schema: keyof DatabaseWithoutInternals\n}\n  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions[\"schema\"]][\"CompositeTypes\"][CompositeTypeName]\n  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema[\"CompositeTypes\"]\n    ? DefaultSchema[\"CompositeTypes\"][PublicCompositeTypeNameOrOptions]\n    : never\n\nexport const Constants = {\n  public: {\n    Enums: {},\n  },\n} as const\n"}
+// Generated from the Code Nexus staging Supabase schema.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      admin_users: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          note: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      discovered_events: {
+        Row: {
+          confidence_score: number | null
+          created_at: string
+          discovered_at: string
+          discovery_status: string
+          external_url: string | null
+          id: string
+          last_seen_at: string
+          linked_hackathon_id: string | null
+          normalized_payload: Json | null
+          raw_payload: NonNullable<Json>
+          source_id: string
+          source_record_id: string | null
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          confidence_score?: number | null
+          created_at?: string
+          discovered_at?: string
+          discovery_status?: string
+          external_url?: string | null
+          id?: string
+          last_seen_at?: string
+          linked_hackathon_id?: string | null
+          normalized_payload?: Json | null
+          raw_payload?: NonNullable<Json>
+          source_id: string
+          source_record_id?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          confidence_score?: number | null
+          created_at?: string
+          discovered_at?: string
+          discovery_status?: string
+          external_url?: string | null
+          id?: string
+          last_seen_at?: string
+          linked_hackathon_id?: string | null
+          normalized_payload?: Json | null
+          raw_payload?: NonNullable<Json>
+          source_id?: string
+          source_record_id?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discovered_events_linked_hackathon_id_fkey"
+            columns: ["linked_hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "discovered_events_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_source_health"
+            referencedColumns: ["source_id"]
+          },
+          {
+            foreignKeyName: "discovered_events_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_link_history: {
+        Row: {
+          actor_user_id: string | null
+          change_note: string | null
+          changed_at: string
+          field_name: string
+          hackathon_id: string
+          id: string
+          new_value: string | null
+          previous_value: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          change_note?: string | null
+          changed_at?: string
+          field_name: string
+          hackathon_id: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          change_note?: string | null
+          changed_at?: string
+          field_name?: string
+          hackathon_id?: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_link_history_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_source_history: {
+        Row: {
+          confidence_score: number | null
+          created_at: string
+          discovered_event_id: string | null
+          first_seen_at: string
+          hackathon_id: string
+          id: string
+          last_seen_at: string
+          notes: string | null
+          source_id: string | null
+          source_name: string | null
+          source_record_id: string | null
+          source_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          confidence_score?: number | null
+          created_at?: string
+          discovered_event_id?: string | null
+          first_seen_at?: string
+          hackathon_id: string
+          id?: string
+          last_seen_at?: string
+          notes?: string | null
+          source_id?: string | null
+          source_name?: string | null
+          source_record_id?: string | null
+          source_url?: string | null
+        }
+        Update: {
+          confidence_score?: number | null
+          created_at?: string
+          discovered_event_id?: string | null
+          first_seen_at?: string
+          hackathon_id?: string
+          id?: string
+          last_seen_at?: string
+          notes?: string | null
+          source_id?: string | null
+          source_name?: string | null
+          source_record_id?: string | null
+          source_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_source_history_discovered_event_id_fkey"
+            columns: ["discovered_event_id"]
+            isOneToOne: false
+            referencedRelation: "discovered_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_source_history_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_source_history_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_source_health"
+            referencedColumns: ["source_id"]
+          },
+          {
+            foreignKeyName: "event_source_history_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_verification_logs: {
+        Row: {
+          actor_user_id: string | null
+          checked_at: string
+          created_at: string
+          evidence_url: string | null
+          hackathon_id: string
+          id: string
+          new_publication_status: string | null
+          new_verification_status: string | null
+          notes: string | null
+          previous_publication_status: string | null
+          previous_verification_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          checked_at?: string
+          created_at?: string
+          evidence_url?: string | null
+          hackathon_id: string
+          id?: string
+          new_publication_status?: string | null
+          new_verification_status?: string | null
+          notes?: string | null
+          previous_publication_status?: string | null
+          previous_verification_status?: string | null
+        }
+        Update: {
+          actor_user_id?: string | null
+          checked_at?: string
+          created_at?: string
+          evidence_url?: string | null
+          hackathon_id?: string
+          id?: string
+          new_publication_status?: string | null
+          new_verification_status?: string | null
+          notes?: string | null
+          previous_publication_status?: string | null
+          previous_verification_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_verification_logs_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hackathon_enrichment: {
+        Row: {
+          attempted_at: string | null
+          attempts: number
+          created_at: string
+          enriched_at: string | null
+          error_code: string | null
+          extracted_fields: NonNullable<Json>
+          field_sources: NonNullable<Json>
+          hackathon_id: string
+          issues: NonNullable<Json>
+          page_title: string | null
+          page_url: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string | null
+          attempts?: number
+          created_at?: string
+          enriched_at?: string | null
+          error_code?: string | null
+          extracted_fields?: NonNullable<Json>
+          field_sources?: NonNullable<Json>
+          hackathon_id: string
+          issues?: NonNullable<Json>
+          page_title?: string | null
+          page_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempted_at?: string | null
+          attempts?: number
+          created_at?: string
+          enriched_at?: string | null
+          error_code?: string | null
+          extracted_fields?: NonNullable<Json>
+          field_sources?: NonNullable<Json>
+          hackathon_id?: string
+          issues?: NonNullable<Json>
+          page_title?: string | null
+          page_url?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hackathon_enrichment_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: true
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hackathons: {
+        Row: {
+          confidence_score: number | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          currency: string | null
+          description: string | null
+          description_source: string | null
+          difficulty: string | null
+          discovery_source_url: string | null
+          eligibility: string | null
+          eligible_branches: string[] | null
+          eligible_years: string[] | null
+          entry_fee: number | null
+          event_end_at: string | null
+          event_origin: string
+          event_start_at: string | null
+          first_discovered_at: string | null
+          id: string
+          is_cancelled: boolean | null
+          last_checked_at: string | null
+          last_updated_at: string
+          location: string | null
+          mode: string | null
+          official_event_url: string | null
+          official_url: string | null
+          organizer_name: string | null
+          organizer_profile_id: string | null
+          organizer_website_url: string | null
+          prize_amount: number | null
+          prize_description: string | null
+          publication_status: string
+          registration_deadline: string | null
+          registration_host_name: string | null
+          registration_host_type: string
+          registration_start_at: string | null
+          registration_url: string | null
+          registration_url_verified_at: string | null
+          skills: string[] | null
+          slug: string | null
+          source_name: string | null
+          source_record_id: string | null
+          source_url: string | null
+          submission_deadline: string | null
+          team_size_max: number | null
+          team_size_min: number | null
+          technologies: string[] | null
+          themes: string[] | null
+          title: string
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          confidence_score?: number | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          description?: string | null
+          description_source?: string | null
+          difficulty?: string | null
+          discovery_source_url?: string | null
+          eligibility?: string | null
+          eligible_branches?: string[] | null
+          eligible_years?: string[] | null
+          entry_fee?: number | null
+          event_end_at?: string | null
+          event_origin?: string
+          event_start_at?: string | null
+          first_discovered_at?: string | null
+          id?: string
+          is_cancelled?: boolean | null
+          last_checked_at?: string | null
+          last_updated_at?: string
+          location?: string | null
+          mode?: string | null
+          official_event_url?: string | null
+          official_url?: string | null
+          organizer_name?: string | null
+          organizer_profile_id?: string | null
+          organizer_website_url?: string | null
+          prize_amount?: number | null
+          prize_description?: string | null
+          publication_status?: string
+          registration_deadline?: string | null
+          registration_host_name?: string | null
+          registration_host_type?: string
+          registration_start_at?: string | null
+          registration_url?: string | null
+          registration_url_verified_at?: string | null
+          skills?: string[] | null
+          slug?: string | null
+          source_name?: string | null
+          source_record_id?: string | null
+          source_url?: string | null
+          submission_deadline?: string | null
+          team_size_max?: number | null
+          team_size_min?: number | null
+          technologies?: string[] | null
+          themes?: string[] | null
+          title: string
+          verification_status?: string
+        }
+        Update: {
+          confidence_score?: number | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string | null
+          description?: string | null
+          description_source?: string | null
+          difficulty?: string | null
+          discovery_source_url?: string | null
+          eligibility?: string | null
+          eligible_branches?: string[] | null
+          eligible_years?: string[] | null
+          entry_fee?: number | null
+          event_end_at?: string | null
+          event_origin?: string
+          event_start_at?: string | null
+          first_discovered_at?: string | null
+          id?: string
+          is_cancelled?: boolean | null
+          last_checked_at?: string | null
+          last_updated_at?: string
+          location?: string | null
+          mode?: string | null
+          official_event_url?: string | null
+          official_url?: string | null
+          organizer_name?: string | null
+          organizer_profile_id?: string | null
+          organizer_website_url?: string | null
+          prize_amount?: number | null
+          prize_description?: string | null
+          publication_status?: string
+          registration_deadline?: string | null
+          registration_host_name?: string | null
+          registration_host_type?: string
+          registration_start_at?: string | null
+          registration_url?: string | null
+          registration_url_verified_at?: string | null
+          skills?: string[] | null
+          slug?: string | null
+          source_name?: string | null
+          source_record_id?: string | null
+          source_url?: string | null
+          submission_deadline?: string | null
+          team_size_max?: number | null
+          team_size_min?: number | null
+          technologies?: string[] | null
+          themes?: string[] | null
+          title?: string
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hackathons_organizer_profile_id_fkey"
+            columns: ["organizer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "organizer_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ingestion_runs: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          finished_at: string | null
+          id: string
+          lease_expires_at: string | null
+          metadata: NonNullable<Json>
+          records_created: number
+          records_discovered: number
+          records_skipped: number
+          records_updated: number
+          source_id: string
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          metadata?: NonNullable<Json>
+          records_created?: number
+          records_discovered?: number
+          records_skipped?: number
+          records_updated?: number
+          source_id: string
+          started_at?: string | null
+          status: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at?: string | null
+          metadata?: NonNullable<Json>
+          records_created?: number
+          records_discovered?: number
+          records_skipped?: number
+          records_updated?: number
+          source_id?: string
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingestion_runs_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_source_health"
+            referencedColumns: ["source_id"]
+          },
+          {
+            foreignKeyName: "ingestion_runs_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "ingestion_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ingestion_sources: {
+        Row: {
+          base_url: string | null
+          config: NonNullable<Json>
+          created_at: string
+          id: string
+          is_enabled: boolean
+          name: string
+          notes: string | null
+          source_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_url?: string | null
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          name: string
+          notes?: string | null
+          source_type: string
+          updated_at?: string
+        }
+        Update: {
+          base_url?: string | null
+          config?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          name?: string
+          notes?: string | null
+          source_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      notification_preferences: {
+        Row: {
+          email_enabled: boolean
+          in_app_enabled: boolean
+          updated_at: string
+          user_id: string
+          whatsapp_enabled: boolean
+          whatsapp_opted_in_at: string | null
+          whatsapp_opted_out_at: string | null
+          whatsapp_phone: string | null
+          whatsapp_verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          email_enabled?: boolean
+          in_app_enabled?: boolean
+          updated_at?: string
+          user_id: string
+          whatsapp_enabled?: boolean
+          whatsapp_opted_in_at?: string | null
+          whatsapp_opted_out_at?: string | null
+          whatsapp_phone?: string | null
+          whatsapp_verified_at?: string | null
+        }
+        Update: {
+          email_enabled?: boolean
+          in_app_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+          whatsapp_enabled?: boolean
+          whatsapp_opted_in_at?: string | null
+          whatsapp_opted_out_at?: string | null
+          whatsapp_phone?: string | null
+          whatsapp_verified_at?: string | null
+        }
+        Relationships: []
+      }
+      organizer_members: {
+        Row: {
+          created_at: string
+          invited_by: string | null
+          member_role: string
+          member_status: string
+          organizer_profile_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          invited_by?: string | null
+          member_role: string
+          member_status?: string
+          organizer_profile_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          invited_by?: string | null
+          member_role?: string
+          member_status?: string
+          organizer_profile_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizer_members_organizer_profile_id_fkey"
+            columns: ["organizer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "organizer_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizer_profiles: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          display_name: string
+          id: string
+          organizer_type: string
+          updated_at: string
+          verification_evidence_url: string | null
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+          website_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          display_name: string
+          id?: string
+          organizer_type: string
+          updated_at?: string
+          verification_evidence_url?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          website_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          display_name?: string
+          id?: string
+          organizer_type?: string
+          updated_at?: string
+          verification_evidence_url?: string | null
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          website_url?: string | null
+        }
+        Relationships: []
+      }
+      project_tasks: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          due_at: string | null
+          id: string
+          owner_user_id: string | null
+          position: number
+          priority: string
+          status: string
+          team_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          due_at?: string | null
+          id?: string
+          owner_user_id?: string | null
+          position?: number
+          priority?: string
+          status?: string
+          team_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          due_at?: string | null
+          id?: string
+          owner_user_id?: string | null
+          position?: number
+          priority?: string
+          status?: string
+          team_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_tasks_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saved_hackathons: {
+        Row: {
+          created_at: string
+          hackathon_id: string
+          notes: string | null
+          saved_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          hackathon_id: string
+          notes?: string | null
+          saved_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          hackathon_id?: string
+          notes?: string | null
+          saved_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_hackathons_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_profiles: {
+        Row: {
+          availability: NonNullable<Json>
+          bio: string | null
+          branch: string | null
+          college: string | null
+          country: string | null
+          created_at: string
+          discoverable: boolean
+          display_name: string
+          experience_level: string
+          github_url: string | null
+          interests: string[]
+          linkedin_url: string | null
+          preferred_roles: string[]
+          semester: number | null
+          timezone: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          availability?: NonNullable<Json>
+          bio?: string | null
+          branch?: string | null
+          college?: string | null
+          country?: string | null
+          created_at?: string
+          discoverable?: boolean
+          display_name: string
+          experience_level?: string
+          github_url?: string | null
+          interests?: string[]
+          linkedin_url?: string | null
+          preferred_roles?: string[]
+          semester?: number | null
+          timezone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          availability?: NonNullable<Json>
+          bio?: string | null
+          branch?: string | null
+          college?: string | null
+          country?: string | null
+          created_at?: string
+          discoverable?: boolean
+          display_name?: string
+          experience_level?: string
+          github_url?: string | null
+          interests?: string[]
+          linkedin_url?: string | null
+          preferred_roles?: string[]
+          semester?: number | null
+          timezone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      student_skills: {
+        Row: {
+          created_at: string
+          evidence_note: string | null
+          id: string
+          proficiency: number
+          skill_name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          evidence_note?: string | null
+          id?: string
+          proficiency: number
+          skill_name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          evidence_note?: string | null
+          id?: string
+          proficiency?: number
+          skill_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_skills_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "student_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      task_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          task_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "project_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_join_requests: {
+        Row: {
+          applicant_id: string
+          created_at: string
+          id: string
+          message: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_id: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          team_id: string
+        }
+        Update: {
+          applicant_id?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_join_requests_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_members: {
+        Row: {
+          created_at: string
+          joined_at: string | null
+          member_role: string
+          status: string
+          team_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          joined_at?: string | null
+          member_role?: string
+          status?: string
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          joined_at?: string | null
+          member_role?: string
+          status?: string
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_members_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_projects: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          goal: string | null
+          hackathon_id: string | null
+          id: string
+          max_members: number
+          name: string
+          status: string
+          updated_at: string
+          visibility: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          goal?: string | null
+          hackathon_id?: string | null
+          id?: string
+          max_members?: number
+          name: string
+          status?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          goal?: string | null
+          hackathon_id?: string | null
+          id?: string
+          max_members?: number
+          name?: string
+          status?: string
+          updated_at?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_projects_hackathon_id_fkey"
+            columns: ["hackathon_id"]
+            isOneToOne: false
+            referencedRelation: "hackathons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_required_skills: {
+        Row: {
+          id: string
+          importance: string
+          min_proficiency: number
+          role_name: string | null
+          skill_name: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          importance?: string
+          min_proficiency?: number
+          role_name?: string | null
+          skill_name: string
+          team_id: string
+        }
+        Update: {
+          id?: string
+          importance?: string
+          min_proficiency?: number
+          role_name?: string | null
+          skill_name?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_required_skills_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_notifications: {
+        Row: {
+          actor_id: string | null
+          body: string
+          created_at: string
+          id: string
+          notification_type: string
+          payload: NonNullable<Json>
+          read_at: string | null
+          target_path: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          notification_type: string
+          payload?: NonNullable<Json>
+          read_at?: string | null
+          target_path?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          notification_type?: string
+          payload?: NonNullable<Json>
+          read_at?: string | null
+          target_path?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      admin_review_queue: {
+        Row: {
+          confidence_score: number | null
+          created_at: string | null
+          discovered_event_id: string | null
+          hackathon_id: string | null
+          last_checked_at: string | null
+          official_url: string | null
+          organizer_name: string | null
+          publication_status: string | null
+          registration_url: string | null
+          source_name: string | null
+          source_url: string | null
+          title: string | null
+          updated_at: string | null
+          verification_status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      ingestion_source_health: {
+        Row: {
+          base_url: string | null
+          is_enabled: boolean | null
+          last_error_message: string | null
+          last_run_finished_at: string | null
+          last_run_id: string | null
+          last_run_started_at: string | null
+          last_run_status: string | null
+          name: string | null
+          records_created: number | null
+          records_discovered: number | null
+          records_skipped: number | null
+          records_updated: number | null
+          source_id: string | null
+          source_type: string | null
+          source_updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+    }
+    Functions: {
+      can_manage_hackathon: {
+        Args: { p_hackathon_id: string }
+        Returns: boolean
+      }
+      claim_ingestion_run: {
+        Args: { p_lease_seconds?: number; p_source_id: string }
+        Returns: Json
+      }
+      expire_stale_hackathons: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      heartbeat_ingestion_run: {
+        Args: { p_lease_seconds?: number; p_run_id: string }
+        Returns: boolean
+      }
+      hosted_event_ready_for_auto_publish: {
+        Args: {
+          p_description: string
+          p_event_end_at: string
+          p_event_start_at: string
+          p_location: string
+          p_mode: string
+          p_official_event_url: string
+          p_registration_deadline: string
+          p_registration_host_type: string
+          p_registration_url: string
+          p_title: string
+        }
+        Returns: boolean
+      }
+      is_active_team_member: { Args: { p_team_id: string }; Returns: boolean }
+      is_admin: { Args: { uid?: string }; Returns: boolean }
+      is_organizer_member: {
+        Args: { p_allowed_roles?: string[]; p_organizer_profile_id: string }
+        Returns: boolean
+      }
+      is_team_leader: { Args: { p_team_id: string }; Returns: boolean }
+      persist_ingestion_record: {
+        Args: { p_record: Json; p_run_id: string }
+        Returns: Json
+      }
+      request_organizer_profile: {
+        Args: {
+          p_description?: string
+          p_display_name: string
+          p_organizer_type: string
+          p_website_url?: string
+        }
+        Returns: string
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
