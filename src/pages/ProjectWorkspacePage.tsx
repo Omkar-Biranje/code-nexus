@@ -307,7 +307,7 @@ function ProjectWorkspacePage(){
                     title:task.title,
                     description:task.description??'',
                     owner_user_id:task.owner_user_id??'',
-                    priority:task.priority,
+                    priority:task.priority as Priority,
                     due_at:toLocalDateTimeInput(task.due_at),
                   })
                   setCreateOpen(true)
