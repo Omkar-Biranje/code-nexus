@@ -99,6 +99,9 @@ jobs:
           deno check --config supabase/functions/refresh-events/deno.json supabase/functions/refresh-events/index.ts
           deno check --config supabase/functions/expire-events/deno.json supabase/functions/expire-events/index.ts
           deno check --config supabase/functions/enrich-events/deno.json supabase/functions/enrich-events/index.ts
+          deno check --config supabase/functions/whatsapp-link-code/deno.json supabase/functions/whatsapp-link-code/index.ts
+          deno check --config supabase/functions/whatsapp-webhook/deno.json supabase/functions/whatsapp-webhook/index.ts
+          deno check --config supabase/functions/whatsapp-dispatch/deno.json supabase/functions/whatsapp-dispatch/index.ts
 
       - name: Run Edge Function unit tests
         run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
