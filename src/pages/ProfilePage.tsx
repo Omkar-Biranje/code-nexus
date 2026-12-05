@@ -19,6 +19,7 @@ function ProfilePage() {
   const [skills, setSkills] = useState<StudentSkill[]>([])
   const [draft, setDraft] = useState<SkillDraft>(emptySkill)
   const [loading, setLoading] = useState(true)
+  const [initialLoadStarted, setInitialLoadStarted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -95,6 +96,11 @@ function ProfilePage() {
   }, [supabase])
 
 
+
+  if (!initialLoadStarted) {
+    setInitialLoadStarted(true)
+    void loadProfile()
+  }
 
   const completeness = useMemo(() => {
     if (!profile) return 0
