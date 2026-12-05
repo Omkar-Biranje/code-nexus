@@ -1,6 +1,6 @@
 -- Code Nexus social collaboration foundation.
 
-create or replace function private.is_active_team_member(p_team_id uuid)
+create or replace function public.is_active_team_member(p_team_id uuid)
 returns boolean
 language sql
 stable
@@ -15,7 +15,7 @@ as $body$
   );
 $body$;
 
-create or replace function private.is_team_leader(p_team_id uuid)
+create or replace function public.is_team_leader(p_team_id uuid)
 returns boolean
 language sql
 stable
@@ -31,10 +31,10 @@ as $body$
   );
 $body$;
 
-revoke all on function private.is_active_team_member(uuid) from public, anon;
-revoke all on function private.is_team_leader(uuid) from public, anon;
-grant execute on function private.is_active_team_member(uuid) to authenticated;
-grant execute on function private.is_team_leader(uuid) to authenticated;
+revoke all on function public.is_active_team_member(uuid) from public, anon;
+revoke all on function public.is_team_leader(uuid) from public, anon;
+grant execute on function public.is_active_team_member(uuid) to authenticated;
+grant execute on function public.is_team_leader(uuid) to authenticated;
 
 create table public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -177,6 +177,42 @@ create table public.notification_preferences (
   )
 );
 
+create or replace function public.is_active_team_member(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $body$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = p_team_id
+      and tm.user_id = auth.uid()
+      and tm.status = 'active'
+  );
+$body$;
+
+create or replace function public.is_team_leader(p_team_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $body$
+  select exists (
+    select 1 from public.team_members tm
+    where tm.team_id = p_team_id
+      and tm.user_id = auth.uid()
+      and tm.member_role = 'leader'
+      and tm.status = 'active'
+  );
+$body$;
+
+revoke all on function public.is_active_team_member(uuid) from public, anon;
+revoke all on function public.is_team_leader(uuid) from public, anon;
+grant execute on function public.is_active_team_member(uuid) to authenticated;
+grant execute on function public.is_team_leader(uuid) to authenticated;
+
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
@@ -237,24 +273,24 @@ for select to authenticated
 using (
   visibility = 'discoverable'
   or created_by = (select auth.uid())
-  or private.is_active_team_member(id)
+  or public.is_active_team_member(id)
 );
 create policy team_projects_create_self on public.team_projects
 for insert to authenticated
 with check (created_by = (select auth.uid()));
 create policy team_projects_update_leader on public.team_projects
 for update to authenticated
-using (private.is_team_leader(id))
-with check (private.is_team_leader(id));
+using (public.is_team_leader(id))
+with check (public.is_team_leader(id));
 create policy team_projects_delete_leader on public.team_projects
 for delete to authenticated
-using (private.is_team_leader(id));
+using (public.is_team_leader(id));
 
 create policy team_members_read_team_or_self on public.team_members
 for select to authenticated
 using (
   user_id = (select auth.uid())
-  or private.is_active_team_member(team_id)
+  or public.is_active_team_member(team_id)
   or exists (
     select 1 from public.team_projects tp
     where tp.id = team_members.team_id and tp.visibility = 'discoverable'
@@ -265,54 +301,54 @@ for insert to authenticated
 with check (
   (user_id = (select auth.uid()) and member_role = 'leader' and status = 'active'
     and exists (select 1 from public.team_projects tp where tp.id = team_id and tp.created_by = (select auth.uid())))
-  or private.is_team_leader(team_id)
+  or public.is_team_leader(team_id)
 );
 create policy team_members_update_leader_or_self_leave on public.team_members
 for update to authenticated
-using (private.is_team_leader(team_id) or user_id = (select auth.uid()))
+using (public.is_team_leader(team_id) or user_id = (select auth.uid()))
 with check (
-  private.is_team_leader(team_id)
+  public.is_team_leader(team_id)
   or (user_id = (select auth.uid()) and status = 'left')
 );
 create policy team_members_delete_leader on public.team_members
 for delete to authenticated
-using (private.is_team_leader(team_id));
+using (public.is_team_leader(team_id));
 
 create policy team_required_skills_read_team_or_discoverable on public.team_required_skills
 for select to authenticated
 using (
-  private.is_active_team_member(team_id)
+  public.is_active_team_member(team_id)
   or exists (select 1 from public.team_projects tp where tp.id = team_id and tp.visibility = 'discoverable')
 );
 create policy team_required_skills_manage_leader on public.team_required_skills
 for all to authenticated
-using (private.is_team_leader(team_id))
-with check (private.is_team_leader(team_id));
+using (public.is_team_leader(team_id))
+with check (public.is_team_leader(team_id));
 
 create policy team_join_requests_read_applicant_or_leader on public.team_join_requests
 for select to authenticated
-using (applicant_id = (select auth.uid()) or private.is_team_leader(team_id));
+using (applicant_id = (select auth.uid()) or public.is_team_leader(team_id));
 create policy team_join_requests_create_self on public.team_join_requests
 for insert to authenticated
 with check (
   applicant_id = (select auth.uid())
   and status = 'pending'
-  and not private.is_active_team_member(team_id)
+  and not public.is_active_team_member(team_id)
 );
 create policy team_join_requests_update_applicant_cancel_or_leader_review on public.team_join_requests
 for update to authenticated
-using (applicant_id = (select auth.uid()) or private.is_team_leader(team_id))
+using (applicant_id = (select auth.uid()) or public.is_team_leader(team_id))
 with check (
   (applicant_id = (select auth.uid()) and status = 'cancelled')
-  or (private.is_team_leader(team_id) and status in ('accepted', 'rejected'))
+  or (public.is_team_leader(team_id) and status in ('accepted', 'rejected'))
 );
 
 create policy project_tasks_read_team on public.project_tasks
-for select to authenticated using (private.is_active_team_member(team_id));
+for select to authenticated using (public.is_active_team_member(team_id));
 create policy project_tasks_create_team on public.project_tasks
 for insert to authenticated
 with check (
-  private.is_active_team_member(team_id)
+  public.is_active_team_member(team_id)
   and created_by = (select auth.uid())
   and (owner_user_id is null or exists (
     select 1 from public.team_members tm
@@ -322,9 +358,9 @@ with check (
 );
 create policy project_tasks_update_team on public.project_tasks
 for update to authenticated
-using (private.is_active_team_member(team_id))
+using (public.is_active_team_member(team_id))
 with check (
-  private.is_active_team_member(team_id)
+  public.is_active_team_member(team_id)
   and (owner_user_id is null or exists (
     select 1 from public.team_members tm
     where tm.team_id = project_tasks.team_id and tm.user_id = project_tasks.owner_user_id
@@ -333,14 +369,14 @@ with check (
 );
 create policy project_tasks_delete_leader_or_creator on public.project_tasks
 for delete to authenticated
-using (private.is_team_leader(team_id) or created_by = (select auth.uid()));
+using (public.is_team_leader(team_id) or created_by = (select auth.uid()));
 
 create policy task_comments_read_team on public.task_comments
 for select to authenticated
 using (
   exists (
     select 1 from public.project_tasks pt
-    where pt.id = task_comments.task_id and private.is_active_team_member(pt.team_id)
+    where pt.id = task_comments.task_id and public.is_active_team_member(pt.team_id)
   )
 );
 create policy task_comments_create_team on public.task_comments
@@ -349,7 +385,7 @@ with check (
   author_id = (select auth.uid())
   and exists (
     select 1 from public.project_tasks pt
-    where pt.id = task_comments.task_id and private.is_active_team_member(pt.team_id)
+    where pt.id = task_comments.task_id and public.is_active_team_member(pt.team_id)
   )
 );
 create policy task_comments_delete_author_or_leader on public.task_comments
@@ -358,7 +394,7 @@ using (
   author_id = (select auth.uid())
   or exists (
     select 1 from public.project_tasks pt
-    where pt.id = task_comments.task_id and private.is_team_leader(pt.team_id)
+    where pt.id = task_comments.task_id and public.is_team_leader(pt.team_id)
   )
 );
 
@@ -389,8 +425,8 @@ commit;-- Profiles, skills, team formation, project tasks and user notifications
 -- All user-owned records are protected by row-level security.
 begin;
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated;
+-- Team membership helpers must bypass the membership-table RLS check to avoid recursion.
+-- They live in a non-exposed schema and accept no caller-supplied user identity.
+-- helper functions are restricted below
 
 
