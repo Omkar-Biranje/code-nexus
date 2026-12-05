@@ -31,9 +31,10 @@ describe('skill gap analysis', () => {
       { skill_name: 'react', min_proficiency: 5, importance: 'preferred', role_name: 'UI engineer' },
     ], [[{ skill_name: 'React', proficiency: 4 }]])
 
-    expect(result[0].minimumProficiency).toBe(5)
-    expect(result[0].importance).toBe('required')
-    expect(result[0].suggestedRoles).toEqual(['Frontend developer', 'UI engineer'])
+    const reactGap = result.find(item => item.skillName.toLowerCase() === 'react')
+    expect(reactGap?.minimumProficiency).toBe(5)
+    expect(reactGap?.importance).toBe('required')
+    expect(reactGap?.suggestedRoles).toEqual(['Frontend developer', 'UI engineer'])
   })
 })
 
