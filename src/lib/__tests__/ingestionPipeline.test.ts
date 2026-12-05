@@ -152,6 +152,45 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
   })
 
+  it('uses a source-specific slug when a different event already owns the title slug', async () => {
+    const existing = [{
+      id: 'existing-beachhack',
+      title: 'BeachHack Season 8',
+      organizer_name: 'Major League Hacking',
+      official_url: 'https://mlh.io/events/beachhack-season-8',
+      source_name: 'Brabble.ai',
+      source_record_id: 'mlh-beachhack-season-8',
+      slug: 'beachhack-season-8',
+      publication_status: 'published' as const,
+      verification_status: 'pending',
+    }]
+    let insertedPayload: Record<string, unknown> | null = null
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => existing.map((row) => ({ ...row })),
+      createHackathon: async (payload) => {
+        insertedPayload = payload
+        return { id: 'new-beachhack-record' }
+      },
+    }
+    const raw = rawEvent(
+      'BeachHack Season 8',
+      'unstop-1759192',
+      'https://unstop.com/hackathons/beachhack-season-8',
+    )
+
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: adapter([raw]),
+      deps,
+    })
+
+    expect(result).toMatchObject({ discovered: 1, created: 1, failed: 0 })
+    expect(insertedPayload?.slug).toBe('beachhack-season-8-test-official-source-unstop-1759192')
+    expect(insertedPayload?.slug).not.toBe('beachhack-season-8')
+  })
+
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
     const stored: Array<{
       id: string
