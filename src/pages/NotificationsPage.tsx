@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Bell, CheckCheck, Circle, Inbox, RefreshCw } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -11,7 +11,6 @@ function NotificationsPage(){
   const [userId,setUserId]=useState('')
   const [items,setItems]=useState<Notification[]>([])
   const [loading,setLoading]=useState(true)
-  const [initialLoadStarted,setInitialLoadStarted]=useState(false)
   const [error,setError]=useState('')
   const [filter,setFilter]=useState<'all'|'unread'>('all')
   const [busyId,setBusyId]=useState('')
@@ -28,7 +27,9 @@ function NotificationsPage(){
     setLoading(false)
   },[supabase])
 
-  if(!initialLoadStarted){setInitialLoadStarted(true);void load()}
+  // The effect starts an asynchronous Supabase request; state updates occur after network responses.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(()=>{void load()},[load])
 
   useEffect(()=>{
     if(!supabase||!userId)return
