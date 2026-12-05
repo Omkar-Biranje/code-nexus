@@ -3,12 +3,14 @@ begin;
 create temp table test_team_ids(id uuid primary key);
 create temp table test_profile_ids(id uuid primary key);
 
-select plan(28);
+select plan(30);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
 select has_table('public','student_skills','student skills table exists');
 select has_table('public','team_projects','team project table exists');
+select has_column('public','team_projects','interests','team interests column exists');
+select has_column('public','team_projects','availability','team availability column exists');
 select has_table('public','team_members','team members table exists');
 select has_table('public','team_join_requests','team join requests table exists');
 select has_table('public','project_tasks','project task table exists');
