@@ -11,6 +11,7 @@ function NotificationsPage(){
   const [userId,setUserId]=useState('')
   const [items,setItems]=useState<Notification[]>([])
   const [loading,setLoading]=useState(true)
+  const [initialLoadStarted,setInitialLoadStarted]=useState(false)
   const [error,setError]=useState('')
   const [filter,setFilter]=useState<'all'|'unread'>('all')
   const [busyId,setBusyId]=useState('')
@@ -26,6 +27,8 @@ function NotificationsPage(){
     else{setError('');setItems(data??[])}
     setLoading(false)
   },[supabase])
+
+  if(!initialLoadStarted){setInitialLoadStarted(true);void load()}
 
   useEffect(()=>{
     if(!supabase||!userId)return
