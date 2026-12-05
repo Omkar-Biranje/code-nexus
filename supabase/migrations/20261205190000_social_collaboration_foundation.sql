@@ -41,11 +41,6 @@ revoke all on function private.is_team_leader(uuid) from public, anon;
 grant execute on function private.is_active_team_member(uuid) to authenticated;
 grant execute on function private.is_team_leader(uuid) to authenticated;
 
-revoke all on function private.is_active_team_member(uuid) from public, anon;
-revoke all on function private.is_team_leader(uuid) from public, anon;
-grant execute on function private.is_active_team_member(uuid) to authenticated;
-grant execute on function private.is_team_leader(uuid) to authenticated;
-
 create table public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 2 and 100),
@@ -191,12 +186,12 @@ create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
 set search_path = public
-as $$
+as $
 begin
   new.updated_at = now();
   return new;
 end;
-$$;
+$;
 
 create trigger student_profiles_set_updated_at before update on public.student_profiles
 for each row execute function public.set_updated_at();
