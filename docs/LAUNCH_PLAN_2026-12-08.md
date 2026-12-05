@@ -85,8 +85,9 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Security hardening migration `20261205184316_security_definer_privilege_hardening` has been applied to staging and verified. Anonymous helper/trigger EXECUTE is revoked, `is_admin` binds the requested ID to the caller, and anonymous organizer reads are restricted to verified profiles. Remaining Supabase Security Advisor warnings: 12 authenticated SECURITY DEFINER helpers/RPCs (review individually; several are intentionally used by authenticated RLS/RPC flows) and leaked-password protection disabled.
 
 ### Discovery and saved-opportunity foundation
-- Brabble.ai and Hackalendar ingestion/enrichment are active in staging.
-- Latest staging audit: 473 total records, 378 published, 371 published/current by the visibility query; zero published event records marked verified, all 378 are pending, and only 3 registration destinations have a verification timestamp. Enrichment status: 7 succeeded, 345 partial, 55 needs review and 19 failed. Do not describe all published listings as verified.
+- Brabble.ai and Hackalendar ingestion/enrichment are active in staging. Latest successful source refresh discovered 433 records, updated 372 and reported zero failures.
+- Latest staging audit: 473 total records, 378 published, 371 published/current by the visibility query; zero published event records marked verified, all 378 are pending, and 37 registration destinations have a verification timestamp (436 unverified/unknown). Enrichment status after targeted Unstop ID batches: 44 succeeded, 346 partial, 17 needs review and 19 failed. Do not describe all published listings as verified.
+- `enrich-events` v20 is deployed on staging. It accepts an abbreviated Unstop event-page title only where the exact numeric event ID matches the stored Unstop source ID and/or event/registration URL. Three targeted batches processed 37 real records; registration destination verifications increased from 3 to 37, without promoting any event to `verified`.
 - Targeted Brabble rerun request 1260: 425 discovered, 364 updated, 0 failures; duplicate slug cases remain imported exactly once.
 - Saved Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
 - Compare uses up to three real published records; compare selection is browser-local, not cross-device.

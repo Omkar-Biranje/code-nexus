@@ -71,7 +71,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 ## Verified implementation status — 6 December 2026
 
 ### Code and CI
-- Discovery source adapters and staging ingestion/enrichment are implemented. Brabble slug-collision/update-path fixes are deployed to staging and repeat-run idempotency was verified (request 1260: 425 discovered, 364 updated, 0 record/run failures).
+- Discovery source adapters and staging ingestion/enrichment are implemented. Brabble.ai + Hackalendar scheduled ingestion remains active; latest source run succeeded with 433 discovered, 372 updated and zero failures. Brabble slug-collision/update-path fixes are deployed to staging and repeat-run idempotency was verified (request 1260: 425 discovered, 364 updated, 0 record/run failures).
 - Saved-hackathon Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
 - Compare works for up to three real published hackathons; its selection is browser-local, not cross-device.
 - Student profile and skill editing is implemented against Supabase. A Supabase Auth auth.users trigger creates each new student's profile and notification preferences; the rollback-only pgTAP test inserts a temporary Auth user and verifies both records.
@@ -85,7 +85,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - WhatsApp foundation is deployed on staging: private outbox/phone-link/webhook tables, server-managed consent/verification, and three Active Edge Functions (`whatsapp-link-code`, `whatsapp-webhook` and `whatsapp-dispatch`). The one-minute dispatcher cron now reads `CODE_NEXUS_CRON_SECRET` from Vault rather than embedding the credential in the job command. The one-minute cron receives HTTP 200 with `paused: true` while Meta credentials are absent; no outbound WhatsApp message has been sent.
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
-- Explore has independent event-verification and registration-destination verification filters, backed by separate server-side and client-side filters.
+- Explore has independent event-verification and registration-destination verification filters, backed by separate server-side and client-side filters. Hackathon cards and detail pages show both trust statuses independently.
 - CI run `47557662208` passed all three jobs on `0d4cb866e8763914ed6ec173787acc9c4736cc28`, including application tests/lint/build, Edge Function checks, fresh-database migrations and 65 collaboration/Auth signup pgTAP assertions, plus proxy security. Latest exact Explore verification-filter commit `da8f6c87160c20ec68111c64da94ea30e298a564` passed all three CI jobs in run `47557852738`.
 
 ### Staging database and security
@@ -110,7 +110,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Student usability review of the new project-guide page and learning links.
 - Meta provider onboarding is outstanding: WABA/registered sender, access token, App Secret, webhook verify token, link-code pepper and an approved Utility template. The staging phone-link, webhook and dispatcher code is deployed, but provider delivery is paused; **the WhatsApp bot has not completed a real message exchange and no outbound delivery is live**.
 - Resolve legacy migration-history drift before broad schema sync; review and apply production migrations only after reproducible clean-database and staging checks.
-- Catalogue trust gap: 378 published records are pending review, none are event-verified, and only 3 registration destinations have verification timestamps. Enrichment status is 7 succeeded, 345 partial, 55 needs review and 19 failed. Fix source/enrichment issues and complete actual verification; do not bulk-promote records.
+- Catalogue trust gap: 378 published records are pending review, none are event-verified, and only 3 registration destinations have verification timestamps. Enrichment status after the ID-matched Unstop batches is 44 succeeded, 346 partial, 17 needs review and 19 failed. Fix source/enrichment issues and complete actual verification; do not bulk-promote records.
 - Production auth redirect URLs, secrets, migration/function deployment, browser smoke tests and rollback validation.
 
 ## Execution order
