@@ -226,13 +226,13 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
       publication_status: 'published' as const,
       verification_status: 'pending',
     }]
-    let updatePayload: Record<string, unknown> | null = null
+    const updatePayloads: Record<string, unknown>[] = []
     const base = dependencies()
     const deps: PipelineDependencies = {
       ...base,
       listExistingHackathons: async () => existing.map((row) => ({ ...row })),
       updateHackathon: async (_id, payload) => {
-        updatePayload = payload
+        updatePayloads.push(payload)
       },
     }
     const sourceAdapter: SourceAdapter = {
@@ -256,7 +256,7 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
 
     expect(result).toMatchObject({ discovered: 1, created: 0, updated: 1, failed: 0 })
-    expect(updatePayload?.slug).toBe(existingSlug)
+    expect(updatePayloads[0]?.slug).toBe(existingSlug)
   })
 
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
