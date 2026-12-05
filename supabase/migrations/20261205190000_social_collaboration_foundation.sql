@@ -390,5 +390,7 @@ commit;-- Profiles, skills, team formation, project tasks and user notifications
 begin;
 
 create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
 
 
