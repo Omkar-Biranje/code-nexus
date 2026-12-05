@@ -149,3 +149,5 @@ export function matchCandidates(
     }
   }).sort((a, b) => b.score - a.score || a.candidate.display_name.localeCompare(b.candidate.display_name))
 }
+
+export type { MatchCandidate, SkillGap, TeamSkillRequirement } from './matchingTypes'
