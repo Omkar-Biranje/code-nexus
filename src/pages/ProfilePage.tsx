@@ -96,11 +96,6 @@ function ProfilePage() {
 
 
 
-  if (!initialLoadStarted) {
-    setInitialLoadStarted(true)
-    void loadProfile()
-  }
-
   // The effect starts an asynchronous Supabase request; state updates occur after network responses.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadProfile() }, [loadProfile])
@@ -241,7 +236,7 @@ function ProfilePage() {
               <Field label="Experience level"><select value={profile.experience_level} onChange={e => updateProfile('experience_level', e.target.value)} className={inputClass}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></Field>
               <Field label="Country"><input maxLength={80} value={profile.country ?? ''} onChange={e => updateProfile('country', e.target.value)} placeholder="India" className={inputClass} /></Field>
               <Field label="Timezone"><input maxLength={80} value={profile.timezone ?? ''} onChange={e => updateProfile('timezone', e.target.value)} placeholder="Asia/Kolkata" className={inputClass} /></Field>
-              <Field label="GitHub URL"><div className="relative"><Github className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]" /><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
+              <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
               <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
               <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={profile.interests.join(', ')} onChange={e => updateProfile('interests', splitList(e.target.value))} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
