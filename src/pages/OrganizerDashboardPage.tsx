@@ -3,8 +3,8 @@ import PagePlaceholder from '../components/ui/PagePlaceholder'
 function OrganizerDashboardPage() {
   return (
     <PagePlaceholder
-      title="Organizer Dashboard"
-      description="Support hackathon organizers with tools for managing event information, participant engagement, and operational workflows."
+      title="Organizer Dashboard — coming next"
+      description="Organizer event management is not part of the current student-facing MVP. External event details are currently discovered and maintained through approved source integrations."
     />
   )
 }
