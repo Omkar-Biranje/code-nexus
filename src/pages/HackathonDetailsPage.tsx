@@ -173,6 +173,17 @@ function HackathonDetailsPage() {
                 <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
                 Verification: {formatVerificationStatus(record.verification_status)}
               </span>
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
+                record.registration_url_verified_at
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}>
+                {record.registration_url_verified_at
+                  ? 'Registration destination verified'
+                  : registrationLink
+                    ? 'Registration destination unverified'
+                    : 'Registration destination not provided'}
+              </span>
               <span className="inline-flex items-center rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
                 {getRegistrationStateLabel(record.registration_deadline)}
               </span>
