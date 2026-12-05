@@ -135,3 +135,21 @@ A review of the actual staging database confirms that new Brabble records were i
 - GitHub Actions run [#308](https://github.com/Omkar-Biranje/code-nexus/actions/runs/47537881874) passed all three jobs: application, edge/database (including fresh migrations and pgTAP), and pinned-egress proxy.
 - Test code commit: `bbe1d96651dddfd03dbeb401322b15694d111240`.
 
+
+## Brabble per-record failure diagnosis and slug-collision fix — 5 December 2026
+
+The two recurring Brabble record failures were traced to the global unique constraint on `hackathons.slug`:
+
+- “Code for Change” already had slug `code-for-change` for a different archived Devpost event; the incoming MLH event has a different official URL and organizer.
+- “BeachHack Season 8” already had slug `beachhack-season-8` for a different MLH event; the incoming Unstop event has a different source record and official URL.
+- Exact source/official URL deduplication correctly treated them as distinct events, but the create step attempted the already-used title-only slug and hit the unique constraint.
+
+Fix now committed on the feature branch:
+- Existing event lookup includes slugs across both external and CODE NEXUS-hosted events.
+- External identity deduplication deliberately ignores hosted events, so hosted records cannot be mistaken for an external source duplicate.
+- For a new event only, if its base title slug is already occupied, the pipeline adds a stable, source-specific suffix based on the source name and source record identity. Existing slugs are not rewritten.
+- Added a regression test where an existing hosted event owns the same title slug and the external event is inserted with a distinct stable slug.
+
+**Status:** code is committed; GitHub Actions validation for the latest slug-collision fix is queued. The Supabase staging `ingest-events`/refresh runtime has not yet been redeployed with this code. Keep the staging configuration unchanged until CI passes; then deploy the updated ingest/refresh function bundle and confirm the two records no longer fail.
+
+Latest fix commit: `57a849978c310e58ee6c3e09fdb322865563f7a7`.
