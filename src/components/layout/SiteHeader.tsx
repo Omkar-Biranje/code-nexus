@@ -45,7 +45,7 @@ function SiteHeader() {
 
   useEffect(() => {
     const supabase = getSupabaseClient()
-    if (!supabase || !user) { setUnreadCount(0); return }
+    if (!supabase || !user) return
     let active = true
     const loadUnread = async () => {
       const { count } = await supabase.from('user_notifications').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('read_at', null)
