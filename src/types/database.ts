@@ -1021,12 +1021,14 @@ export type Database = {
       }
       team_projects: {
         Row: {
+          availability: NonNullable<Json>
           created_at: string
           created_by: string
           description: string
           goal: string | null
           hackathon_id: string | null
           id: string
+          interests: string[]
           max_members: number
           name: string
           status: string
@@ -1035,12 +1037,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          availability?: NonNullable<Json>
           created_at?: string
           created_by: string
           description?: string
           goal?: string | null
           hackathon_id?: string | null
           id?: string
+          interests?: string[]
           max_members?: number
           name: string
           status?: string
@@ -1048,12 +1052,14 @@ export type Database = {
           visibility?: string
         }
         Update: {
+          availability?: NonNullable<Json>
           created_at?: string
           created_by?: string
           description?: string
           goal?: string | null
           hackathon_id?: string | null
           id?: string
+          interests?: string[]
           max_members?: number
           name?: string
           status?: string
