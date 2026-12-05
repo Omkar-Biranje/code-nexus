@@ -1,6 +1,6 @@
 # Code Nexus — Full Product Completion Tracker
 
-Last updated: 5 December 2026, 23:59 IST
+Last updated: 6 December 2026, 00:00 IST
 
 ## Product commitment
 
@@ -68,7 +68,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Automated matching, skill-gap, task, notification and RLS isolation tests.
 - Two-account browser E2E, migration-history reconciliation, staging smoke tests, production review, rollback and public route checks.
 
-## Verified implementation status — 5 December 2026
+## Verified implementation status — 6 December 2026
 
 ### Code and CI
 - Discovery source adapters and staging ingestion/enrichment are implemented. Brabble slug-collision/update-path fixes are deployed to staging and repeat-run idempotency was verified (request 1260: 425 discovered, 364 updated, 0 record/run failures).
@@ -97,9 +97,9 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Last confirmed live deploy is still commit `6ff7994`; latest branch head awaits redeploy.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). On 6 December 2026, Render confirmed the latest branch commit `be8512bd6f2b6d0f61431583d5eb3d2b3b3f89de` is Live (deploy `dep-dca5gvivcj2c73dh8b30`).
 - Both Render services have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` frontend variable names configured.
-- Render SPA rewrite `/* → /index.html` is not confirmed configured. Direct-refresh route testing is pending; public site fetches were unavailable from the current inspection environment.
+- Render SPA rewrite `/* → /index.html` is not confirmed configured. Direct-refresh route testing remains pending; the Render tool integration cannot edit this dashboard route rule, and public HTTP route checks were unavailable from the current inspection environment.
 - Production Supabase and production frontend remain untouched. PRs #2, #3 and #4 remain open/draft; no merge has been performed.
 
 ### Still outstanding — do not misrepresent

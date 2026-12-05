@@ -62,7 +62,7 @@ Reference: https://github.com/01010011S/CODE-NEXUS-v1.O
 
 Use its dashboard, discovery, comparison, team, progress, task board, profile and notification interactions as UI reference. The reviewed README states that its demo state is browser-persisted and it has no database or messaging integrations. Do not copy its fixed demo login, sample users, mock listings or local-only workflows into production.
 
-## 4. Verified state — 5 December 2026, latest
+## 4. Verified state — 6 December 2026, latest
 
 ### Implemented in the current collaboration branch
 - Student profile and skill CRUD backed by Supabase; discoverability is opt-in.
@@ -91,7 +91,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 
 ### Current previews
 - Discovery preview: https://code-nexus-staging-preview.onrender.com
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Last confirmed Live deploy is `6ff7994`; latest collaboration source awaits redeploy after CI. Render auto-deploy did not start after the latest GitHub changes.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Render manually deployed collaboration branch commit `be8512bd6f2b6d0f61431583d5eb3d2b3b3f89de` on 6 December 2026; deploy `dep-dca5gvivcj2c73dh8b30` is confirmed Live.
 - Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
 - Render SPA rewrite `/* → /index.html` has not been confirmed. Configure it in Render Dashboard → service → Settings → Redirects/Rewrites, with type Rewrite, then test direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard`, `/compare` and `/project-guides`.
 
@@ -101,7 +101,7 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 2. **Render deep-route fallback is pending.** The current static-site deployment is live, but direct-route refresh is not verified until the rewrite is configured and tested.
 3. **Legacy staging migration-history reconciliation is pending.** The two new invite/matching migrations have been applied and aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
 4. **WhatsApp provider onboarding is pending.** The staging schema, consent/verification flow, webhook, dispatcher and cron are deployed. Meta WABA/registered sender, credentials, approved template and a real test recipient are still missing; the cron is safely paused and no WhatsApp message is live.
-5. **Render release preview is stale.** Auto-deploy did not run after branch changes; the current Live build is `6ff7994`, not the latest branch. Use Render Dashboard → Manual Deploy → Deploy latest commit, configure the SPA rewrite and run direct-route checks. Project Guides needs a student usability review.
+5. **Render route fallback and E2E are pending.** The collaboration preview now serves the latest collaboration branch commit `be8512b` and Render confirms it is Live. The SPA rewrite `/* → /index.html` is still unconfirmed; configure it in Render Dashboard → service → Settings → Redirects/Rewrites and run direct-route checks. Project Guides still needs a student usability review.
 6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.
 
 ## 6. Work sequence to the deadline
