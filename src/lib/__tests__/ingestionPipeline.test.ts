@@ -212,6 +212,53 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
   })
 
 
+  it('preserves a source-specific slug when refreshing a previously collided event', async () => {
+    const existingSlug = 'beachhack-season-8-official-source-unstop-1759192'
+    const existing = [{
+      id: 'existing-beachhack',
+      title: 'BeachHack Season 8',
+      organizer_name: 'Nexus Org',
+      official_url: 'https://unstop.com/hackathons/beachhack-season-8',
+      source_name: 'Official Source',
+      source_record_id: 'unstop-1759192',
+      slug: existingSlug,
+      event_origin: 'external' as const,
+      publication_status: 'published' as const,
+      verification_status: 'pending',
+    }]
+    let updatePayload: Record<string, unknown> | null = null
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => existing.map((row) => ({ ...row })),
+      updateHackathon: async (_id, payload) => {
+        updatePayload = payload
+      },
+    }
+    const sourceAdapter: SourceAdapter = {
+      ...adapter([rawEvent(
+        'BeachHack Season 8',
+        'unstop-1759192',
+        'https://unstop.com/hackathons/beachhack-season-8',
+      )]),
+      normalize: (raw) => normalizeEvent({
+        ...completeEvent,
+        title: raw.title,
+        sourceRecordId: raw.sourceRecordId,
+        officialUrl: raw.externalUrl,
+      }),
+    }
+
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: sourceAdapter,
+      deps,
+    })
+
+    expect(result).toMatchObject({ discovered: 1, created: 0, updated: 1, failed: 0 })
+    expect(updatePayload?.slug).toBe(existingSlug)
+  })
+
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
     const stored: Array<{
       id: string
