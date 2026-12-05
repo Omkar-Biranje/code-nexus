@@ -89,6 +89,9 @@ export function analyseSkillGaps(
           ...existing.requirement,
           min_proficiency: Math.max(existing.requirement.min_proficiency, requirement.min_proficiency),
           importance: existing.requirement.importance === 'required' || requirement.importance === 'required' ? 'required' as const : 'preferred' as const,
+          role_name: existing.requirement.role_name === requirement.role_name || !requirement.role_name
+            ? existing.requirement.role_name
+            : !existing.requirement.role_name ? requirement.role_name : `${existing.requirement.role_name},${requirement.role_name}`,
         },
         best: existing.best === null ? best : best === null ? existing.best : Math.max(existing.best, best),
       }
@@ -102,7 +105,7 @@ export function analyseSkillGaps(
     importance: requirement.importance,
     bestTeamProficiency: best,
     covered: best !== null && best >= requirement.min_proficiency,
-    suggestedRoles: requirement.role_name ? [requirement.role_name] : [],
+    suggestedRoles: requirement.role_name ? [...new Set(requirement.role_name.split(',').filter(Boolean))] : [],
   })).sort((a, b) => {
     if (a.importance !== b.importance) return a.importance === 'required' ? -1 : 1
     return a.skillName.localeCompare(b.skillName)
