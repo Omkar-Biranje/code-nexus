@@ -205,3 +205,11 @@ The release target is **Tuesday, 8 December 2026**. The agreed release scope is 
 3. Pull latest branch into VS Code, preserve the local lockfile change, and run the VS Code Release checks task.
 4. Browser-test signup/login, save/unsave, Dashboard, Compare, mobile Explore/detail and refresh/deep links.
 5. Apply only reviewed production migrations/functions and deploy production after staging/CI/release checks. Production remains untouched.
+
+
+## Frontend hosting selection — 5 December 2026
+
+- Primary deployment route is now Render Static Site because the Render connection is available; Vercel remains an alternative only if the user connects that integration.
+- Render workspace discovery returned one workspace named `My Workspace`. Read-only service discovery found the existing egress proxy and no frontend static site. The Render workspace is not selected; creation is paused until the user explicitly confirms this workspace.
+- After confirmation, create `code-nexus-staging-preview` from branch `automation/brabble-source-adapter` using build `npm ci && npm run build`, publish path `dist`, and only the public Supabase variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- Configure a Render Dashboard rewrite `/*` → `/index.html`; the direct-create tool does not expose route configuration. Then smoke-test direct routes. Production site deployment follows PR approval/merge.
