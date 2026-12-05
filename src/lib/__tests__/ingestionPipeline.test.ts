@@ -186,9 +186,20 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
       'https://unstop.com/hackathons/beachhack-season-8-build',
     )
 
+    const sourceAdapter = adapter([first, second])
+    const collisionAdapter: SourceAdapter = {
+      ...sourceAdapter,
+      normalize: (raw) => normalizeEvent({
+        ...completeEvent,
+        title: raw.title,
+        sourceRecordId: raw.sourceRecordId,
+        officialUrl: raw.externalUrl,
+        organizerName: raw.sourceRecordId === 'unstop-1759192' ? 'Organizer One' : 'Organizer Two',
+      }),
+    }
     const result = await runSourceIngestion({
       sourceId: 'source-1',
-      adapter: adapter([first, second]),
+      adapter: collisionAdapter,
       deps,
     })
 
