@@ -188,3 +188,11 @@ This section is authoritative and supersedes the historical deployment/status st
 - Staging edge function versions: ingest-events v17; refresh-events v16; enrich-events v19. Brabble staging request 1260 succeeded (425 discovered, 0 created, 364 updated, zero run errors); both previous slug conflict records are imported and linked with one row each. Successful sync at `2026-12-05T16:16:09.736Z`.
 - Production unchanged. Local Windows `package-lock.json` remains modified due npm audit fix; review and commit/push before production.
 - Target release remains Tuesday 2026-12-08; follow `docs/LAUNCH_PLAN_2026-12-08.md`.
+
+
+## Frontend hosting route — 5 December 2026
+
+- Render is preferred for the 8 December MVP because the Render integration is available; Vercel is only an alternative and is not connected.
+- Render exposes one workspace, `My Workspace`; read-only service discovery found only the egress proxy and no frontend static site. No Render workspace is currently selected. Do not create the static site until the user confirms this workspace.
+- Planned preview: `code-nexus-staging-preview` from `automation/brabble-source-adapter`, build `npm ci && npm run build`, publish `dist`, public env only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- Render SPA catch-all rewrite must be set in Dashboard Settings → Redirects/Rewrites: `/*` → `/index.html`. Then verify deep routes and auth redirects.
