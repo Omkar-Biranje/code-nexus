@@ -64,7 +64,8 @@ function roleScore(candidate: MatchCandidate, requirements: TeamSkillRequirement
   const roles = candidate.preferred_roles ?? []
   const teamRoles = [...new Set(requirements.map(item => item.role_name).filter((role): role is string => Boolean(role)))]
   if (roles.length === 0 || teamRoles.length === 0) return null
-  return overlapScore(teamRoles, roles)
+  const normalizedRoles = new Set(roles.map(normalize))
+  return teamRoles.some(role => normalizedRoles.has(normalize(role))) ? 1 : 0
 }
 
 export function analyseSkillGaps(
@@ -89,9 +90,7 @@ export function analyseSkillGaps(
           ...existing.requirement,
           min_proficiency: Math.max(existing.requirement.min_proficiency, requirement.min_proficiency),
           importance: existing.requirement.importance === 'required' || requirement.importance === 'required' ? 'required' as const : 'preferred' as const,
-          role_name: existing.requirement.role_name === requirement.role_name || !requirement.role_name
-            ? existing.requirement.role_name
-            : !existing.requirement.role_name ? requirement.role_name : `${existing.requirement.role_name},${requirement.role_name}`,
+          role_name: [...new Set([...(existing.requirement.role_name ?? '').split(','), ...(requirement.role_name ?? '').split(',')].map(role => role.trim()).filter(Boolean))].join(','),
         },
         best: existing.best === null ? best : best === null ? existing.best : Math.max(existing.best, best),
       }
