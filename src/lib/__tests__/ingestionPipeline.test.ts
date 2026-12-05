@@ -165,13 +165,13 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
       publication_status: 'published' as const,
       verification_status: 'pending',
     }]
-    let insertedPayload: Record<string, unknown> | null = null
+    const insertedPayloads: Record<string, unknown>[] = []
     const base = dependencies()
     const deps: PipelineDependencies = {
       ...base,
       listExistingHackathons: async () => existing.map((row) => ({ ...row })),
       createHackathon: async (payload) => {
-        insertedPayload = payload
+        insertedPayloads.push(payload)
         return { id: 'new-beachhack-record' }
       },
     }
@@ -188,8 +188,8 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     })
 
     expect(result).toMatchObject({ discovered: 1, created: 1, failed: 0 })
-    expect(insertedPayload?.slug).toBe('beachhack-season-8-official-source-unstop-1759192')
-    expect(insertedPayload?.slug).not.toBe('beachhack-season-8')
+    expect(insertedPayloads[0]?.slug).toBe('beachhack-season-8-official-source-unstop-1759192')
+    expect(insertedPayloads[0]?.slug).not.toBe('beachhack-season-8')
   })
 
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
