@@ -43,12 +43,21 @@ create index if not exists whatsapp_outbox_queue_idx
   on public.whatsapp_notification_outbox(next_attempt_at,created_at)
   where status='queued';
 
+create table if not exists public.whatsapp_webhook_receipts (
+  event_key text primary key,
+  received_at timestamptz not null default now()
+);
+
+
 alter table public.whatsapp_link_codes enable row level security;
 alter table public.whatsapp_notification_outbox enable row level security;
+alter table public.whatsapp_webhook_receipts enable row level security;
 revoke all on table public.whatsapp_link_codes from public,anon,authenticated;
 revoke all on table public.whatsapp_notification_outbox from public,anon,authenticated;
+revoke all on table public.whatsapp_webhook_receipts from public,anon,authenticated;
 grant all on table public.whatsapp_link_codes to service_role;
 grant all on table public.whatsapp_notification_outbox to service_role;
+grant all on table public.whatsapp_webhook_receipts to service_role;
 
 create or replace function public.enqueue_whatsapp_notification()
 returns trigger
@@ -110,8 +119,10 @@ begin
   with candidates as (
     select id
     from public.whatsapp_notification_outbox
-    where status='queued'
-      and next_attempt_at <= now()
+    where (
+        (status='queued' and next_attempt_at <= now())
+        or (status='processing' and locked_at < now()-interval '5 minutes')
+      )
       and attempt_count < 5
     order by next_attempt_at,created_at
     for update skip locked
