@@ -801,6 +801,29 @@ describe('Brabble curated API adapter', () => {
   })
 })
 
+describe('registration destination integrity', () => {
+  it('does not create or refresh a registration URL that is the event detail page itself', () => {
+    const eventUrl = 'https://unstop.com/hackathons/beachhack-season-8-1759192'
+    const normalized = normalizeEvent({
+      title: 'BeachHack Season 8',
+      officialUrl: eventUrl,
+      officialEventUrl: eventUrl,
+      registrationUrl: eventUrl,
+      organizerName: 'Nexus Org',
+      registrationDeadline: '2099-01-01T00:00:00Z',
+      eventStartAt: '2099-01-01T00:00:00Z',
+      sourceName: 'Brabble.ai',
+      sourceUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      sourceRecordId: 'unstop-1759192',
+    })
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, 'trusted_curated')
+    const insert = toHackathonInsert(normalized, confidence)
+    const update = toHackathonUpdate(normalized, confidence)
+    expect(insert.registration_url).toBeNull()
+    expect(update).not.toHaveProperty('registration_url')
+  })
+})
+
 describe('cancellation state persistence', () => {
   it('preserves unknown cancellation on create and omits it on refresh updates', () => {
     const normalized = normalizeEvent({

@@ -301,6 +301,13 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         duplicate += 1
         const matched = existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
         const payload = toHackathonUpdate(normalized, confidence)
+        if (matched?.registration_url_verified_at && matched.registration_url) {
+          payload.registration_url = matched.registration_url
+          if (matched.registration_host_type) payload.registration_host_type = matched.registration_host_type
+          else delete payload.registration_host_type
+          if (matched.registration_host_name) payload.registration_host_name = matched.registration_host_name
+          else delete payload.registration_host_name
+        }
         // Slugs are stable identifiers. In particular, preserve a source-specific
         // slug assigned when this external event collided with another event's title slug.
         if (matched?.slug) payload.slug = matched.slug

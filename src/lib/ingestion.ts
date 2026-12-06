@@ -126,6 +126,10 @@ export interface ExistingHackathonIdentity {
   event_origin?: 'external' | 'hosted' | null
   publication_status?: 'draft' | 'published' | 'archived' | null
   verification_status?: string | null
+  registration_url?: string | null
+  registration_url_verified_at?: string | null
+  registration_host_type?: string | null
+  registration_host_name?: string | null
 }
 
 const AUTO_PUBLISH_THRESHOLD = 85
@@ -357,6 +361,14 @@ export function deduplicateEvent(
   return { action: 'create', matchedHackathonId: null, reason: 'No duplicate match found.' }
 }
 
+export function isEventLandingPageRegistrationUrl(event: Pick<NormalizedHackathon, 'officialUrl' | 'officialEventUrl' | 'registrationUrl'>): boolean {
+  if (!event.registrationUrl) return false
+  const registration = normalizeOfficialUrlForComparison(event.registrationUrl)
+  if (!registration) return false
+  return [event.officialEventUrl, event.officialUrl]
+    .some((url) => Boolean(url && normalizeOfficialUrlForComparison(url) === registration))
+}
+
 export function toHackathonInsert(
   event: NormalizedHackathon,
   confidence: ConfidenceResult,
@@ -369,7 +381,7 @@ export function toHackathonInsert(
     description_source: event.descriptionSource,
     organizer_name: event.organizerName,
     official_url: event.officialUrl,
-    registration_url: event.registrationUrl,
+    registration_url: isEventLandingPageRegistrationUrl(event) ? null : event.registrationUrl,
     source_name: event.sourceName,
     source_url: event.sourceUrl,
     event_origin: 'external',
@@ -418,6 +430,13 @@ export function toHackathonUpdate(
   delete payload.publication_status
   delete payload.event_origin
   delete payload.registration_url_verified_at
+  // A detail page is a source for event facts, not a registration destination.
+  // Keep the current stored value until a distinct registration action URL is supplied.
+  if (!event.registrationUrl || isEventLandingPageRegistrationUrl(event)) {
+    delete payload.registration_url
+    delete payload.registration_host_type
+    delete payload.registration_host_name
+  }
   if (!event.descriptionSource) delete payload.description_source
   if (!event.organizerWebsiteUrl) delete payload.organizer_website_url
   if (!event.officialEventUrl) delete payload.official_event_url
