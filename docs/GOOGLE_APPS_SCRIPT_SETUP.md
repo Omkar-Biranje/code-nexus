@@ -1,3 +1,5 @@
+> **Setup paused pending the Phase 5C link-provenance revision.** The current Apps Script is an older discovery prototype. Its Google Form is only a hackathon suggestion intake form—not the full organiser portal, event registration or team management. Do not paste/run `setupCodeNexus()` or deploy this feed yet. We are first updating the event schema and normalizer so organiser website, official event page, registration destination and discovery-source URL remain distinct. Supabase remains the system of record for the full application.
+
 # CODE NEXUS — automatic discovery setup
 
 ## Architecture

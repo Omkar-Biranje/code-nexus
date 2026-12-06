@@ -1,0 +1,18 @@
+[functions.ingest-events]
+verify_jwt = false
+
+[functions.refresh-events]
+verify_jwt = false
+
+[functions.expire-events]
+verify_jwt = false
+
+
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.whatsapp-dispatch]
+verify_jwt = false
+
+[functions.whatsapp-link-code]
+verify_jwt = true
