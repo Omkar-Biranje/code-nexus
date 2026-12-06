@@ -362,7 +362,7 @@ async function listExistingHackathons(client: SupabaseClient): Promise<ExistingH
   for (let offset = 0; offset < MAX_EXISTING_HACKATHONS; offset += DB_PAGE_SIZE) {
     const { data, error } = await client
       .from('hackathons')
-      .select('id,title,slug,event_origin,organizer_name,official_url,source_name,source_record_id,publication_status,verification_status')
+      .select('id,title,slug,event_origin,organizer_name,official_url,source_name,source_record_id,publication_status,verification_status,registration_url,registration_url_verified_at,registration_host_type,registration_host_name')
       .range(offset, offset + DB_PAGE_SIZE - 1)
     if (error || !Array.isArray(data)) throw new Error('hackathon_lookup_failed')
     for (const row of data) {
@@ -568,6 +568,10 @@ function parseHackathonIdentity(value: unknown): ExistingHackathonIdentity | nul
       ? value.publication_status
       : 'draft',
     verification_status: nullableString(value.verification_status),
+    registration_url: nullableString(value.registration_url),
+    registration_url_verified_at: nullableString(value.registration_url_verified_at),
+    registration_host_type: nullableString(value.registration_host_type),
+    registration_host_name: nullableString(value.registration_host_name),
   }
 }
 

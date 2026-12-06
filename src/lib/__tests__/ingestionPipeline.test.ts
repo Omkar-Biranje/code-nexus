@@ -259,6 +259,48 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     expect(updatePayloads[0]?.slug).toBe(existingSlug)
   })
 
+  it('preserves a verified registration destination when the source refresh only provides the event page', async () => {
+    const eventUrl = 'https://unstop.com/hackathons/beachhack-season-8-1759192'
+    const verifiedUrl = 'https://unstop.com/competitions/1759192/register'
+    const existing = [{
+      id: 'verified-beachhack',
+      title: 'BeachHack Season 8',
+      organizer_name: 'Nexus Org',
+      official_url: eventUrl,
+      source_name: 'Brabble.ai',
+      source_record_id: 'unstop-1759192',
+      publication_status: 'published' as const,
+      verification_status: 'pending',
+      registration_url: verifiedUrl,
+      registration_url_verified_at: '2026-12-05T19:25:00.000Z',
+      registration_host_type: 'official_event_platform',
+      registration_host_name: 'Unstop',
+    }]
+    const updatePayloads: Record<string, unknown>[] = []
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      listExistingHackathons: async () => existing.map((row) => ({ ...row })),
+      updateHackathon: async (_id, payload) => { updatePayloads.push(payload) },
+    }
+    const sourceAdapter: SourceAdapter = {
+      ...adapter([rawEvent('BeachHack Season 8', 'unstop-1759192', eventUrl)]),
+      normalize: (raw) => normalizeEvent({
+        ...completeEvent,
+        title: raw.title,
+        sourceRecordId: raw.sourceRecordId,
+        officialUrl: eventUrl,
+        officialEventUrl: eventUrl,
+        registrationUrl: eventUrl,
+      }),
+    }
+    const result = await runSourceIngestion({ sourceId: 'source-1', adapter: sourceAdapter, deps })
+    expect(result).toMatchObject({ discovered: 1, created: 0, updated: 1, failed: 0 })
+    expect(updatePayloads[0]?.registration_url).toBe(verifiedUrl)
+    expect(updatePayloads[0]?.registration_host_type).toBe('official_event_platform')
+    expect(updatePayloads[0]).not.toHaveProperty('registration_url_verified_at')
+  })
+
   it('creates a new source event once and updates the same record on the next discovery run', async () => {
     const stored: Array<{
       id: string

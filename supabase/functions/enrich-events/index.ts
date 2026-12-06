@@ -505,25 +505,43 @@ async function enrichOne(
       patch.mode = facts.mode
       fieldSources.mode = sourceEvidence(parsed.toString(), facts.methods.mode)
     }
-    const finalRegistrationUrl =
+    const eventPageUrls = [parsed.toString(), row.official_event_url, row.official_url]
+    const proposedRegistrationUrl =
       typeof patch.registration_url === 'string' ? patch.registration_url : row.registration_url
+    if (
+      proposedRegistrationUrl &&
+      eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(proposedRegistrationUrl, eventPageUrl))
+    ) {
+      patch.registration_url = null
+      fieldSources.registration_url = sourceEvidence(parsed.toString(), 'event_page_not_registration_destination')
+    }
+    const finalRegistrationUrl = Object.prototype.hasOwnProperty.call(patch, 'registration_url')
+      ? (typeof patch.registration_url === 'string' ? patch.registration_url : null)
+      : row.registration_url
     const registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
     let fetchedRegistrationPageUrl: string | null = (
+      finalRegistrationUrl &&
       facts.registrationUrl &&
       sameHttpsPageUrl(facts.registrationUrl, finalRegistrationUrl) &&
       registrationUrlMatchesFetchedPage(
         finalRegistrationUrl,
         parsed.toString(),
         row.discovery_source_url,
+        eventPageUrls,
       )
     ) ? parsed.toString() : null
-    const existingRegistrationVerifiedAt =
+    const storedRegistrationVerifiedAt =
       typeof row.registration_url_verified_at === 'string' ? row.registration_url_verified_at : null
+    const existingRegistrationVerifiedAt =
+      finalRegistrationUrl && eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(finalRegistrationUrl, eventPageUrl))
+        ? null
+        : storedRegistrationVerifiedAt
     const mayNeedRegistrationFetch = Boolean(
       finalRegistrationUrl &&
       !fetchedRegistrationPageUrl &&
       !sameHttpsPageUrl(finalRegistrationUrl, parsed.toString()) &&
       !sameHttpsPageUrl(finalRegistrationUrl, row.discovery_source_url) &&
+      !eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(finalRegistrationUrl, eventPageUrl)) &&
       (registrationUrlChanged || !existingRegistrationVerifiedAt)
     )
 
@@ -581,6 +599,7 @@ async function enrichOne(
       currentVerifiedAt: existingRegistrationVerifiedAt,
       fetchedRegistrationPageUrl,
       discoverySourceUrl: row.discovery_source_url,
+      eventPageUrls,
       now,
     })
     if (resolvedRegistrationVerifiedAt !== existingRegistrationVerifiedAt || registrationUrlChanged) {

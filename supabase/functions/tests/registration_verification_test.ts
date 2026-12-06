@@ -39,6 +39,20 @@ Deno.test('an event landing page cannot verify a different final registration UR
   )
 })
 
+Deno.test('an event detail page cannot verify itself as a registration destination', () => {
+  const eventUrl = 'https://unstop.com/hackathons/beachhack-season-8-1759192'
+  assert.equal(registrationUrlMatchesFetchedPage(eventUrl, eventUrl, null, [eventUrl]), false)
+  assert.equal(resolveRegistrationUrlVerifiedAt({
+    currentRegistrationUrl: eventUrl,
+    finalRegistrationUrl: eventUrl,
+    currentVerifiedAt: '2026-12-05T19:25:00.000Z',
+    fetchedRegistrationPageUrl: eventUrl,
+    discoverySourceUrl: null,
+    eventPageUrls: [eventUrl],
+    now: '2026-12-06T10:00:00.000Z',
+  }), null)
+})
+
 Deno.test('a fetched registration page is verified only when it matches the final stored URL', () => {
   assert.equal(
     resolveRegistrationUrlVerifiedAt({

@@ -83,9 +83,11 @@ export function registrationUrlMatchesFetchedPage(
   registrationUrl: string | null,
   fetchedPageUrl: string,
   discoverySourceUrl: string | null,
+  eventPageUrls: Array<string | null> = [],
 ): boolean {
   return sameHttpsPageUrl(registrationUrl, fetchedPageUrl) &&
-    !sameHttpsPageUrl(fetchedPageUrl, discoverySourceUrl)
+    !sameHttpsPageUrl(fetchedPageUrl, discoverySourceUrl) &&
+    !eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(fetchedPageUrl, eventPageUrl))
 }
 
 export function resolveRegistrationUrlVerifiedAt(input: {
@@ -94,12 +96,19 @@ export function resolveRegistrationUrlVerifiedAt(input: {
   currentVerifiedAt: string | null
   fetchedRegistrationPageUrl: string | null
   discoverySourceUrl: string | null
+  eventPageUrls?: Array<string | null>
   now: string
 }): string | null {
   const registrationUrlChanged = !sameHttpsPageUrl(
     input.currentRegistrationUrl,
     input.finalRegistrationUrl,
   )
+  if (
+    input.finalRegistrationUrl &&
+    input.eventPageUrls?.some((eventPageUrl) => sameHttpsPageUrl(input.finalRegistrationUrl, eventPageUrl))
+  ) {
+    return null
+  }
 
   if (
     input.fetchedRegistrationPageUrl &&
@@ -107,6 +116,7 @@ export function resolveRegistrationUrlVerifiedAt(input: {
       input.finalRegistrationUrl,
       input.fetchedRegistrationPageUrl,
       input.discoverySourceUrl,
+      input.eventPageUrls,
     )
   ) {
     return registrationUrlChanged || !input.currentVerifiedAt
