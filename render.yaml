@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: code-nexus-egress-proxy
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: automation/brabble-source-adapter
+    dockerfilePath: ./egress-proxy/Dockerfile
+    dockerContext: ./egress-proxy
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: EGRESS_PROXY_TOKEN
+        generateValue: true
+      - key: EGRESS_ALLOWED_HOSTS
+        value: hackalendar.com,brabble.ai

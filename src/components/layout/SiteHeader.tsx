@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
-import { Menu, Network, X } from 'lucide-react'
+import { Bell, Menu, Network, UserRound, X } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
+import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
   { label: 'Home', to: '/' },
   { label: 'Explore Hackathons', to: '/explore' },
-  { label: 'Find Teammates', to: '/teams' },
+  { label: 'Compare Hackathons', to: '/compare' },
+  { label: 'Project Guides', to: '/project-guides' },
   { label: 'How It Works', to: '/#how-it-works' },
 ]
 
@@ -20,8 +23,84 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [user, setUser] = useState<User | null>(null)
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+
+    let active = true
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active) setUser(data.session?.user ?? null)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase || !user) return
+    let active = true
+    const loadUnread = async () => {
+      const { count } = await supabase.from('user_notifications').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('read_at', null)
+      if (active) setUnreadCount(count ?? 0)
+    }
+    void loadUnread()
+    const channel = supabase.channel(`header-notifications-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${user.id}` }, () => { void loadUnread() })
+      .subscribe()
+    return () => { active = false; void supabase.removeChannel(channel) }
+  }, [user])
 
   const closeMenu = () => setIsMenuOpen(false)
+
+  async function signOut() {
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (!error) {
+      setUser(null)
+      closeMenu()
+    }
+  }
+
+  function accountActions(mobile = false) {
+    const base = mobile ? 'w-full justify-center' : ''
+    return user ? (
+      <>
+        <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', base || 'px-3 py-2')}>
+          Dashboard
+        </Link>
+        <Link to="/profile" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>
+          <UserRound className="h-4 w-4" aria-hidden="true" /> Profile
+        </Link>
+        <Link to="/notifications" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>
+          <Bell className="h-4 w-4" aria-hidden="true" /> Notifications
+          {unreadCount > 0 ? <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+        </Link>
+        <Link to="/teams" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Teams</Link>
+        <button type="button" onClick={() => void signOut()} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#172033]'}>
+          Sign out
+        </button>
+      </>
+    ) : (
+      <>
+        <Link to="/login" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#172033] transition hover:bg-white hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none'}>
+          Log In
+        </Link>
+        <Link to="/signup" onClick={closeMenu} className={getButtonClassName('primary', mobile ? base : 'px-4 py-2')}>
+          Get Started
+        </Link>
+      </>
+    )
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E5EAF2]/80 bg-[#F7F9FC]/85 backdrop-blur-md">
@@ -67,15 +146,7 @@ function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link
-            to="/login"
-            className="rounded-lg px-3 py-2 text-sm font-semibold text-[#172033] transition hover:bg-white hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none"
-          >
-            Log In
-          </Link>
-          <Link to="/signup" className={getButtonClassName('primary', 'px-4 py-2')}>
-            Get Started
-          </Link>
+          {accountActions()}
         </div>
 
         <button
@@ -125,21 +196,8 @@ function SiteHeader() {
                 </NavLink>
               ),
             )}
-            <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 sm:grid-cols-2">
-              <Link
-                to="/login"
-                className={getButtonClassName('outline', 'w-full justify-center')}
-                onClick={closeMenu}
-              >
-                Log In
-              </Link>
-              <Link
-                to="/signup"
-                className={getButtonClassName('primary', 'w-full justify-center')}
-                onClick={closeMenu}
-              >
-                Get Started
-              </Link>
+            <div className={`mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 ${user ? 'sm:grid-cols-2' : 'sm:grid-cols-2'}`}>
+              {accountActions(true)}
             </div>
           </div>
         </nav>

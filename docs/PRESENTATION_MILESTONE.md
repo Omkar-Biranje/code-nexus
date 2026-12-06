@@ -1,5 +1,31 @@
 # CODE NEXUS — Presentation milestone
 
+## Latest milestone — 2 December 2026
+
+**Milestone:** staging discovery pipeline running for two configured sources; improved detail-page data transparency.
+
+### What is now implemented and verified
+
+- Brabble.ai documented listings API and Hackalendar public JSON API adapters are configured in Supabase staging.
+- Hourly `refresh-events` invokes ingestion for each enabled source; enrichment runs every five minutes and expiry runs daily.
+- Four staging Edge Functions are active; `enrich-events` is version 19.
+- A controlled staging refresh returned HTTP 200 and processed 407 source records: 395 from Brabble.ai and 12 from Hackalendar. It updated 357 existing records, routed 50 to review and recorded zero failed records. This run did not create a new event row, so the new-event insertion path still needs a separate test.
+- Event link roles are separated and a registration-extraction bug was corrected.
+- Event detail pages now show a data-completeness checklist so students can identify unknown or unverified requirements before applying.
+- The branch has 83 locally passing application/automation tests, and GitHub Actions run #300 passed application, edge/database and pinned-egress proxy jobs.
+
+### Data quality and limitations
+
+- The latest Brabble audit found 242/350 published records with metadata-summary descriptions and 108 with fuller extracted event-page text.
+- Only two registration destinations were independently verified in the last link audit; event-page URLs are still duplicated in many registration fields.
+- Sources beyond Brabble.ai and Hackalendar require documented, permitted APIs/feeds or explicit approval. Do not imply universal coverage.
+- The feature branch is still draft PR #3. Staging is active; production and public website deployment have not been changed/verified.
+
+### Presentation-safe wording
+
+> “CODE NEXUS now has a working staging discovery pipeline for Brabble.ai and Hackalendar. It automatically refreshes sources, normalizes and deduplicates listings, updates Supabase records, and runs scheduled enrichment and expiry. A controlled refresh processed 407 source records with no failed records. We are now validating the genuinely new-event creation path and improving event descriptions and direct registration links. Missing or unverified information is clearly identified rather than invented.”
+
+
 **Date:** 17 November 2026  
 **Milestone:** public UI prototype + automatic hackathon discovery source
 

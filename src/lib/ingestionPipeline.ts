@@ -11,6 +11,19 @@ import {
   type RawDiscoveredEvent,
   type SourceAdapter,
 } from './ingestion.ts'
+import { normalizeOrganizerName } from './hackathonValidation.ts'
+
+export function shouldDemoteForPlaceholderOrganizer(
+  existing: ExistingHackathonIdentity | undefined,
+): boolean {
+  return Boolean(
+    existing &&
+    existing.publication_status === 'published' &&
+    existing.verification_status !== 'verified' &&
+    existing.organizer_name?.trim() &&
+    normalizeOrganizerName(existing.organizer_name) === null
+  )
+}
 
 export interface PipelineDependencies {
   listExistingHackathons: () => Promise<ExistingHackathonIdentity[]>
@@ -209,7 +222,33 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
       }
 
       if (dedup.action === 'review' || confidence.requiresReview) {
-        const historyNotes = dedup.matchedHackathonId ? `Queued for review: ${dedup.reason}` : undefined
+        const matchedExisting = dedup.matchedHackathonId
+          ? existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
+          : undefined
+        const shouldDemote = shouldDemoteForPlaceholderOrganizer(matchedExisting)
+        const demotionPayload = shouldDemote
+          ? {
+              organizer_name: null,
+              confidence_score: confidence.score,
+              publication_status: 'draft',
+              last_checked_at: new Date().toISOString(),
+              last_updated_at: new Date().toISOString(),
+            }
+          : undefined
+        const historyNotes = shouldDemote
+          ? 'Demoted from public listing: placeholder organizer; queued for review.'
+          : dedup.matchedHackathonId ? `Queued for review: ${dedup.reason}` : undefined
+
+        // This is intentionally a narrow REST patch, not persist_ingestion_record's
+        // full-row update action: the moderation payload must not null unrelated fields.
+        if (shouldDemote && dedup.matchedHackathonId && demotionPayload) {
+          await deps.updateHackathon(dedup.matchedHackathonId, demotionPayload)
+          if (matchedExisting) {
+            matchedExisting.organizer_name = null
+            matchedExisting.publication_status = 'draft'
+          }
+        }
+
         let discoveredEventId: string
         if (deps.persistRecord) {
           const persisted = await deps.persistRecord({
@@ -242,7 +281,7 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
             sourceUrl: normalized.sourceUrl,
             sourceRecordId: normalized.sourceRecordId,
             confidenceScore: confidence.score,
-            notes: `Queued for review: ${dedup.reason}`,
+            notes: historyNotes ?? `Queued for review: ${dedup.reason}`,
           })
         }
         review += 1
@@ -251,14 +290,27 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
           hackathonId: dedup.matchedHackathonId ?? undefined,
           confidenceScore: confidence.score,
           issues: validation.issues,
-          reason: confidence.requiresReview ? `Review required: ${confidence.reasons.join(', ')}` : dedup.reason,
+          reason: shouldDemote
+            ? 'Published record demoted to draft because its organizer was a source placeholder; queued for review.'
+            : confidence.requiresReview ? `Review required: ${confidence.reasons.join(', ')}` : dedup.reason,
         })
         continue
       }
 
       if (dedup.action === 'update' && dedup.matchedHackathonId) {
         duplicate += 1
+        const matched = existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
         const payload = toHackathonUpdate(normalized, confidence)
+        if (matched?.registration_url_verified_at && matched.registration_url) {
+          payload.registration_url = matched.registration_url
+          if (matched.registration_host_type) payload.registration_host_type = matched.registration_host_type
+          else delete payload.registration_host_type
+          if (matched.registration_host_name) payload.registration_host_name = matched.registration_host_name
+          else delete payload.registration_host_name
+        }
+        // Slugs are stable identifiers. In particular, preserve a source-specific
+        // slug assigned when this external event collided with another event's title slug.
+        if (matched?.slug) payload.slug = matched.slug
         const persistence = deps.persistRecord
           ? await deps.persistRecord({
               sourceId,
@@ -278,7 +330,6 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         if (!persistence) await deps.updateHackathon(dedup.matchedHackathonId, payload)
         persistedChange = { kind: 'updated', hackathonId: dedup.matchedHackathonId }
         updated += 1
-        const matched = existingHackathons.find((hackathon) => hackathon.id === dedup.matchedHackathonId)
         if (matched?.publication_status === 'published') {
           published += 1
         }
@@ -320,7 +371,8 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
           })
         }
       } else {
-        const payload = toHackathonInsert(normalized, confidence)
+        const eventForInsert = withCollisionSafeSlug(normalized, existingHackathons)
+        const payload = toHackathonInsert(eventForInsert, confidence)
         const verificationNotes = `Automated ingestion create from ${adapter.name}. ${confidence.reasons.join('; ')}`
         const persistence = deps.persistRecord
           ? await deps.persistRecord({
@@ -347,11 +399,13 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
         if (publicationStatus === 'published') published += 1
         existingHackathons.push({
           id: createdHackathon.id,
-          title: normalized.title,
-          organizer_name: normalized.organizerName,
+          title: eventForInsert.title,
+          slug: eventForInsert.slug,
+          event_origin: 'external',
+          organizer_name: eventForInsert.organizerName,
           official_url: normalized.officialUrl,
-          source_name: normalized.sourceName,
-          source_record_id: normalized.sourceRecordId,
+          source_name: eventForInsert.sourceName,
+          source_record_id: eventForInsert.sourceRecordId,
           publication_status: publicationStatus,
         })
         if (!persistence) {
@@ -436,6 +490,33 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
     errors,
     outcomes,
   }
+}
+
+function withCollisionSafeSlug(
+  event: NormalizedHackathon,
+  existing: ExistingHackathonIdentity[],
+): NormalizedHackathon {
+  const baseSlug = event.slug
+  if (!baseSlug || !existing.some((row) => row.slug === baseSlug)) return event
+
+  const identity = [event.sourceName, event.sourceRecordId?.trim() || event.officialUrl || event.registrationUrl]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .join('-')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 96) || 'external-event'
+
+  let candidate = `${baseSlug}-${identity}`
+  let suffix = 2
+  while (existing.some((row) => row.slug === candidate)) {
+    candidate = `${baseSlug}-${identity}-${suffix}`
+    suffix += 1
+  }
+
+  return { ...event, slug: candidate }
 }
 
 async function persistDiscovery(

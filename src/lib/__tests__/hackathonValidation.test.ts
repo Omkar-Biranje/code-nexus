@@ -21,6 +21,7 @@ const baseRecord: HackathonRecord = {
   title: 'Sample Event',
   slug: 'sample-event',
   description: null,
+  description_source: null,
   organizer_name: null,
   official_url: null,
   organizer_website_url: null,
@@ -146,6 +147,13 @@ describe('duplicate detection and normalization', () => {
     expect(normalizeTitle('  Code   Nexus  Hack ')).toBe('Code Nexus Hack')
     expect(normalizeOrganizerName('  Open   Source  Club ')).toBe('Open Source Club')
     expect(normalizeTitle('   ')).toBeNull()
+  })
+
+  it('normalizes source placeholder organizer values to null', () => {
+    for (const placeholder of ['N/A', 'na', 'Unknown', 'TBD', 'Not Available', 'None', 'See listing', 'Listed on Internshala', 'Listed on Devpost']) {
+      expect(normalizeOrganizerName(placeholder)).toBeNull()
+    }
+    expect(normalizeOrganizerName('Open Source Club')).toBe('Open Source Club')
   })
 
   it('detects duplicate official URLs using normalized comparison', () => {

@@ -25,6 +25,7 @@ export interface NormalizedHackathon {
   title: string | null
   slug: string | null
   description: string | null
+  descriptionSource: 'source_listing' | 'metadata_summary' | 'enriched_page' | null
   organizerName: string | null
   officialUrl: string | null
   organizerWebsiteUrl: string | null
@@ -121,7 +122,14 @@ export interface ExistingHackathonIdentity {
   official_url: string | null
   source_name: string | null
   source_record_id: string | null
+  slug?: string | null
+  event_origin?: 'external' | 'hosted' | null
   publication_status?: 'draft' | 'published' | 'archived' | null
+  verification_status?: string | null
+  registration_url?: string | null
+  registration_url_verified_at?: string | null
+  registration_host_type?: string | null
+  registration_host_name?: string | null
 }
 
 const AUTO_PUBLISH_THRESHOLD = 85
@@ -137,7 +145,8 @@ export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: str
   return {
     title: normalizeTitle(raw.title),
     slug: slugify(raw.title),
-    description: toCleanText(raw.description),
+    description: toCleanDescription(raw.description),
+    descriptionSource: raw.descriptionSource ?? (toCleanDescription(raw.description) ? 'source_listing' : null),
     organizerName: normalizeOrganizerName(raw.organizerName),
     officialUrl,
     organizerWebsiteUrl,
@@ -230,14 +239,15 @@ export function scoreConfidence(
   let score = 0
   const reasons: string[] = []
 
-  addScore(event.title, 20, 'title present', reasons, (v) => (score += v))
-  addScore(event.officialUrl && isValidHttpUrl(event.officialUrl), 20, 'official URL present', reasons, (v) => (score += v))
+  // These weights total exactly 100. A full score now requires a complete record.
+  addScore(event.title, 15, 'title present', reasons, (v) => (score += v))
+  addScore(event.officialUrl && isValidHttpUrl(event.officialUrl), 15, 'official URL present', reasons, (v) => (score += v))
   addScore(event.registrationUrl && isValidHttpUrl(event.registrationUrl), 10, 'registration URL present', reasons, (v) => (score += v))
   addScore(event.organizerName, 10, 'organizer present', reasons, (v) => (score += v))
-  addScore(event.description, 5, 'description present', reasons, (v) => (score += v))
+  addScore(event.description, 10, 'description present', reasons, (v) => (score += v))
   addScore(event.registrationDeadline || event.eventStartAt || event.eventEndAt, 15, 'dates present', reasons, (v) => (score += v))
   addScore(event.mode, 5, 'mode present', reasons, (v) => (score += v))
-  addScore(event.sourceName && event.sourceUrl, 10, 'source traceability present', reasons, (v) => (score += v))
+  addScore(event.sourceName && event.sourceUrl, 5, 'source traceability present', reasons, (v) => (score += v))
   addScore(event.sourceRecordId, 5, 'source record id present', reasons, (v) => (score += v))
   addScore(event.discoverySourceUrl, 10, 'event listing provenance present', reasons, (v) => (score += v))
 
@@ -311,16 +321,19 @@ export function deduplicateEvent(
   event: NormalizedHackathon,
   existing: ExistingHackathonIdentity[],
 ): DeduplicationResult {
+  // Hosted CODE NEXUS events participate in the global unique-slug check,
+  // but must not be treated as duplicates of external source listings.
+  const externalExisting = existing.filter((row) => row.event_origin !== 'hosted')
   const normalizedUrl = normalizeOfficialUrlForComparison(event.officialUrl)
   if (normalizedUrl) {
-    const byUrl = existing.find((e) => normalizeOfficialUrlForComparison(e.official_url) === normalizedUrl)
+    const byUrl = externalExisting.find((e) => normalizeOfficialUrlForComparison(e.official_url) === normalizedUrl)
     if (byUrl) {
       return { action: 'update', matchedHackathonId: byUrl.id, reason: 'Matched by normalized official URL.' }
     }
   }
 
   if (event.sourceName && event.sourceRecordId) {
-    const bySourceRecord = existing.find(
+    const bySourceRecord = externalExisting.find(
       (e) =>
         e.source_name?.toLowerCase() === event.sourceName?.toLowerCase() &&
         e.source_record_id === event.sourceRecordId,
@@ -333,7 +346,7 @@ export function deduplicateEvent(
   const title = normalizeComparableTitle(event.title)
   const org = normalizeComparableOrganizer(event.organizerName)
   if (title && org) {
-    const byTitleOrg = existing.find(
+    const byTitleOrg = externalExisting.find(
       (e) => normalizeComparableTitle(e.title) === title && normalizeComparableOrganizer(e.organizer_name) === org,
     )
     if (byTitleOrg) {
@@ -348,6 +361,14 @@ export function deduplicateEvent(
   return { action: 'create', matchedHackathonId: null, reason: 'No duplicate match found.' }
 }
 
+export function isEventLandingPageRegistrationUrl(event: Pick<NormalizedHackathon, 'officialUrl' | 'officialEventUrl' | 'registrationUrl'>): boolean {
+  if (!event.registrationUrl) return false
+  const registration = normalizeOfficialUrlForComparison(event.registrationUrl)
+  if (!registration) return false
+  return [event.officialEventUrl, event.officialUrl]
+    .some((url) => Boolean(url && normalizeOfficialUrlForComparison(url) === registration))
+}
+
 export function toHackathonInsert(
   event: NormalizedHackathon,
   confidence: ConfidenceResult,
@@ -357,9 +378,10 @@ export function toHackathonInsert(
     title: event.title,
     slug: event.slug,
     description: event.description,
+    description_source: event.descriptionSource,
     organizer_name: event.organizerName,
     official_url: event.officialUrl,
-    registration_url: event.registrationUrl,
+    registration_url: isEventLandingPageRegistrationUrl(event) ? null : event.registrationUrl,
     source_name: event.sourceName,
     source_url: event.sourceUrl,
     event_origin: 'external',
@@ -408,6 +430,14 @@ export function toHackathonUpdate(
   delete payload.publication_status
   delete payload.event_origin
   delete payload.registration_url_verified_at
+  // A detail page is a source for event facts, not a registration destination.
+  // Keep the current stored value until a distinct registration action URL is supplied.
+  if (!event.registrationUrl || isEventLandingPageRegistrationUrl(event)) {
+    delete payload.registration_url
+    delete payload.registration_host_type
+    delete payload.registration_host_name
+  }
+  if (!event.descriptionSource) delete payload.description_source
   if (!event.organizerWebsiteUrl) delete payload.organizer_website_url
   if (!event.officialEventUrl) delete payload.official_event_url
   if (!event.discoverySourceUrl) delete payload.discovery_source_url
@@ -457,6 +487,16 @@ function toCleanText(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.replace(/\s+/g, ' ').trim()
   return trimmed ? trimmed : null
+}
+
+function toCleanDescription(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const cleaned = value.replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[\t ]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n')
+  return cleaned || null
 }
 
 function toCleanHttpUrl(value: string | null | undefined): string | null {

@@ -18,6 +18,8 @@ const baseFilters: HackathonFilters = {
   prize: 'all',
   registrationDeadline: 'all',
   eligibility: '',
+  verificationStatus: 'all',
+  registrationLinkStatus: 'all',
   sort: 'registration_deadline_asc',
   page: 1,
   pageSize: 9,
@@ -29,12 +31,14 @@ function makeRecord(overrides: Partial<HackathonRecord>): HackathonRecord {
     title: 'Hackathon',
     slug: null,
     description: null,
+    description_source: null,
     organizer_name: null,
     official_url: null,
     organizer_website_url: null,
     official_event_url: null,
     discovery_source_url: null,
     registration_url: null,
+    registration_url_verified_at: null,
     registration_host_type: 'unknown',
     registration_host_name: null,
     event_origin: 'external',
@@ -125,4 +129,23 @@ describe('hackathon filtering', () => {
 
     expect(filterHackathonsClientSide(records, baseFilters, now).map((r) => r.id)).toEqual(['current'])
   })
+
+  it('filters event verification and registration-link verification independently', () => {
+    const records = [
+      makeRecord({ id: 'both-verified', verification_status: 'verified', registration_url_verified_at: '2026-05-30T10:00:00Z' }),
+      makeRecord({ id: 'event-pending', verification_status: 'pending', registration_url_verified_at: null }),
+      makeRecord({ id: 'event-verified-link-pending', verification_status: 'verified', registration_url_verified_at: null }),
+      makeRecord({ id: 'event-unverified', verification_status: 'unverified', registration_url_verified_at: null }),
+    ]
+
+    expect(filterHackathonsClientSide(records, { ...baseFilters, verificationStatus: 'verified' }, now).map((r) => r.id))
+      .toEqual(['both-verified', 'event-verified-link-pending'])
+    expect(filterHackathonsClientSide(records, { ...baseFilters, verificationStatus: 'pending' }, now).map((r) => r.id))
+      .toEqual(['event-pending'])
+    expect(filterHackathonsClientSide(records, { ...baseFilters, registrationLinkStatus: 'verified' }, now).map((r) => r.id))
+      .toEqual(['both-verified'])
+    expect(filterHackathonsClientSide(records, { ...baseFilters, registrationLinkStatus: 'unverified' }, now).map((r) => r.id))
+      .toEqual(['event-pending', 'event-verified-link-pending', 'event-unverified'])
+  })
+
 })

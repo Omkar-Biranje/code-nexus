@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import MainLayout from '../components/layout/MainLayout'
+import RequireAuth from './RequireAuth'
 import AdminDashboardPage from '../pages/AdminDashboardPage'
 import ComparePage from '../pages/ComparePage'
 import DashboardPage from '../pages/DashboardPage'
@@ -9,7 +10,10 @@ import HomePage from '../pages/HomePage'
 import LoginPage from '../pages/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import OrganizerDashboardPage from '../pages/OrganizerDashboardPage'
+import ProfilePage from '../pages/ProfilePage'
+import NotificationsPage from '../pages/NotificationsPage'
 import ProjectWorkspacePage from '../pages/ProjectWorkspacePage'
+import ProjectGuidesPage from '../pages/ProjectGuidesPage'
 import SignupPage from '../pages/SignupPage'
 import TeamFinderPage from '../pages/TeamFinderPage'
 
@@ -21,13 +25,18 @@ function AppRoutes() {
         <Route path="explore" element={<ExplorePage />} />
         <Route path="hackathons/:hackathonId" element={<HackathonDetailsPage />} />
         <Route path="compare" element={<ComparePage />} />
+        <Route path="project-guides" element={<ProjectGuidesPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="teams" element={<TeamFinderPage />} />
-        <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
-        <Route path="organizer" element={<OrganizerDashboardPage />} />
-        <Route path="admin" element={<AdminDashboardPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="teams" element={<TeamFinderPage />} />
+          <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
+          <Route path="organizer" element={<OrganizerDashboardPage />} />
+          <Route path="admin" element={<AdminDashboardPage />} />
+        </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

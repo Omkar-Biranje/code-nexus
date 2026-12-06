@@ -12,6 +12,7 @@ import {
   isSafeExternalHttpUrl,
 } from '../../lib/hackathonFormat'
 import { isRegistrationClosedForDisplay } from '../../lib/hackathonValidation'
+import HackathonActions from './HackathonActions'
 
 interface HackathonListCardProps {
   hackathon: HackathonRecord
@@ -28,6 +29,12 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
     ? hackathon.organizer_website_url
     : null
   const registrationLink = isSafeExternalHttpUrl(hackathon.registration_url) ? hackathon.registration_url : null
+  const eventAndRegistrationSame = Boolean(eventInfoLink && registrationLink && eventInfoLink === registrationLink)
+  const registrationLinkLabel = eventAndRegistrationSame
+    ? 'Event page / registration'
+    : hackathon.registration_url_verified_at
+      ? 'Registration link'
+      : 'Registration destination (unverified)'
 
   return (
     <article className="flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
@@ -37,6 +44,17 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
               <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
               {formatVerificationStatus(hackathon.verification_status)}
+            </span>
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
+              hackathon.registration_url_verified_at
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            }`}>
+              {hackathon.registration_url_verified_at
+                ? 'Registration destination verified'
+                : registrationLink
+                  ? 'Registration destination unverified'
+                  : 'Registration destination not provided'}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
@@ -109,7 +127,11 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
         </div>
       </dl>
 
-      <div className="mt-5 flex flex-wrap gap-3 border-t border-[#E5EAF2] pt-4">
+      <div className="mt-5 border-t border-[#E5EAF2] pt-4">
+        <HackathonActions hackathonId={hackathon.id} compact />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-3 border-t border-[#E5EAF2] pt-4">
         <Link
           to={detailPath}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4263EB] hover:text-[#3556d8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
@@ -124,14 +146,14 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]"
           >
-            Registration link
+            {registrationLinkLabel}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
         ) : (
           <span className="text-sm text-[#65738B]">Registration link: Not specified</span>
         )}
-        {eventInfoLink ? (
+        {eventInfoLink && !eventAndRegistrationSame ? (
           <a href={eventInfoLink} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033]">
             Event information
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
