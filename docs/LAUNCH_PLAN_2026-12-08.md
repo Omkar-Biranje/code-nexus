@@ -81,31 +81,32 @@ Use its dashboard, discovery, comparison, team, progress, task board, profile an
 - Invite and team matching-context migrations were applied and verified. `team_projects.interests`/`availability`, the authenticated invitation RPC, visibility helper, team-project SELECT policy and invitation trigger now exist. Recorded versions: `20261205180042` and `20261205180048`.
 - Privileged helper/trigger functions use empty search paths and execute grants are restricted; team policies, membership guards and Realtime publication were inspected.
 - `/project-guides` provides original practice briefs and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning resources.
-- CI run `47555225826` on exact code head `84e480d2fce36143d3d0339086a608c676528592` passed all three jobs: application tests/lint/TypeScript, Edge Function checks/tests, fresh-database migrations and all 56 collaboration pgTAP assertions, plus proxy security.
+- CI run `47614834628` passed all three jobs on exact head `7b5acf0929ed3dc5edce7afd766155b08f3c2e19`: application tests/lint/build, Edge Function type/unit tests including registration-destination regression coverage, fresh-database migrations/pgTAP and egress-proxy security.
 - Security hardening migration `20261205184316_security_definer_privilege_hardening` has been applied to staging and verified. Anonymous helper/trigger EXECUTE is revoked, `is_admin` binds the requested ID to the caller, and anonymous organizer reads are restricted to verified profiles. Remaining Supabase Security Advisor warnings: 12 authenticated SECURITY DEFINER helpers/RPCs (review individually; several are intentionally used by authenticated RLS/RPC flows) and leaked-password protection disabled.
 
 ### Discovery and saved-opportunity foundation
-- Brabble.ai and Hackalendar ingestion/enrichment are active in staging. Latest successful source refresh discovered 433 records, updated 372 and reported zero failures.
-- Latest staging audit: 473 total records, 378 published, 371 published/current by the visibility query; zero published event records marked verified, all 378 are pending, and 37 registration destinations have a verification timestamp (436 unverified/unknown). Enrichment status after targeted Unstop ID batches: 44 succeeded, 346 partial, 17 needs review and 19 failed. Do not describe all published listings as verified.
-- `enrich-events` v20 is deployed on staging. It accepts an abbreviated Unstop event-page title only where the exact numeric event ID matches the stored Unstop source ID and/or event/registration URL. Three targeted batches processed 37 real records; registration destination verifications increased from 3 to 37, without promoting any event to `verified`.
+- Brabble.ai and Hackalendar ingestion/enrichment are active in staging. The latest live refresh succeeded: Brabble discovered 423 and updated 365; Hackalendar discovered and updated 7; both source runs recorded zero failures.
+- Latest staging audit: 480 total records, 379 published, 378 currently visible by the current/end/deadline query; zero published event records marked verified and all 379 remain pending. 43 registration destinations have an independent verification timestamp; 437 remain unverified/unknown. Enrichment status: 199 succeeded, 199 partial, 17 needs review and 18 failed. Do not describe published listings as event-verified.
+- The Unstop identity-aware enrichment fix is deployed as `enrich-events` v21. The related refresh/update path is deployed as `refresh-events` v17 and `ingest-events` v18. It preserves a previously verified registration destination through ordinary source refreshes and refuses to treat an event-detail URL as a registration action.
+- A link-history recovery restored only exact `/competitions/{eventId}/register` URLs whose numeric ID matched the record's stored Unstop source ID. Of the 35 recovered history candidates, 34 published listings have since been re-fetched successfully and have new registration-link verification timestamps; the archived record was not promoted. Event-level statuses remain pending.
 - Targeted Brabble rerun request 1260: 425 discovered, 364 updated, 0 failures; duplicate slug cases remain imported exactly once.
 - Saved Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
 - Compare uses up to three real published records; compare selection is browser-local, not cross-device.
 
 ### Current previews
 - Discovery preview: https://code-nexus-staging-preview.onrender.com
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Render applied the SPA rewrite to the existing service; deploy `dep-dca6046k1f9s738t59eg` from commit `0c9985fdb842d5ff568a1003dcf11288f8b1aef4` is Live. Latest branch head `da8f6c8` has passed CI and still needs deployment.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com. Render confirms deployment `dep-dcafgg59el5s73985kpg` is Live and serves exact branch commit `7b5acf0929ed3dc5edce7afd766155b08f3c2e19`. The SPA rewrite is applied to the existing static service.
 - Both previews have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` variables.
 - Render SPA rewrite `/* → /index.html` has been applied through the approved Blueprint. Verify direct refresh on `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard`, `/compare` and `/project-guides` in a real browser.
 
 ## 5. Real blockers — do not hide them
 
-1. **Two-account E2E is pending.** The browser walkthrough must prove profile opt-in, find/match, team create/join, leader acceptance, task assignment/comments and live notification behavior with two separate authenticated users.
-2. **Render deep-route browser testing is pending.** The rewrite is applied to the current static site, but direct-route refresh still needs a real browser test.
+1. **Two-account E2E is pending.** Auth signup automatically provisions profile/preferences and passed an isolated rollback-only test, but real signup/email-confirmation/reset and the profile/match/team/task/Realtime journey still need two separate authenticated student accounts.
+2. **Render deep-route browser testing is pending.** The rewrite is applied and the collaboration preview deploy is Live, but direct-route refresh still needs a real browser session.
 3. **Legacy staging migration-history reconciliation is pending.** New invite, matching, WhatsApp and security migrations are now aligned to their recorded versions. Older collaboration history still has filename/version drift and the foundation migration is absent from history although its objects exist. Do not run broad `supabase db push` until this is deliberately reconciled.
 4. **WhatsApp provider onboarding is pending.** The staging schema, consent/verification flow, webhook, dispatcher and cron are deployed. Meta WABA/registered sender, credentials, approved template and a real test recipient are still missing; the cron is safely paused and no WhatsApp message is live.
 5. **Render deep-route E2E and student usability are pending.** The SPA rewrite is now applied; test direct-route refreshes and ask students to review Project Guides.
-6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until release checks and explicit release approval.
+6. **Production has not been deployed.** Production Supabase/frontend remain untouched; PRs #2, #3 and #4 remain open/draft. Do not merge or deploy production until a separate production Supabase project, production secrets/redirects, release checks and explicit release approval.
 
 ## 6. Work sequence to the deadline
 

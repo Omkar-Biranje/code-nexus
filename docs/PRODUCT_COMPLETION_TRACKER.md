@@ -71,7 +71,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 ## Verified implementation status — 6 December 2026
 
 ### Code and CI
-- Discovery source adapters and staging ingestion/enrichment are implemented. Brabble.ai + Hackalendar scheduled ingestion remains active; latest source run succeeded with 433 discovered, 372 updated and zero failures. Brabble slug-collision/update-path fixes are deployed to staging and repeat-run idempotency was verified (request 1260: 425 discovered, 364 updated, 0 record/run failures).
+- Discovery source adapters and staging ingestion/enrichment are implemented. Brabble.ai + Hackalendar scheduled ingestion remains active. A live refresh smoke test after the latest deployment completed successfully: Brabble discovered 423 and updated 365 records; Hackalendar discovered and updated 7; both run records reported zero failures. Brabble slug-collision/update-path fixes remain deployed and repeated refresh is idempotent.
 - Saved-hackathon Dashboard and Save/Unsave use real Supabase rows and user-scoped RLS.
 - Compare works for up to three real published hackathons; its selection is browser-local, not cross-device.
 - Student profile and skill editing is implemented against Supabase. A Supabase Auth auth.users trigger creates each new student's profile and notification preferences; the rollback-only pgTAP test inserts a temporary Auth user and verifies both records.
@@ -86,7 +86,7 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 - Matching/skill-gap/availability tests and fresh-database migration/pgTAP tests are included.
 - `/project-guides` provides original practice briefs (clearly labelled as ideas, not validated opportunities) and reviewed links to official MDN, React, Python, GitHub Skills and Supabase learning material.
 - Explore has independent event-verification and registration-destination verification filters, backed by separate server-side and client-side filters. Hackathon cards and detail pages show both trust statuses independently.
-- CI run `47557662208` passed all three jobs on `0d4cb866e8763914ed6ec173787acc9c4736cc28`, including application tests/lint/build, Edge Function checks, fresh-database migrations and 65 collaboration/Auth signup pgTAP assertions, plus proxy security. Latest exact Explore verification-filter commit `da8f6c87160c20ec68111c64da94ea30e298a564` passed all three CI jobs in run `47557852738`.
+- CI run `47614834628` passed all three jobs on exact head `7b5acf0929ed3dc5edce7afd766155b08f3c2e19`: application tests/lint/TypeScript production build, Edge Function checks and unit tests (including registration URL regression coverage), fresh-database migrations/pgTAP, and pinned-egress proxy security.
 
 ### Staging database and security
 - Applied migration `20261205184316_security_definer_privilege_hardening` (source filename aligned to this recorded version). Anonymous EXECUTE on `is_admin`, `is_organizer_member` and the link-history trigger is revoked; `is_admin` is bound to `auth.uid()`; anonymous organizer reads are limited to verified profiles. Verification query confirms the grants and policies. Supabase Security Advisor no longer reports anonymous SECURITY DEFINER warnings; remaining warnings are 12 authenticated SECURITY DEFINER functions requiring per-function review and leaked-password protection disabled.
@@ -99,18 +99,22 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 
 ### Deployments
 - Discovery preview: https://code-nexus-staging-preview.onrender.com (branch `automation/brabble-source-adapter`).
-- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Render confirmed the SPA rewrite is applied to the existing static service; latest confirmed Live deploy is `dep-dca6046k1f9s738t59eg` from commit `0c9985fdb842d5ff568a1003dcf11288f8b1aef4`. Latest branch commit `da8f6c8` has passed CI and is awaiting the next frontend deploy.
-- Both Render services have only the public `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` frontend variable names configured.
-- Render SPA rewrite `/* → /index.html` is present in the approved Render Blueprint and was applied by deploy `dep-dca6046k1f9s738t59eg`. A browser-based direct-refresh test of `/teams`, `/profile`, `/notifications` and `/workspace/:projectId` remains pending because external page inspection was blocked.
+- Collaboration preview: https://code-nexus-collaboration-preview.onrender.com (branch `feature/team-matching-collaboration`). Render confirms deploy `dep-dcafgg59el5s73985kpg` is **Live**, serving commit `7b5acf0929ed3dc5edce7afd766155b08f3c2e19`. The approved SPA rewrite `/* → /index.html` remains configured on this existing static service.
+- Both Render services use only public frontend `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` settings.
+- Direct-route refresh and two-account browser checks remain pending because an external browser session was not available in this run; the route rewrite itself is configured and the Render deployment is Live.
 - Production Supabase and production frontend remain untouched. PRs #2, #3 and #4 remain open/draft; no merge has been performed.
 
+### Local VS Code handoff
+- Latest tested GitHub branch head is `7b5acf0` on `feature/team-matching-collaboration`; the public collaboration preview is deployed from that commit.
+- A Windows PowerShell sync/check script is supplied separately. It fast-forwards this branch, installs the locked dependencies, runs lint/tests/build and confirms the local dev-server command. It stops without changing anything if the working tree is dirty; review and preserve local edits (including `package-lock.json`) before running it.
+
 ### Still outstanding — do not misrepresent
-- Two-account browser walkthrough of signup/login, profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state. The Auth trigger is applied, but Auth URL allowlisting and real-account signup/reset flows still need verification.
+- Two-account browser walkthrough of signup/login, profile opt-in, matching, create/join team, leader acceptance, task assignment, comments, Realtime and notification read state. The Auth trigger is applied and its data path is proven in isolated CI, but there are no real student test accounts yet. Auth URL allowlisting and real-account signup/reset flows still need verification.
 - Browser direct navigation/refresh checks for `/teams`, `/profile`, `/notifications`, `/workspace/:projectId`, `/dashboard` and `/compare` after the SPA rewrite.
 - Student usability review of the new project-guide page and learning links.
 - Meta provider onboarding is outstanding: WABA/registered sender, access token, App Secret, webhook verify token, link-code pepper and an approved Utility template. The staging phone-link, webhook and dispatcher code is deployed, but provider delivery is paused; **the WhatsApp bot has not completed a real message exchange and no outbound delivery is live**.
 - Resolve legacy migration-history drift before broad schema sync; review and apply production migrations only after reproducible clean-database and staging checks.
-- Catalogue trust gap: 378 published records are pending review, none are event-verified, and only 3 registration destinations have verification timestamps. Enrichment status after the ID-matched Unstop batches is 44 succeeded, 346 partial, 17 needs review and 19 failed. Fix source/enrichment issues and complete actual verification; do not bulk-promote records.
+- Catalogue trust gap: latest staging query shows 480 records, 379 published (378 currently visible), zero event-level verified, and all 379 published records pending review. 43 registration destinations have an independent verification timestamp (437 still unverified/unknown). Enrichment statuses: 199 succeeded, 199 partial, 17 needs review and 18 failed. Automated registration-page verification is not human verification of event facts; do not bulk-promote events.
 - Production auth redirect URLs, secrets, migration/function deployment, browser smoke tests and rollback validation.
 
 ## Execution order
