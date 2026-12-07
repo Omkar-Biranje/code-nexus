@@ -5,9 +5,12 @@ on:
     branches:
       - automation/brabble-source-adapter
       - feature/team-matching-collaboration
+      - feature/tuesday-completion
+      - 'codex/**'
   pull_request:
     branches:
       - integration/phase5-code-nexus
+      - main
   workflow_dispatch:
 
 permissions:
@@ -33,6 +36,9 @@ jobs:
       - name: Run application and automation tests
         run: npm test
 
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+
       - name: Lint
         run: npm run lint
 
@@ -53,9 +59,16 @@ jobs:
           go-version: '1.25.x'
           cache-dependency-path: egress-proxy/go.mod
 
-      - name: Format Go source
+      - name: Verify Go formatting
         working-directory: egress-proxy
-        run: gofmt -w main.go main_test.go
+        run: |
+          unformatted=$(gofmt -l main.go main_test.go)
+          if [ -n "$unformatted" ]; then
+            echo "Go files require gofmt:"
+            echo "$unformatted"
+            gofmt -d main.go main_test.go
+            exit 1
+          fi
 
       - name: Run proxy security tests
         working-directory: egress-proxy
