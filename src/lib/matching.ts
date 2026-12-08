@@ -141,10 +141,10 @@ export function matchCandidates(
     }
 
     const explanations: string[] = []
-    if (factors.skillFit !== null) explanations.push(`Skill fit ${Math.round(factors.skillFit * 100)}% based on overlapping required/preferred skills`)
-    if (factors.interestFit !== null) explanations.push(`Interest fit ${Math.round(factors.interestFit * 100)}%`)
-    if (factors.availabilityFit !== null) explanations.push(`Availability fit ${Math.round(factors.availabilityFit * 100)}%`)
-    if (factors.roleFit !== null) explanations.push(`Role fit ${Math.round(factors.roleFit * 100)}%`)
+    if (factors.skillFit !== null) explanations.push('Shared required or preferred skills contribute to this recommendation')
+    if (factors.interestFit !== null) explanations.push('Shared interests contribute to this recommendation')
+    if (factors.availabilityFit !== null) explanations.push('Availability overlap contributes to this recommendation')
+    if (factors.roleFit !== null) explanations.push('Preferred role aligns with a team requirement')
     if (explanations.length === 0) explanations.push('Not enough profile or team information to calculate a meaningful match yet')
 
     return {
