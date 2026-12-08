@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeftRight, CheckCircle2, GitCompareArrows, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, CheckCircle2, GitCompareArrows, Sparkles, Trash2 } from 'lucide-react'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
