@@ -32,7 +32,7 @@ import {
 } from '../_shared/secureFetch.ts'
 import {
   hasRegistrationUrlGap,
-  shouldSkipEnrichment as shouldSkip,
+  shouldSkipEnrichment,
 } from '../_shared/enrichmentPolicy.ts'
 
 type HackathonRow = Record<string, unknown> & {
