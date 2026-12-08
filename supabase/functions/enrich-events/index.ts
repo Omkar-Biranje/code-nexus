@@ -220,10 +220,10 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
 }
 
 async function loadEnrichmentState(client: ServiceClient) {
-  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>()
+  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
-    .select('hackathon_id,status,attempted_at,enriched_at,attempts')
+    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code')
     .limit(2_000)
   if (error) throw new Error('enrichment_state_lookup_failed')
   for (const row of data ?? []) map.set(row.hackathon_id, row)
@@ -234,7 +234,7 @@ async function loadCandidates(
   client: ServiceClient,
   limit: number,
   hackathonIds: string[] | null,
-  existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>,
+  existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>,
   force: boolean,
 ): Promise<HackathonRow[]> {
   if (hackathonIds && hackathonIds.length > 0) {
@@ -316,7 +316,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 async function enrichOne(
   client: ServiceClient,
   row: HackathonRow,
-  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number },
+  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrls = choosePageUrls(row)
