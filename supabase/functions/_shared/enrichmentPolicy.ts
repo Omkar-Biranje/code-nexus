@@ -4,6 +4,7 @@ export interface EnrichmentRetryState {
   status: string;
   attempted_at: string | null;
   attempts?: number;
+  error_code?: string | null;
 }
 
 const HOUR = 60 * 60 * 1_000;
@@ -44,6 +45,13 @@ export function shouldSkipEnrichment(
   const attempts = Number.isFinite(prior.attempts)
     ? Math.max(1, Math.trunc(prior.attempts ?? 1))
     : 1;
+
+  // Proxy validation failures can be caused by a recently corrected deployment
+  // or allowlist. Recheck those promptly instead of using the normal multi-hour
+  // upstream-failure backoff.
+  if (prior.error_code === "http_status:source_request_rejected") {
+    return now - attemptedAt < 5 * 60 * 1_000;
+  }
 
   // A page parse must not put a missing registration destination to sleep for
   // two weeks. Unresolved destinations retry daily; blocked/failed pages use
