@@ -28,6 +28,8 @@ const (
 	defaultTimeout         = 8 * time.Second
 	maxTimeout             = 15 * time.Second
 	maxAuthorizationLength = 4096
+	maxRedirects           = 4
+	maxRedirectHostEntries = 32
 )
 
 type resolver interface {
@@ -42,13 +44,15 @@ type fetchRequest struct {
 	TimeoutMS     int      `json:"timeoutMs"`
 	Accept        string   `json:"accept"`
 	Authorization string   `json:"authorization"`
-	Redirect      string   `json:"redirect"`
+	Redirect             string   `json:"redirect"`
+	RedirectAllowedHosts []string `json:"redirectAllowedHosts"`
 }
 
 type proxyConfig struct {
-	token          string
-	allowedHosts   map[string]struct{}
-	resolver       resolver
+	token                  string
+	allowedHosts           map[string]struct{}
+	redirectAllowedHosts   map[string]struct{}
+	resolver               resolver
 	minHostSpacing time.Duration
 	maxConcurrent  int
 	rootCAs        *tls.Config
@@ -79,6 +83,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("invalid EGRESS_ALLOWED_HOSTS: %v", err)
 	}
+	redirectHosts, err := parseOptionalHostAllowlist(os.Getenv("EGRESS_REDIRECT_ALLOWED_HOSTS"))
+	if err != nil {
+		log.Fatalf("invalid EGRESS_REDIRECT_ALLOWED_HOSTS: %v", err)
+	}
 
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
@@ -89,9 +97,10 @@ func main() {
 	}
 
 	p := newEgressProxy(proxyConfig{
-		token:          token,
-		allowedHosts:   hosts,
-		resolver:       net.DefaultResolver,
+		token:                  token,
+		allowedHosts:           hosts,
+		redirectAllowedHosts:   redirectHosts,
+		resolver:               net.DefaultResolver,
 		minHostSpacing: time.Second,
 		maxConcurrent:  8,
 		allowSameHostRedirects: strings.EqualFold(strings.TrimSpace(os.Getenv("EGRESS_ALLOW_SAME_HOST_REDIRECTS")), "true"),
@@ -110,7 +119,7 @@ func main() {
 		MaxHeaderBytes:    16 << 10,
 	}
 
-	log.Printf("CODE NEXUS egress proxy listening on :%s with %d exact host allowlist entries", port, len(hosts))
+	log.Printf("CODE NEXUS egress proxy listening on :%s with %d source and %d redirect allowlist entries", port, len(hosts), len(redirectHosts))
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal("egress proxy server failed")
 	}
@@ -173,7 +182,7 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target, host, err := validateFetchRequest(input, p.config.allowedHosts)
+	target, host, err := validateFetchRequest(input, p.config.allowedHosts, p.config.redirectAllowedHosts)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "source_request_rejected")
 		return
@@ -194,34 +203,54 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "source_rate_limited")
 		return
 	}
-
-	addresses, err := p.config.resolver.LookupIPAddr(ctx, host)
-	if err != nil || len(addresses) == 0 {
-		writeError(w, http.StatusBadGateway, "source_dns_failed")
+	addresses, err := p.resolvePublicHost(ctx, host)
+	if err != nil {
+		writeSafeHostError(w, err)
 		return
 	}
-	pinned := make([]net.IP, 0, len(addresses))
-	for _, answer := range addresses {
-		ip := answer.IP
-		if ip == nil || !p.config.isPublicIP(ip) {
-			writeError(w, http.StatusBadGateway, "source_address_blocked")
-			return
-		}
-		pinned = append(pinned, append(net.IP(nil), ip...))
-	}
 
-	transport := p.newPinnedTransport(host, pinned, time.Duration(input.TimeoutMS)*time.Millisecond)
+	pinnedMu := &sync.RWMutex{}
+	pinnedByHost := map[string][]net.IP{host: addresses}
+	transport := p.newPinnedTransport(pinnedByHost, pinnedMu, time.Duration(input.TimeoutMS)*time.Millisecond)
 	defer transport.CloseIdleConnections()
 	client := &http.Client{
 		Transport: transport,
 		Timeout:   time.Duration(input.TimeoutMS) * time.Millisecond,
 		CheckRedirect: func(next *http.Request, via []*http.Request) error {
-			if !p.config.allowSameHostRedirects || input.Redirect != "same_host" || len(via) >= 4 ||
-				next.URL.Scheme != "https" || normalizeHost(next.URL.Hostname()) != host ||
+			if len(via) > maxRedirects || next.URL.Scheme != "https" ||
 				next.URL.User != nil || (next.URL.Port() != "" && next.URL.Port() != "443") ||
 				next.URL.Fragment != "" || hasSensitiveQueryKey(next.URL.Query()) {
 				return http.ErrUseLastResponse
 			}
+			redirectHost := normalizeHost(next.URL.Hostname())
+			if !validHostname(redirectHost) {
+				return http.ErrUseLastResponse
+			}
+
+			if redirectHost == host {
+				if !p.config.allowSameHostRedirects || (input.Redirect != "same_host" && input.Redirect != "allowlisted") {
+					return http.ErrUseLastResponse
+				}
+			} else {
+				if input.Redirect != "allowlisted" ||
+					!hostMatchesAllowlist(redirectHost, p.config.redirectAllowedHosts) ||
+					!matchesAnyHostPattern(redirectHost, input.RedirectAllowedHosts) {
+					return http.ErrUseLastResponse
+				}
+				// Never forward a source API credential to a different redirect host.
+				next.Header.Del("Authorization")
+			}
+
+			if err := p.waitHostSlot(next.Context(), redirectHost); err != nil {
+				return http.ErrUseLastResponse
+			}
+			redirectAddresses, resolveErr := p.resolvePublicHost(next.Context(), redirectHost)
+			if resolveErr != nil {
+				return http.ErrUseLastResponse
+			}
+			pinnedMu.Lock()
+			pinnedByHost[redirectHost] = redirectAddresses
+			pinnedMu.Unlock()
 			return nil
 		},
 	}
@@ -271,15 +300,48 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	finalURL := target.String()
+	if response.Request != nil && response.Request.URL != nil {
+		finalURL = response.Request.URL.String()
+	}
 	w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.Header().Set("X-CN-Original-URL", target.String())
+	w.Header().Set("X-CN-Final-URL", finalURL)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }
 
-func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{}) (*url.URL, string, error) {
+func (p *egressProxy) resolvePublicHost(ctx context.Context, host string) ([]net.IP, error) {
+	answers, err := p.config.resolver.LookupIPAddr(ctx, host)
+	if err != nil || len(answers) == 0 {
+		return nil, errors.New("source_dns_failed")
+	}
+	pinned := make([]net.IP, 0, len(answers))
+	for _, answer := range answers {
+		ip := answer.IP
+		if ip == nil || !p.config.isPublicIP(ip) {
+			return nil, errors.New("source_address_blocked")
+		}
+		pinned = append(pinned, append(net.IP(nil), ip...))
+	}
+	if len(pinned) == 0 {
+		return nil, errors.New("source_dns_failed")
+	}
+	return pinned, nil
+}
+
+func writeSafeHostError(w http.ResponseWriter, err error) {
+	if err != nil && err.Error() == "source_address_blocked" {
+		writeError(w, http.StatusBadGateway, "source_address_blocked")
+		return
+	}
+	writeError(w, http.StatusBadGateway, "source_dns_failed")
+}
+
+func validateFetchRequest(input fetchRequest, serverAllowed, serverRedirectAllowed map[string]struct{}) (*url.URL, string, error) {
 	if input.Kind != "json" && input.Kind != "xml" && input.Kind != "html" {
 		return nil, "", errors.New("unsupported response kind")
 	}
@@ -289,8 +351,14 @@ func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{})
 	if input.TimeoutMS < 1000 || time.Duration(input.TimeoutMS)*time.Millisecond > maxTimeout {
 		return nil, "", errors.New("timeout is outside the allowed range")
 	}
-	if input.Redirect != "" && input.Redirect != "error" && input.Redirect != "same_host" {
+	if input.Redirect != "" && input.Redirect != "error" && input.Redirect != "same_host" && input.Redirect != "allowlisted" {
 		return nil, "", errors.New("unsupported redirect mode")
+	}
+	if len(input.RedirectAllowedHosts) > maxRedirectHostEntries {
+		return nil, "", errors.New("too many redirect host entries")
+	}
+	if input.Redirect == "allowlisted" && len(input.RedirectAllowedHosts) == 0 {
+		return nil, "", errors.New("allowlisted redirects require an explicit host allowlist")
 	}
 	if len(input.Authorization) > maxAuthorizationLength ||
 		(input.Authorization != "" && !strings.HasPrefix(input.Authorization, "Bearer ")) ||
@@ -333,10 +401,15 @@ func validateFetchRequest(input fetchRequest, serverAllowed map[string]struct{})
 	if !requestAllowsHost {
 		return nil, "", errors.New("source host is not in the request allowlist")
 	}
+	for _, requestedHost := range input.RedirectAllowedHosts {
+		if !validHostPattern(requestedHost) || !hostPatternAllowedByServer(requestedHost, serverRedirectAllowed) {
+			return nil, "", errors.New("redirect host is not in the server redirect allowlist")
+		}
+	}
 	return target, host, nil
 }
 
-func (p *egressProxy) newPinnedTransport(host string, addresses []net.IP, timeout time.Duration) *http.Transport {
+func (p *egressProxy) newPinnedTransport(pinnedByHost map[string][]net.IP, pinnedMu *sync.RWMutex, timeout time.Duration) *http.Transport {
 	return &http.Transport{
 		Proxy:                 nil,
 		DisableKeepAlives:     true,
@@ -346,8 +419,15 @@ func (p *egressProxy) newPinnedTransport(host string, addresses []net.IP, timeou
 		TLSClientConfig:       p.config.rootCAs,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			dialHost, port, err := net.SplitHostPort(address)
-			if err != nil || normalizeHost(dialHost) != host || port != "443" {
-				return nil, errors.New("upstream dial target does not match the validated source host")
+			if err != nil || port != "443" {
+				return nil, errors.New("upstream dial target is not an approved HTTPS host")
+			}
+			dialHost = normalizeHost(dialHost)
+			pinnedMu.RLock()
+			addresses := append([]net.IP(nil), pinnedByHost[dialHost]...)
+			pinnedMu.RUnlock()
+			if len(addresses) == 0 {
+				return nil, errors.New("upstream host has no DNS-pinned public addresses")
 			}
 			dialPort := port
 			if p.config.testDialPort != "" {
@@ -422,6 +502,42 @@ func parseHostAllowlist(raw string) (map[string]struct{}, error) {
 		return nil, errors.New("at least one host is required")
 	}
 	return hosts, nil
+}
+
+func parseOptionalHostAllowlist(raw string) (map[string]struct{}, error) {
+	if strings.TrimSpace(raw) == "" {
+		return map[string]struct{}{}, nil
+	}
+	return parseHostAllowlist(raw)
+}
+
+func validHostPattern(value string) bool {
+	entry := normalizeHost(value)
+	if strings.HasPrefix(entry, "*.") {
+		return validHostname(strings.TrimPrefix(entry, "*."))
+	}
+	return validHostname(entry)
+}
+
+func hostPatternAllowedByServer(requested string, server map[string]struct{}) bool {
+	requested = normalizeHost(requested)
+	if _, ok := server[requested]; ok {
+		return true
+	}
+	if strings.HasPrefix(requested, "*.") {
+		_, ok := server[requested]
+		return ok
+	}
+	return hostMatchesAllowlist(requested, server)
+}
+
+func matchesAnyHostPattern(host string, patterns []string) bool {
+	for _, pattern := range patterns {
+		if hostMatchesAllowlist(host, map[string]struct{}{normalizeHost(pattern): {}}) {
+			return true
+		}
+	}
+	return false
 }
 
 func hostMatchesAllowlist(host string, allowed map[string]struct{}) bool {
