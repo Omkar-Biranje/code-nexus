@@ -75,6 +75,9 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             </Link>
           </h3>
           <p className="mt-1 text-sm text-[#65738B]">{displayText(hackathon.organizer_name)}</p>
+          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#65738B]">
+            {hackathon.description?.trim() || 'The organiser has not provided a detailed event description yet.'}
+          </p>
         </div>
       </div>
 
@@ -112,7 +115,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
           <div>
             <dt className="font-medium text-[#172033]">Source & last checked</dt>
             <dd className="text-[#65738B]">
-              {displayText(hackathon.source_name)} · Last checked: {formatDateTime(hackathon.last_checked_at)}
+              {displayText(hackathon.source_name)}
             </dd>
           </div>
         </div>
