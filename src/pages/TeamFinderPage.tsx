@@ -337,7 +337,7 @@ function TeamFinderPage() {
         <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredTeams.length ? filteredTeams.map(item=>{
             const gaps=analyseSkillGaps(item.requirements.map(toRequirement),[])
-            return <article key={item.team.id} className="cnx-glass-card cnx-card-3d cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+            return <article key={item.team.id} className="cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
               <div className="flex items-start justify-between gap-4"><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{item.team.status}</span><span className="text-xs text-[#8995A9]">{item.activeMembers}/{item.team.max_members} members</span></div>
               <h2 className="mt-4 text-xl font-semibold text-[#172033]">{item.team.name}</h2>
               <p className="mt-2 min-h-12 text-sm leading-6 text-[#65738B]">{item.team.description || item.team.goal || 'The team is recruiting for a hackathon project.'}</p>
