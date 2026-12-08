@@ -1,0 +1,39 @@
+import { strict as assert } from "node:assert";
+import {
+  hasRegistrationUrlGap,
+  shouldSkipEnrichment,
+} from "../_shared/enrichmentPolicy.ts";
+
+const now = Date.parse("2026-12-08T12:00:00.000Z");
+const day = 24 * 60 * 60 * 1_000;
+
+Deno.test("missing, unverified, and source-page URLs remain enrichment gaps", () => {
+  assert.equal(hasRegistrationUrlGap({ registration_url: null }), true);
+  assert.equal(hasRegistrationUrlGap({
+    registration_url: "https://register.example.test/event/123",
+    registration_url_verified_at: null,
+  }), true);
+  assert.equal(hasRegistrationUrlGap({
+    registration_url: "https://events.example.test/hackathon",
+    registration_url_verified_at: "2026-12-08T11:00:00.000Z",
+    official_event_url: "https://events.example.test/hackathon",
+  }), true);
+  assert.equal(hasRegistrationUrlGap({
+    registration_url: "https://register.example.test/event/123",
+    registration_url_verified_at: "2026-12-08T11:00:00.000Z",
+    official_event_url: "https://events.example.test/hackathon",
+    discovery_source_url: "https://directory.example.test/listing/1",
+  }), false);
+});
+
+Deno.test("an enrichment success does not sleep for 14 days while registration is unresolved", () => {
+  const attempted_at = new Date(now - day / 2).toISOString();
+  assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now, true), false);
+  assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now, false), true);
+});
+
+Deno.test("registration failures use capped exponential backoff", () => {
+  const attempted_at = new Date(now - 2 * 60 * 60 * 1_000).toISOString();
+  assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 1 }, now, true), false);
+  assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 2 }, now, true), true);
+});
