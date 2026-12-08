@@ -13,4 +13,8 @@ services:
       - key: EGRESS_PROXY_TOKEN
         generateValue: true
       - key: EGRESS_ALLOWED_HOSTS
-        value: hackalendar.com,brabble.ai
+        value: "hackalendar.com,brabble.ai,*.devpost.com,devpost.com,*.devfolio.co,devfolio.co,unstop.com,*.unstop.com,ethglobal.com,*.ethglobal.com,mlh.io,*.mlh.io,lu.ma,luma.com,phantom.hackclub.com,*.hackclub.com,teenhacks.org,internshala.com,*.internshala.com,*.bemyapp.com,bemyapp.com,*.agorize.com,agorize.com,apartresearch.com,bevy.com,*.bevy.com,eventbrite.com,*.eventbrite.com,hackerearth.com,*.hackerearth.com,hack2skill.com,*.hack2skill.com,hack2skill.in,*.hack2skill.in,hacktherex.com,www.hacktherex.com,almadenhacks.com,beaconhacks.com,earthhacks.dev,hack.telost.org,hackpeel.ca,mangohacks.ecily.org,www.circuitfeed.tech,www.cosmohacks.com,www.nextgenstem.xyz,www.sentinelhacks.tech"
+      - key: EGRESS_ALLOW_SAME_HOST_REDIRECTS
+        value: "true"
+      - key: EGRESS_REDIRECT_ALLOWED_HOSTS
+        value: "lu.ma,luma.com,unstop.com,*.unstop.com,devpost.com,*.devpost.com,devfolio.co,*.devfolio.co,ethglobal.com,*.ethglobal.com,mlh.io,*.mlh.io,hackclub.com,*.hackclub.com,teenhacks.org,internshala.com,*.internshala.com,bemyapp.com,*.bemyapp.com,agorize.com,*.agorize.com,apartresearch.com,eventbrite.com,*.eventbrite.com,hackerearth.com,*.hackerearth.com,hack2skill.com,*.hack2skill.com,hack2skill.in,*.hack2skill.in,bevy.com,*.bevy.com,hacktherex.com,www.hacktherex.com"
