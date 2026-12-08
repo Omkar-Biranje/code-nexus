@@ -268,8 +268,8 @@ func TestFetchRejectsCrossHostRedirectNotIncludedInRequestAllowlist(t *testing.T
 	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "source_request_rejected") {
 		t.Fatalf("expected missing per-request redirect allowlist to be rejected before fetching, got %d: %s", response.Code, response.Body.String())
 	}
-	if requestCount.Load() != 1 {
-		t.Fatalf("expected redirect destination not to be requested, got %d requests", requestCount.Load())
+	if requestCount.Load() != 0 {
+		t.Fatalf("expected invalid redirect policy to be rejected before any network request, got %d requests", requestCount.Load())
 	}
 }
 
