@@ -150,6 +150,22 @@ jobs:
             mkdir -p "$package_dir/$(dirname "$file")"
             cp "$GITHUB_WORKSPACE/$file" "$package_dir/$file"
           done
+          cat > "$package_dir/PATCH-MANIFEST.txt" <<EOF
+          Code Nexus URL automation patch
+          Source branch: automation/brabble-source-adapter
+          Tested source commit: $GITHUB_SHA
+          Files are copied over existing paths only after the installer creates an external backup.
+          egress-proxy/main.go
+          egress-proxy/main_test.go
+          supabase/functions/enrich-events/index.ts
+          supabase/functions/enrich-events/deno.json
+          supabase/functions/_shared/secureFetch.ts
+          supabase/functions/_shared/enrichmentPolicy.ts
+          supabase/functions/_shared/registrationVerification.ts
+          supabase/functions/tests/secure_fetch_test.ts
+          supabase/functions/tests/enrichment_policy_test.ts
+          render.yaml
+          EOF
           cat > "$package_dir/URL_AUTOMATION_MANIFEST.json" <<EOF
           {
             "name": "Code Nexus URL Automation Update",
