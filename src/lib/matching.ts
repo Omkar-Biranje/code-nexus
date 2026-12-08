@@ -53,12 +53,13 @@ function skillScore(candidate: MatchCandidate, requirements: TeamSkillRequiremen
   if (requirements.length === 0 || skills.length === 0) return null
 
   const skillMap = new Map(skills.map(skill => [normalize(skill.skill_name), skill.proficiency]))
-  const knownRequirements = requirements.filter(req => skillMap.has(normalize(req.skill_name)))
-  if (knownRequirements.length === 0) return null
+  if (skillMap.size === 0) return null
 
   let weightedScore = 0
   let totalWeight = 0
-  for (const requirement of knownRequirements) {
+  for (const requirement of requirements) {
+    // Once a student has declared skills, an unlisted requirement is a coverage gap.
+    // Completely empty profiles remain unknown rather than being treated as zero.
     const proficiency = skillMap.get(normalize(requirement.skill_name)) ?? 0
     const weight = requirement.importance === 'required' ? 2 : 1
     weightedScore += Math.min(proficiency / Math.max(requirement.min_proficiency, 1), 1) * weight
@@ -141,11 +142,25 @@ export function matchCandidates(
     }
 
     const explanations: string[] = []
-    if (factors.skillFit !== null) explanations.push(`Skill fit ${Math.round(factors.skillFit * 100)}% based on overlapping required/preferred skills`)
-    if (factors.interestFit !== null) explanations.push(`Interest fit ${Math.round(factors.interestFit * 100)}%`)
-    if (factors.availabilityFit !== null) explanations.push(`Availability fit ${Math.round(factors.availabilityFit * 100)}%`)
-    if (factors.roleFit !== null) explanations.push(`Role fit ${Math.round(factors.roleFit * 100)}%`)
-    if (explanations.length === 0) explanations.push('Not enough profile or team information to calculate a meaningful match yet')
+    const candidateSkills = candidate.skills ?? []
+    if (candidateSkills.length > 0 && requirements.length > 0) {
+      const skillMap = new Map(candidateSkills.map(skill => [normalize(skill.skill_name), skill.proficiency]))
+      const required = requirements.filter(item => item.importance === 'required')
+      const preferred = requirements.filter(item => item.importance === 'preferred')
+      const coveredCount = (items: TeamSkillRequirement[]) => items.filter(item =>
+        (skillMap.get(normalize(item.skill_name)) ?? 0) >= item.min_proficiency
+      ).length
+      if (required.length > 0) explanations.push(`Required skill coverage: ${coveredCount(required)} of ${required.length} at the requested level.`)
+      if (preferred.length > 0) explanations.push(`Preferred skill coverage: ${coveredCount(preferred)} of ${preferred.length} at the requested level.`)
+      const gaps = requirements.filter(item => (skillMap.get(normalize(item.skill_name)) ?? 0) < item.min_proficiency)
+      if (gaps.length > 0) explanations.push(`Potential development areas: ${gaps.map(item => item.skill_name).slice(0, 4).join(', ')}.`)
+    } else {
+      explanations.push('Add skills to this profile to evaluate skill coverage.')
+    }
+    if (factors.interestFit !== null) explanations.push('Shared interests align with this project.')
+    if (factors.availabilityFit !== null) explanations.push('Availability can be compared with the team schedule.')
+    if (factors.roleFit === 1) explanations.push('Preferred roles align with the team requirements.')
+    if (explanations.length === 0) explanations.push('Add profile and team details to improve this recommendation.')
 
     return {
       candidate,
