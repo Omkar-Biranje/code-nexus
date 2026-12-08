@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -192,6 +193,32 @@ func TestFetchReportsUpstreamStatusWithoutExposingBody(t *testing.T) {
 	}
 }
 
+
+
+func TestValidateAcceptsCompleteBoundedRedirectAllowlist(t *testing.T) {
+	redirectHosts := make([]string, 34)
+	serverRedirectHosts := make(map[string]struct{}, len(redirectHosts))
+	for i := range redirectHosts {
+		host := fmt.Sprintf("redirect-%02d.example.test", i)
+		redirectHosts[i] = host
+		serverRedirectHosts[host] = struct{}{}
+	}
+
+	input := testFetchRequest("https://events.example.test/start", "html", 1024)
+	input.Redirect = "allowlisted"
+	input.RedirectAllowedHosts = redirectHosts
+	serverSourceHosts := map[string]struct{}{"events.example.test": {}}
+
+	if _, _, err := validateFetchRequest(input, serverSourceHosts, serverRedirectHosts); err != nil {
+		t.Fatalf("expected 34 approved redirect hosts to be accepted: %v", err)
+	}
+
+	input.RedirectAllowedHosts = append(input.RedirectAllowedHosts, "redirect-34.example.test")
+	serverRedirectHosts["redirect-34.example.test"] = struct{}{}
+	if _, _, err := validateFetchRequest(input, serverSourceHosts, serverRedirectHosts); err == nil {
+		t.Fatal("expected redirect allowlist above the configured maximum to be rejected")
+	}
+}
 
 func TestFetchFollowsExplicitlyAllowlistedCrossHostRegistrationRedirect(t *testing.T) {
 	var requestCount atomic.Int32
