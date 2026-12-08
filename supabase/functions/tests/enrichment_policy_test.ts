@@ -37,3 +37,15 @@ Deno.test("registration failures use capped exponential backoff", () => {
   assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 1 }, now, true), false);
   assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 2 }, now, true), true);
 });
+
+Deno.test("proxy request validation failures retry promptly after configuration recovery", () => {
+  const attempted_at = new Date(now - 4 * 60 * 1_000).toISOString();
+  const prior = {
+    status: "failed",
+    attempted_at,
+    attempts: 1,
+    error_code: "http_status:source_request_rejected",
+  };
+  assert.equal(shouldSkipEnrichment(prior, now, true), true);
+  assert.equal(shouldSkipEnrichment(prior, now + 2 * 60 * 1_000, true), false);
+});
