@@ -7,12 +7,12 @@ import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
   { label: 'Home', to: '/' },
-  { label: 'Explore Hackathons', to: '/explore' },
-  { label: 'Compare Hackathons', to: '/compare' },
+  { label: 'Explore', to: '/explore' },
+  { label: 'Compare', to: '/compare' },
   { label: 'Teams', to: '/teams' },
-  { label: 'Skill Gaps', to: '/skill-gaps' },
-  { label: 'Project Guides', to: '/project-guides' },
-  { label: 'How It Works', to: '/#how-it-works' },
+  { label: 'Skill gaps', to: '/skill-gaps' },
+  { label: 'Guides', to: '/project-guides' },
+  { label: 'How it works', to: '/#how-it-works' },
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }): string {
