@@ -68,15 +68,10 @@ function SkillGapAnalysisPage() {
     setLoadingTeams(false)
   }, [supabase])
 
-  useEffect(() => { void loadTeams() }, [loadTeams])
+  // Start the asynchronous Supabase load; state updates occur after network responses.\n  // eslint-disable-next-line react-hooks/set-state-in-effect\n  useEffect(() => { void loadTeams() }, [loadTeams])
 
   useEffect(() => {
-    if (!supabase || !selectedTeamId || !userId) {
-      setGaps([])
-      setMemberCount(0)
-      setPrivateMemberCount(0)
-      return
-    }
+    if (!supabase || !selectedTeamId || !userId) return
     let active = true
     const loadAnalysis = async () => {
       setLoadingAnalysis(true)
