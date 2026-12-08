@@ -30,7 +30,7 @@ type staticResolver struct {
 
 func (r *staticResolver) LookupIPAddr(_ context.Context, host string) ([]net.IPAddr, error) {
 	r.calls.Add(1)
-	if host != "events.example.test" {
+	if host != "events.example.test" && host != "redirect.example.test" {
 		return nil, context.DeadlineExceeded
 	}
 	return r.ips, nil
@@ -189,6 +189,87 @@ func TestFetchReportsUpstreamStatusWithoutExposingBody(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), "private origin response body") {
 		t.Fatal("proxy leaked the upstream response body")
+	}
+}
+
+
+func TestFetchFollowsExplicitlyAllowlistedCrossHostRegistrationRedirect(t *testing.T) {
+	var requestCount atomic.Int32
+	var authorizationOnRedirect atomic.Bool
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if requestCount.Add(1) == 1 {
+			http.Redirect(w, r, "https://redirect.example.test/register/event-123", http.StatusFound)
+			return
+		}
+		authorizationOnRedirect.Store(r.Header.Get("Authorization") != "")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, "<html><title>Registration for the event</title></html>")
+	}))
+	defer upstream.Close()
+
+	p := newEgressProxy(proxyConfig{
+		token: testProxyToken,
+		allowedHosts: map[string]struct{}{"events.example.test": {}},
+		redirectAllowedHosts: map[string]struct{}{"redirect.example.test": {}},
+		resolver: &staticResolver{ips: []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}},
+		minHostSpacing: 0,
+		maxConcurrent: 2,
+		rootCAs: roots,
+		testDialPort: strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
+		allowSameHostRedirects: true,
+		isPublicIP: func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
+	})
+	input := testFetchRequest("https://events.example.test/start", "html", 1024)
+	input.Redirect = "allowlisted"
+	input.RedirectAllowedHosts = []string{"redirect.example.test"}
+	input.Authorization = "Bearer source-api-key"
+	response := callProxy(t, p, input, testProxyToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("expected 200 after approved redirect, got %d: %s", response.Code, response.Body.String())
+	}
+	if requestCount.Load() != 2 {
+		t.Fatalf("expected source and destination requests, got %d", requestCount.Load())
+	}
+	if got := response.Header().Get("X-CN-Original-URL"); got != "https://events.example.test/start" {
+		t.Fatalf("unexpected original URL header: %q", got)
+	}
+	if got := response.Header().Get("X-CN-Final-URL"); got != "https://redirect.example.test/register/event-123" {
+		t.Fatalf("unexpected final URL header: %q", got)
+	}
+	if authorizationOnRedirect.Load() {
+		t.Fatal("source authorization was forwarded to the registration destination")
+	}
+}
+
+func TestFetchRejectsCrossHostRedirectNotIncludedInRequestAllowlist(t *testing.T) {
+	var requestCount atomic.Int32
+	upstream, roots := newTLSSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestCount.Add(1)
+		http.Redirect(w, r, "https://redirect.example.test/register/event-123", http.StatusFound)
+	}))
+	defer upstream.Close()
+
+	p := newEgressProxy(proxyConfig{
+		token: testProxyToken,
+		allowedHosts: map[string]struct{}{"events.example.test": {}},
+		redirectAllowedHosts: map[string]struct{}{"redirect.example.test": {}},
+		resolver: &staticResolver{ips: []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}},
+		minHostSpacing: 0,
+		maxConcurrent: 2,
+		rootCAs: roots,
+		testDialPort: strconv.Itoa(upstream.Listener.Addr().(*net.TCPAddr).Port),
+		allowSameHostRedirects: true,
+		isPublicIP: func(ip net.IP) bool { return ip.Equal(net.ParseIP("127.0.0.1")) },
+	})
+	input := testFetchRequest("https://events.example.test/start", "html", 1024)
+	input.Redirect = "allowlisted"
+	// Deliberately omit redirect.example.test from the per-request allowlist.
+	response := callProxy(t, p, input, testProxyToken)
+	if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "source_redirect_blocked") {
+		t.Fatalf("expected cross-host redirect to be blocked, got %d: %s", response.Code, response.Body.String())
+	}
+	if requestCount.Load() != 1 {
+		t.Fatalf("expected redirect destination not to be requested, got %d requests", requestCount.Load())
 	}
 }
 
@@ -431,7 +512,7 @@ func newTLSSource(t *testing.T, handler http.Handler) (*httptest.Server, *tls.Co
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject:      pkix.Name{CommonName: "events.example.test"},
-		DNSNames:     []string{"events.example.test"},
+		DNSNames:     []string{"events.example.test", "redirect.example.test"},
 		NotBefore:    time.Now().Add(-time.Minute),
 		NotAfter:     time.Now().Add(time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
