@@ -29,7 +29,7 @@ const (
 	maxTimeout             = 15 * time.Second
 	maxAuthorizationLength = 4096
 	maxRedirects           = 4
-	maxRedirectHostEntries = 32
+	maxRedirectHostEntries = 64
 )
 
 type resolver interface {
