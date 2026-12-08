@@ -89,16 +89,23 @@ const LIST_PAGE_SIZE = 100
 // The egress service maintains a second independent server-side allowlist.
 export const REGISTRATION_REDIRECT_ALLOWED_HOSTS = [
   'lu.ma', 'luma.com',
-  'eventbrite.com', 'www.eventbrite.com',
-  'unstop.com', 'www.unstop.com', 'api.unstop.com',
+  'unstop.com', '*.unstop.com',
   'devpost.com', '*.devpost.com',
-  'hackerearth.com', 'www.hackerearth.com',
-  'hack2skill.com', 'www.hack2skill.com',
-  'hack2skill.in', 'www.hack2skill.in',
-  'devfolio.co', 'www.devfolio.co',
-  'ethglobal.com', 'www.ethglobal.com',
-  'mlh.io', 'www.mlh.io',
-  'bevy.com', 'www.bevy.com',
+  'devfolio.co', '*.devfolio.co',
+  'ethglobal.com', '*.ethglobal.com',
+  'mlh.io', '*.mlh.io',
+  'hackclub.com', '*.hackclub.com',
+  'teenhacks.org',
+  'internshala.com', '*.internshala.com',
+  'bemyapp.com', '*.bemyapp.com',
+  'agorize.com', '*.agorize.com',
+  'apartresearch.com',
+  'eventbrite.com', '*.eventbrite.com',
+  'hackerearth.com', '*.hackerearth.com',
+  'hack2skill.com', '*.hack2skill.com',
+  'hack2skill.in', '*.hack2skill.in',
+  'bevy.com', '*.bevy.com',
+  'hacktherex.com', 'www.hacktherex.com',
 ]
 
 const allowedOrigins = parseOriginAllowlist(Deno.env.get('CORS_ALLOWED_ORIGINS'))
