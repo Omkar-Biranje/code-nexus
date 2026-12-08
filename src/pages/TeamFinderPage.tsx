@@ -337,7 +337,7 @@ function TeamFinderPage() {
         <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredTeams.length ? filteredTeams.map(item=>{
             const gaps=analyseSkillGaps(item.requirements.map(toRequirement),[])
-            return <article key={item.team.id} className="cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+            return <article key={item.team.id} className="cnx-glass-card cnx-card-3d cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
               <div className="flex items-start justify-between gap-4"><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{item.team.status}</span><span className="text-xs text-[#8995A9]">{item.activeMembers}/{item.team.max_members} members</span></div>
               <h2 className="mt-4 text-xl font-semibold text-[#172033]">{item.team.name}</h2>
               <p className="mt-2 min-h-12 text-sm leading-6 text-[#65738B]">{item.team.description || item.team.goal || 'The team is recruiting for a hackathon project.'}</p>
@@ -372,7 +372,7 @@ function TeamFinderPage() {
               <div className="mt-5 border-t border-[#EEF1F6] pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Match to teams you lead</p>
                 {matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="mt-3 rounded-2xl bg-[#F7F9FC] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} active members · {item.team.status}</p></div><span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#4263EB]">{result.score}% rules-based fit</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} active members · {item.team.status}</p></div><span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-[#4263EB]">Evidence-based match</span></div>
                   <div className="mt-3 flex flex-wrap gap-2">{gaps.filter(g=>!g.covered).map(gap=><span key={gap.skillName} className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">Still needs {gap.skillName}</span>)}{gaps.length===0?<span className="text-xs text-[#8995A9]">No skill requirements defined</span>:null}</div>
                   <div className="mt-3 space-y-1">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
