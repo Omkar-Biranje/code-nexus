@@ -681,7 +681,6 @@ async function enrichOne(
       if (error) throw new Error('hackathon_enrichment_update_failed')
     }
 
-    await recordLinkHistory(client, row, patch)
     const requiresReview = issues.some((issue) =>
       issue.code === 'event_title_mismatch' || issue.code === 'conflicting_years_on_event_page'
     )
@@ -788,27 +787,6 @@ function applyTextField(
 
 function sourceEvidence(url: string, method?: string) {
   return { url, method: method ?? 'event_page', retrievedAt: new Date().toISOString() }
-}
-
-async function recordLinkHistory(client: ServiceClient, row: HackathonRow, patch: Record<string, unknown>) {
-  const mappings = [
-    ['official_event_url', row.official_event_url],
-    ['organizer_website_url', row.organizer_website_url],
-    ['registration_url', row.registration_url],
-  ] as const
-  const changes = mappings
-    .filter(([field, oldValue]) => typeof patch[field] === 'string' && patch[field] !== oldValue)
-    .map(([field, oldValue]) => ({
-      hackathon_id: row.id,
-      field_name: field,
-      previous_value: typeof oldValue === 'string' ? oldValue : null,
-      new_value: patch[field] as string,
-      change_note: 'Automatically extracted from the event page; provenance is stored in hackathon_enrichment.',
-    }))
-  if (changes.length > 0) {
-    const { error } = await client.from('event_link_history').insert(changes)
-    if (error) throw new Error('event_link_history_write_failed')
-  }
 }
 
 async function finishEnrichment(
