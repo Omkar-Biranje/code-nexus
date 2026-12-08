@@ -27,13 +27,13 @@ Deno.test("missing, unverified, and source-page URLs remain enrichment gaps", ()
 });
 
 Deno.test("an enrichment success does not sleep for 14 days while registration is unresolved", () => {
-  const attempted_at = new Date(now - day / 2).toISOString();
+  const attempted_at = new Date(now - 2 * day).toISOString();
   assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now, true), false);
   assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now, false), true);
 });
 
 Deno.test("registration failures use capped exponential backoff", () => {
-  const attempted_at = new Date(now - 2 * 60 * 60 * 1_000).toISOString();
+  const attempted_at = new Date(now - 4 * 60 * 60 * 1_000).toISOString();
   assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 1 }, now, true), false);
   assert.equal(shouldSkipEnrichment({ status: "failed", attempted_at, attempts: 2 }, now, true), true);
 });
