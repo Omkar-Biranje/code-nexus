@@ -127,8 +127,8 @@ function ExplorePage() {
         <div className="max-w-3xl">
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
-          <p className="mt-3 text-base leading-7 text-[#65738B]">
-            Search and filter live hackathon records stored in Supabase. Event verification and registration-link verification are tracked separately; imported listings stay pending until their details are reviewed.
+          <p className="mt-3 max-w-2xl text-base leading-7 text-[#65738B]">
+            Find opportunities that fit your skills, schedule and team size. Shortlist up to three events and compare the details before applying.
           </p>
         </div>
         <div className="flex items-center gap-3">
