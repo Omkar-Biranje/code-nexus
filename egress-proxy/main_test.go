@@ -265,8 +265,8 @@ func TestFetchRejectsCrossHostRedirectNotIncludedInRequestAllowlist(t *testing.T
 	input.Redirect = "allowlisted"
 	// Deliberately omit redirect.example.test from the per-request allowlist.
 	response := callProxy(t, p, input, testProxyToken)
-	if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "source_redirect_blocked") {
-		t.Fatalf("expected cross-host redirect to be blocked, got %d: %s", response.Code, response.Body.String())
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "source_request_rejected") {
+		t.Fatalf("expected missing per-request redirect allowlist to be rejected before fetching, got %d: %s", response.Code, response.Body.String())
 	}
 	if requestCount.Load() != 1 {
 		t.Fatalf("expected redirect destination not to be requested, got %d requests", requestCount.Load())
