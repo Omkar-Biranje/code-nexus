@@ -60,6 +60,8 @@ describe('explainable teammate matching', () => {
     expect(result.factors.roleFit).toBe(1)
     expect(result.explanations.length).toBe(4)
     expect(result.contributingFactors).toBe(4)
+    expect(result.explanations.every(line => !/\\d+%/.test(line))).toBe(true)
+    expect(result.explanations.some(line => line.includes('Shared required or preferred skills'))).toBe(true)
   })
 
   it('excludes unknown factors and re-normalizes the remaining weights', () => {
