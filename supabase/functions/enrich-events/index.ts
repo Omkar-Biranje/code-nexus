@@ -664,6 +664,17 @@ async function enrichOne(
       }
     }
 
+    // Descriptive enrichment and destination verification are separate outcomes.
+    // Never call an event fully enriched when its registration link is missing or
+    // was not fetched and matched to this event.
+    if (!finalRegistrationUrl || !resolvedRegistrationVerifiedAt) {
+      issues.push({
+        code: 'registration_destination_unverified',
+        fields: ['registration_url'],
+        detail: finalRegistrationUrl ? 'destination_not_verified' : 'destination_missing',
+      })
+    }
+
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
       const { error } = await client.from('hackathons').update(patch as Database['public']['Tables']['hackathons']['Update']).eq('id', row.id)
