@@ -166,35 +166,6 @@ jobs:
           supabase/functions/tests/enrichment_policy_test.ts
           render.yaml
           EOF
-          cat > "$package_dir/URL_AUTOMATION_MANIFEST.json" <<EOF
-          {
-            "name": "Code Nexus URL Automation Update",
-            "branch": "automation/brabble-source-adapter",
-            "tested_commit": "$GITHUB_SHA",
-            "scope": "registration URL discovery, redirect-safe resolution, provenance and retry policy",
-            "files": [
-              "egress-proxy/main.go",
-              "egress-proxy/main_test.go",
-              "supabase/functions/enrich-events/index.ts",
-              "supabase/functions/enrich-events/deno.json",
-              "supabase/functions/_shared/secureFetch.ts",
-              "supabase/functions/_shared/enrichmentPolicy.ts",
-              "supabase/functions/_shared/registrationVerification.ts",
-              "supabase/functions/tests/secure_fetch_test.ts",
-              "supabase/functions/tests/enrichment_policy_test.ts",
-              "render.yaml"
-            ]
-          }
-          EOF
-          cat > "$package_dir/URL_AUTOMATION_INSTALL.txt" <<'EOF'
-          Apply this archive only to the Code Nexus repository checkout for which you have a backup.
-          It contains the exact source files checked by the CI run that produced this artifact.
-          Existing Apply-Code-Nexus-Hotfix.ps1 users can apply it with:
-          Set-ExecutionPolicy -Scope Process Bypass -Force
-          & "$HOME\Downloads\Apply-Code-Nexus-Hotfix.ps1" -PatchZip "$HOME\Downloads\CODE-NEXUS-URL-AUTOMATION-UPDATE.zip"
-          The script should create an external backup before replacing repository files.
-          Then run the release checks and inspect git status before committing or deploying.
-          EOF
           cd "$package_dir"
           zip -qr "$GITHUB_WORKSPACE/CODE-NEXUS-URL-AUTOMATION-UPDATE.zip" .
 
