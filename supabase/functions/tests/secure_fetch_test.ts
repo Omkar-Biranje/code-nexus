@@ -133,3 +133,61 @@ Deno.test('pinned proxy transport uses a mocked endpoint and forbids redirects',
   assert.equal(receivedBodies[0]?.redirect, 'error')
   assert.equal(receivedAuthorization, 'mock-only-proxy-token')
 })
+
+Deno.test("allowlisted proxy redirects preserve original input and validate final destination", async () => {
+  const redirectHosts = ["lu.ma", "luma.com"];
+  let receivedRedirectMode = "";
+  let resolvedUrl = "";
+  await fetchSecureSource(
+    {
+      url: "https://lu.ma/event-short",
+      allowedHosts: ["lu.ma"],
+      kind: "html",
+      maxAttempts: 1,
+      redirectMode: "allowlisted",
+      redirectAllowedHosts: redirectHosts,
+      onResolvedUrl: (value) => { resolvedUrl = value; },
+    },
+    {
+      resolveHost: publicResolver,
+      pinnedFetch: async (request) => {
+        receivedRedirectMode = request.redirect ?? "";
+        assert.deepEqual(request.redirectAllowedHosts, redirectHosts);
+        return new Response("<html><title>Event registration</title></html>", {
+          headers: {
+            "content-type": "text/html",
+            "x-cn-original-url": "https://lu.ma/event-short",
+            "x-cn-final-url": "https://luma.com/event/confirmed",
+          },
+        });
+      },
+    },
+  );
+  assert.equal(receivedRedirectMode, "allowlisted");
+  assert.equal(resolvedUrl, "https://luma.com/event/confirmed");
+});
+
+Deno.test("proxy cannot report an unapproved final redirect host", async () => {
+  await assert.rejects(
+    fetchSecureSource(
+      {
+        url: "https://lu.ma/event-short",
+        allowedHosts: ["lu.ma"],
+        kind: "html",
+        maxAttempts: 1,
+        redirectMode: "allowlisted",
+        redirectAllowedHosts: ["lu.ma", "luma.com"],
+      },
+      {
+        resolveHost: publicResolver,
+        pinnedFetch: async () => new Response("<html><title>Other</title></html>", {
+          headers: {
+            "content-type": "text/html",
+            "x-cn-final-url": "https://unapproved.example.invalid/register",
+          },
+        }),
+      },
+    ),
+    (error: unknown) => error instanceof SafeFetchError && error.code === "blocked_host",
+  );
+});
