@@ -9,6 +9,9 @@ export interface SecureFetchOptions {
   maxAttempts?: number
   signal?: AbortSignal
   apiKey?: string
+  redirectMode?: 'error' | 'same_host' | 'allowlisted'
+  redirectAllowedHosts?: string[]
+  onResolvedUrl?: (url: string) => void
 }
 
 export interface SecureFetchDependencies {
@@ -26,7 +29,8 @@ export interface PinnedEgressRequest {
   timeoutMs: number
   accept: string
   authorization?: string
-  redirect?: 'error' | 'same_host'
+  redirect?: 'error' | 'same_host' | 'allowlisted'
+  redirectAllowedHosts?: string[]
 }
 
 export type PinnedEgressFetch = (
@@ -65,6 +69,7 @@ export function createPinnedEgressProxyFetch(
         accept: request.accept,
         authorization: request.authorization,
         redirect: request.redirect ?? 'error',
+        redirectAllowedHosts: request.redirectAllowedHosts ?? [],
       }),
     })
 }
@@ -227,7 +232,8 @@ async function fetchOnce(
         timeoutMs: dependencies.timeoutMs,
         accept: headers.get('accept') ?? '',
         authorization: headers.get('authorization') ?? undefined,
-        redirect: options.kind === 'html' ? 'same_host' : 'error',
+        redirect: options.redirectMode ?? (options.kind === 'html' ? 'same_host' : 'error'),
+        redirectAllowedHosts: options.redirectAllowedHosts ?? [],
       },
       controller.signal,
     )
@@ -259,6 +265,11 @@ async function fetchOnce(
       throw new SafeFetchError('too_large', 'Source response exceeds the size limit.')
     }
 
+    const resolvedHeader = response.headers.get('x-cn-final-url')
+    const resolvedUrl = resolvedHeader
+      ? validateResolvedUrl(resolvedHeader, url.hostname, options.redirectAllowedHosts ?? [])
+      : url.toString()
+    options.onResolvedUrl?.(resolvedUrl)
     return await readLimitedBody(response, dependencies.maxBytes)
   } catch (error) {
     if (error instanceof SafeFetchError) throw error
@@ -268,6 +279,31 @@ async function fetchOnce(
     clearTimeout(timeout)
     options.signal?.removeEventListener('abort', abortFromCaller)
   }
+}
+
+function validateResolvedUrl(
+  value: string,
+  originalHost: string,
+  redirectAllowedHosts: string[],
+): string {
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new SafeFetchError('invalid_url', 'Egress proxy returned an invalid final URL.')
+  }
+  const host = normalizeHostname(parsed.hostname)
+  const permitted = host === normalizeHostname(originalHost) ||
+    redirectAllowedHosts.some((entry) => {
+      const pattern = normalizeHostname(entry.replace(/^\*\./, ''))
+      return entry.startsWith('*.')
+        ? host.endsWith(`.${pattern}`) && host !== pattern
+        : host === pattern
+    })
+  if (!permitted) {
+    throw new SafeFetchError('blocked_host', 'Egress proxy final host was not in the request redirect allowlist.')
+  }
+  return validateSourceUrl(parsed.toString(), [host]).toString()
 }
 
 async function readLimitedBody(response: Response, maxBytes: number): Promise<string> {
