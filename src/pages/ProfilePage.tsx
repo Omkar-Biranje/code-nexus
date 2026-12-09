@@ -55,7 +55,9 @@ function ProfilePage() {
     setUserId(user.id)
     setEmail(user.email ?? '')
     const metadata = user.user_metadata as Record<string, unknown>
-    const fallbackName = typeof metadata.full_name === 'string' ? metadata.full_name : (user.email?.split('@')[0] ?? 'Student')
+    const metadataName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : ''
+    const emailName = user.email?.split('@')[0]?.trim() ?? ''
+    const fallbackName = (metadataName.length >= 2 ? metadataName : emailName.length >= 2 ? emailName : 'Student').slice(0, 100)
 
     const { data: existingProfile, error: profileError } = await supabase
       .from('student_profiles')
@@ -131,13 +133,26 @@ function ProfilePage() {
     } else {
       const { data: createdPreference, error: createPreferenceError } = await supabase
         .from('notification_preferences')
-        .insert({ user_id: user.id })
+        .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
         .select('*')
-        .single()
-      if (createPreferenceError) setError(createPreferenceError.message)
-      else {
+        .maybeSingle()
+      if (createPreferenceError) {
+        setError(createPreferenceError.message)
+      } else if (createdPreference) {
         setNotificationPreference(createdPreference)
         setWhatsappPhone(createdPreference.whatsapp_phone ?? '')
+      } else {
+        // The auth trigger or another browser tab may have inserted the row first.
+        const { data: concurrentPreference, error: reloadPreferenceError } = await supabase
+          .from('notification_preferences')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (reloadPreferenceError || !concurrentPreference) setError(reloadPreferenceError?.message ?? 'Notification settings could not be loaded. Refresh and try again.')
+        else {
+          setNotificationPreference(concurrentPreference)
+          setWhatsappPhone(concurrentPreference.whatsapp_phone ?? '')
+        }
       }
     }
 
@@ -176,13 +191,19 @@ function ProfilePage() {
     setSaving(true)
     setError('')
     setNotice('')
+    const displayName = profile.display_name.trim()
+    if (displayName.length < 2) {
+      setError('Display name must contain at least two non-space characters.')
+      setSaving(false)
+      return
+    }
     const interests = splitList(interestsInput)
     const preferredRoles = splitList(preferredRolesInput)
     const availability = { slots: splitList(availabilityInput) }
-    const { error: saveError } = await supabase
+    const { data: savedProfile, error: saveError } = await supabase
       .from('student_profiles')
       .update({
-        display_name: profile.display_name.trim(),
+        display_name: displayName,
         college: profile.college?.trim() || null,
         branch: profile.branch?.trim() || null,
         semester: profile.semester,
@@ -198,10 +219,13 @@ function ProfilePage() {
         linkedin_url: profile.linkedin_url?.trim() || null,
       })
       .eq('user_id', userId)
+      .select('user_id')
+      .maybeSingle()
 
     if (saveError) setError(saveError.message)
+    else if (!savedProfile) setError('No profile row was updated. Refresh the page and check your profile access before saving again.')
     else {
-      setProfile(current => current ? { ...current, interests, preferred_roles: preferredRoles, availability } : current)
+      setProfile(current => current ? { ...current, display_name: displayName, interests, preferred_roles: preferredRoles, availability } : current)
       setNotice('Profile saved. Your visibility preference has been updated.')
     }
     setSaving(false)
@@ -242,8 +266,15 @@ function ProfilePage() {
     if (!supabase) return
     setSaving(true)
     setError('')
-    const { error: removeError } = await supabase.from('student_skills').delete().eq('id', skillId)
+    const { data: removedSkill, error: removeError } = await supabase
+      .from('student_skills')
+      .delete()
+      .eq('id', skillId)
+      .eq('user_id', userId)
+      .select('id')
+      .maybeSingle()
     if (removeError) setError(removeError.message)
+    else if (!removedSkill) setError('That skill was not removed. Refresh the profile and try again.')
     else setSkills(current => current.filter(skill => skill.id !== skillId))
     setSaving(false)
   }
