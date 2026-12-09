@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, RefreshCw, Search, Users } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -302,7 +302,7 @@ function TaskManagerPage() {
   )
 }
 
-function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: string; value: number; detail: string }) {
+function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: number; detail: string }) {
   return <div className="cnx-metric-tile cnx-card-3d p-5"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">{label}</span><span className="text-[#6670D8]">{icon}</span></div><p className="mt-3 text-3xl font-semibold tabular-nums text-[#172033]">{value}</p><p className="mt-1 text-xs text-[#8995A9]">{detail}</p></div>
 }
 
