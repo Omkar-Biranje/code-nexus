@@ -189,9 +189,9 @@ function SkillGapAnalysisPage() {
           {loadingAnalysis ? <p role="status" className="mt-6 text-sm text-[#65738B]">Analysing member skills and requirements…</p> : (
             <>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Covered skills</p><p className="mt-2 text-3xl font-semibold text-emerald-700">{coveredCount}<span className="ml-1 text-base font-medium text-[#8995A9]">/ {gaps.length}</span></p></div>
-                <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Required gaps</p><p className="mt-2 text-3xl font-semibold text-amber-700">{requiredGaps.length}</p></div>
-                <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Covered skills</p><p className="mt-2 text-3xl font-semibold text-emerald-700">{coveredCount}<span className="ml-1 text-base font-medium text-[#8995A9]">/ {knownCoverageCount}</span></p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Required gaps</p><p className="mt-2 text-3xl font-semibold text-amber-700">{requiredGaps.length}</p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
               </div>
 
               {privateMemberCount > 0 ? <div className="mt-5 flex gap-3 rounded-2xl border border-[#D8DDF4] bg-white/80 p-4 text-sm text-[#59627C]"><ShieldCheck className="h-5 w-5 flex-none text-[#6670D8]" /><p>{privateMemberCount} teammate profile(s) are not discoverable. Their private skill lists are excluded, so some coverage may be unknown rather than a confirmed gap.</p></div> : null}
