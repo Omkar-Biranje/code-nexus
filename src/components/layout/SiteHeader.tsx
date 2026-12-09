@@ -10,6 +10,7 @@ const primaryNavigation = [
   { label: 'Explore', to: '/explore' },
   { label: 'Compare', to: '/compare' },
   { label: 'Teams', to: '/teams' },
+  { label: 'Tasks', to: '/tasks' },
   { label: 'Skill gaps', to: '/skill-gaps' },
   { label: 'Guides', to: '/project-guides' },
   { label: 'How it works', to: '/#how-it-works' },
