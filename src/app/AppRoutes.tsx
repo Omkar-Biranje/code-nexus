@@ -17,6 +17,7 @@ import ProjectGuidesPage from '../pages/ProjectGuidesPage'
 import SignupPage from '../pages/SignupPage'
 import TeamFinderPage from '../pages/TeamFinderPage'
 import SkillGapAnalysisPage from '../pages/SkillGapAnalysisPage'
+import TaskManagerPage from '../pages/TaskManagerPage'
 
 function AppRoutes() {
   return (
@@ -35,6 +36,7 @@ function AppRoutes() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="teams" element={<TeamFinderPage />} />
           <Route path="skill-gaps" element={<SkillGapAnalysisPage />} />
+          <Route path="tasks" element={<TaskManagerPage />} />
           <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
           <Route path="organizer" element={<OrganizerDashboardPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
