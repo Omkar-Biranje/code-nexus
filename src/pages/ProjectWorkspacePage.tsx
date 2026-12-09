@@ -192,8 +192,9 @@ function ProjectWorkspacePage(){
   async function reviewJoinRequest(requestId:string,accept:boolean){
     if(!supabase)return
     setBusy(true);setError('');setNotice('')
-    const {error:reviewError}=await supabase.rpc('respond_to_team_join_request',{p_request_id:requestId,p_accept:accept})
+    const {data:reviewed,error:reviewError}=await supabase.rpc('respond_to_team_join_request',{p_request_id:requestId,p_accept:accept})
     if(reviewError)setError(reviewError.message)
+    else if(reviewed!==true)setError('The join request response was not confirmed. Refresh the workspace and try again.')
     else{setNotice(accept?'Student added to the team.':'Join request declined.');await load()}
     setBusy(false)
   }
@@ -286,7 +287,7 @@ function ProjectWorkspacePage(){
       </section>
       <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Join requests</h2><span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs font-semibold text-[#4263EB]">{joinRequests.length}</span></div>
-        {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,true)} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Accept</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
+        {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy||team.status!=='recruiting'||team.visibility!=='discoverable'} onClick={()=>void reviewJoinRequest(request.id,true)} title={team.status!=='recruiting'||team.visibility!=='discoverable'?'This team is no longer accepting public join requests':undefined} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{team.status==='recruiting'&&team.visibility==='discoverable'?'Accept':'Not accepting'}</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
       </section>
     </div>
     <div className="mt-7 grid gap-4 sm:grid-cols-3">

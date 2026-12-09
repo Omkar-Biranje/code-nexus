@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { AlertCircle, ArrowRight, Check, Clock3, Plus, Search, Sparkles, Users } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import { analyseSkillGaps, matchCandidates } from '../lib/matching'
@@ -17,6 +17,7 @@ type TeamCardData = {
   activeMembers: number
   memberUserIds: string[]
   invitedUserIds: string[]
+  pendingApplicantIds: string[]
   pendingRequest: boolean
 }
 
@@ -48,7 +49,8 @@ function TeamFinderPage() {
   const [myTeams, setMyTeams] = useState<TeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
   const [invitations, setInvitations] = useState<InvitationCardData[]>([])
-  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>('teams')
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>(() => searchParams.get('tab') === 'invitations' ? 'invitations' : 'teams')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
@@ -76,7 +78,7 @@ function TeamFinderPage() {
     setUserId(id)
 
     const [teamRes, studentsRes, eventsRes] = await Promise.all([
-      supabase.from('team_projects').select('*').eq('visibility','discoverable').in('status',['recruiting','active']).order('created_at',{ascending:false}),
+      supabase.from('team_projects').select('*').eq('visibility','discoverable').eq('status','recruiting').order('created_at',{ascending:false}),
       supabase.from('student_profiles').select('*').eq('discoverable',true).neq('user_id',id).order('updated_at',{ascending:false}).limit(60),
       supabase.from('hackathons').select('id,title').eq('publication_status','published').order('registration_deadline',{ascending:true}).limit(100),
     ])
@@ -106,6 +108,7 @@ function TeamFinderPage() {
     const leaderTeamIds = new Set(ownMemberships.filter(row=>row.member_role==='leader').map(row=>row.team_id))
     const invitedMemberships = invitationRes.data ?? []
     const invitedTeamIds = [...new Set(invitedMemberships.map(row=>row.team_id))]
+    for (const teamId of invitedTeamIds) ownTeamIds.add(teamId)
     const [leaderTeamsRes,invitedTeamsRes] = await Promise.all([
       leaderTeamIds.size
         ? supabase.from('team_projects').select('*').in('id',[...leaderTeamIds]).in('status',['recruiting','active'])
@@ -133,13 +136,14 @@ function TeamFinderPage() {
       [...visibleTeamRows,...leaderTeamRows].map(team=>[team.id,team])
     ).values()]
 
-    const [reqRes, memberRes, requestRes, publicSkillsRes] = await Promise.all([
+    const [reqRes, memberRes, requestRes, leaderRequestRes, publicSkillsRes] = await Promise.all([
       matchingTeamRows.length ? supabase.from('team_required_skills').select('*').in('team_id',matchingTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       matchingTeamRows.length ? supabase.from('team_members').select('team_id,user_id,status').in('team_id',matchingTeamRows.map(t=>t.id)).in('status',['active','invited']) : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_join_requests').select('team_id').eq('applicant_id',id).eq('status','pending').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
+      leaderTeamRows.length ? supabase.from('team_join_requests').select('team_id,applicant_id').eq('status','pending').in('team_id',leaderTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       (studentsRes.data?.length ?? 0) ? supabase.from('student_skills').select('*').in('user_id',(studentsRes.data ?? []).map(p=>p.user_id)) : Promise.resolve({data:[],error:null}),
     ])
-    const relationError = [reqRes,memberRes,requestRes,publicSkillsRes].find(item=>item.error)
+    const relationError = [reqRes,memberRes,requestRes,leaderRequestRes,publicSkillsRes].find(item=>item.error)
     if (relationError?.error) {
       setError(relationError.error.message)
       setLoading(false)
@@ -160,16 +164,23 @@ function TeamFinderPage() {
       }
     }
     const pending = new Set((requestRes.data ?? []).map(row=>row.team_id))
+    const pendingApplicantsByTeam = new Map<string,string[]>()
+    for (const row of leaderRequestRes.data ?? []) {
+      pendingApplicantsByTeam.set(row.team_id,[...(pendingApplicantsByTeam.get(row.team_id) ?? []),row.applicant_id])
+    }
     const toCard = (team:Team):TeamCardData=>({
       team,
       requirements:reqs.filter(row=>row.team_id===team.id),
       activeMembers:memberCounts.get(team.id) ?? 0,
       memberUserIds:activeIdsByTeam.get(team.id) ?? [],
       invitedUserIds:invitedIdsByTeam.get(team.id) ?? [],
+      pendingApplicantIds:pendingApplicantsByTeam.get(team.id) ?? [],
       pendingRequest:pending.has(team.id),
     })
     setTeams(visibleTeamRows.map(toCard))
-    setMyTeams(leaderTeamRows.filter(team=>team.status==='recruiting').map(toCard))
+    // Leaders can invite into recruiting or active projects; join requests are
+    // only exposed for recruiting teams by the public discovery policy.
+    setMyTeams(leaderTeamRows.map(toCard))
 
     const alreadyAttached = new Set(teamMembers
       .filter(row=>leaderTeamIds.has(row.team_id))
@@ -232,8 +243,12 @@ function TeamFinderPage() {
     if(!supabase) return
     setBusyId(teamId)
     setError('')
-    const {error:joinError}=await supabase.from('team_join_requests').insert({team_id:teamId,applicant_id:userId,status:'pending'})
-    if(joinError) setError(joinError.code==='23505'?'You already sent a request to this team.':joinError.message)
+    const {data:createdRequest,error:joinError}=await supabase.from('team_join_requests')
+      .insert({team_id:teamId,applicant_id:userId,status:'pending'})
+      .select('id')
+      .single()
+    if(joinError) setError(joinError.code==='23505'?'A join request is already pending for this team.':joinError.message)
+    else if(!createdRequest) setError('Your join request was not saved. Refresh the team list and try again.')
     else {
       setNotice('Join request submitted. The team leader will be notified.')
       await load()
@@ -245,6 +260,10 @@ function TeamFinderPage() {
     if(!supabase) return
     const team = myTeams.find(item=>item.team.id===teamId)
     if(!team) return
+    if(team.pendingApplicantIds.includes(candidateId)) {
+      setError('This student already has a pending join request. Review it in the team workspace instead of sending a separate invitation.')
+      return
+    }
     const busyKey = `invite:${teamId}:${candidateId}`
     setBusyId(busyKey)
     setError('')
@@ -278,11 +297,14 @@ function TeamFinderPage() {
     }
 
     const write = existing.data
-      ? await supabase.from('team_members').update({member_role:'member',status:'invited',joined_at:null}).eq('team_id',teamId).eq('user_id',candidateId)
+      ? await supabase.from('team_members').update({member_role:'member',status:'invited',joined_at:null})
+          .eq('team_id',teamId).eq('user_id',candidateId).select('team_id,user_id').maybeSingle()
       : await supabase.from('team_members').insert({team_id:teamId,user_id:candidateId,member_role:'member',status:'invited'})
+          .select('team_id,user_id').single()
     if(write.error) setError(write.error.message)
+    else if(!write.data) setError('The invitation was not saved. Your team role or membership may have changed; refresh and try again.')
     else {
-      setNotice('Invitation sent. The student will receive an in-app notification.')
+      setNotice('Invitation sent. The student will find it in Teams → Invitations and in notifications.')
       await load()
     }
     setBusyId('')
@@ -293,11 +315,12 @@ function TeamFinderPage() {
     setBusyId(`respond:${teamId}`)
     setError('')
     setNotice('')
-    const {error:responseError}=await supabase.rpc('respond_to_team_invite',{
+    const {data:responseOk,error:responseError}=await supabase.rpc('respond_to_team_invite',{
       p_team_id:teamId,
       p_accept:accept,
     })
     if(responseError) setError(responseError.message)
+    else if(responseOk!==true) setError('The invitation response was not confirmed. Refresh your invitations and try again.')
     else {
       setNotice(accept?'Invitation accepted. You are now on the team.':'Invitation declined.')
       if(accept) window.location.assign(`/workspace/${teamId}`)
@@ -375,10 +398,10 @@ function TeamFinderPage() {
                   <div className="mt-3 space-y-1">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
-                      disabled={busyId===`invite:${item.team.id}:${student.profile.user_id}` || item.memberUserIds.includes(student.profile.user_id) || item.invitedUserIds.includes(student.profile.user_id) || item.activeMembers+item.invitedUserIds.length>=item.team.max_members}
+                      disabled={busyId===`invite:${item.team.id}:${student.profile.user_id}` || item.memberUserIds.includes(student.profile.user_id) || item.invitedUserIds.includes(student.profile.user_id) || item.activeMembers+item.invitedUserIds.length>=item.team.max_members || item.pendingApplicantIds.includes(student.profile.user_id)}
                       onClick={()=>void inviteStudent(item.team.id,student.profile.user_id)}
                       className="rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
-                    >{item.memberUserIds.includes(student.profile.user_id)?'Already a member':item.invitedUserIds.includes(student.profile.user_id)?'Invitation pending':item.activeMembers+item.invitedUserIds.length>=item.team.max_members?'Team full':busyId===`invite:${item.team.id}:${student.profile.user_id}`?'Sending…':'Invite to team'}</button>
+                    >{item.memberUserIds.includes(student.profile.user_id)?'Already a member':item.invitedUserIds.includes(student.profile.user_id)?'Invitation pending':item.pendingApplicantIds.includes(student.profile.user_id)?'Join request to review':item.activeMembers+item.invitedUserIds.length>=item.team.max_members?'Team full':busyId===`invite:${item.team.id}:${student.profile.user_id}`?'Sending…':'Invite to team'}</button>
                     <Link to={`/workspace/${item.team.id}`} className="text-xs font-semibold text-[#4263EB]">Open workspace</Link>
                   </div>
                 </div>)}
