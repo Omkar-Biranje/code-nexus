@@ -90,21 +90,29 @@ function SkillGapAnalysisPage() {
         return
       }
       const memberIds = [...new Set((membersRes.data ?? []).map(row => row.user_id))]
-      const [profilesRes, skillsRes] = await Promise.all([
-        memberIds.length ? supabase.from('student_profiles').select('user_id,discoverable').in('user_id', memberIds) : Promise.resolve({ data: [], error: null }),
-        memberIds.length ? supabase.from('student_skills').select('user_id,skill_name,proficiency').in('user_id', memberIds) : Promise.resolve({ data: [], error: null }),
-      ])
+      const { data: profileData, error: profileError } = memberIds.length
+        ? await supabase.from('student_profiles').select('user_id,discoverable').in('user_id', memberIds)
+        : { data: [], error: null }
       if (!active) return
-      const relationError = profilesRes.error ?? skillsRes.error
-      if (relationError) {
-        setError(relationError.message)
+      if (profileError) {
+        setError(profileError.message)
         setLoadingAnalysis(false)
         return
       }
-      const profiles = (profilesRes.data ?? []) as Pick<Profile, 'user_id' | 'discoverable'>[]
-      const skills = (skillsRes.data ?? []) as Pick<Skill, 'user_id' | 'skill_name' | 'proficiency'>[]
+      const profiles = (profileData ?? []) as Pick<Profile, 'user_id' | 'discoverable'>[]
       const discoverableIds = profiles.filter(profile => profile.discoverable).map(profile => profile.user_id)
       const privateCount = memberIds.filter(memberId => memberId !== userId && !discoverableIds.includes(memberId)).length
+      const visibleMemberIds = [...new Set([userId, ...discoverableIds])]
+      const { data: skillData, error: skillsError } = visibleMemberIds.length
+        ? await supabase.from('student_skills').select('user_id,skill_name,proficiency').in('user_id', visibleMemberIds)
+        : { data: [], error: null }
+      if (!active) return
+      if (skillsError) {
+        setError(skillsError.message)
+        setLoadingAnalysis(false)
+        return
+      }
+      const skills = (skillData ?? []) as Pick<Skill, 'user_id' | 'skill_name' | 'proficiency'>[]
       const visibleSkills = filterSkillsVisibleToViewer(skills, discoverableIds, userId)
       const requirements: Requirement[] = requirementsRes.data ?? []
       const analysis = analyseSkillGaps(
