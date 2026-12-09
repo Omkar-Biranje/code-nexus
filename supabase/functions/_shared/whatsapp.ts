@@ -31,7 +31,7 @@ export function getWhatsAppLinkConfigurationIssues(config: WhatsAppLinkConfigura
   if (!config.verifyToken || config.verifyToken.length < 16) missing.push('Webhook verify token (at least 16 characters)')
   if (!config.linkCodePepper || config.linkCodePepper.length < 32) missing.push('Link-code pepper (at least 32 characters)')
   const apiVersion = config.apiVersion?.trim() || 'v27.0'
-  if (!/^v\\d+\\.\\d+$/.test(apiVersion)) missing.push('Valid WhatsApp Graph API version')
+  if (!/^v\d+\.\d+$/.test(apiVersion)) missing.push('Valid WhatsApp Graph API version')
   return missing
 }
 
