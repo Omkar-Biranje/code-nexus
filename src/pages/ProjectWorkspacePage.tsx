@@ -90,13 +90,14 @@ function ProjectWorkspacePage(){
       ? await supabase.from('student_profiles').select('*').in('user_id',memberIds)
       : {data:[],error:null}
     if(profileRes.error){setError(profileRes.error.message);setLoading(false);return}
+    const discoverableMembers=(profileRes.data??[]).filter(profile=>profile.discoverable).map(profile=>profile.user_id)
+    const membersWithPrivateSkills=memberIds.filter(id=>!discoverableMembers.includes(id)&&id!==auth.user.id)
+    const visibleMemberIds=[...new Set([auth.user.id,...discoverableMembers])]
     const [skillsRes,requestProfilesRes]=await Promise.all([
-      memberIds.length ? supabase.from('student_skills').select('*').in('user_id',memberIds) : Promise.resolve({data:[],error:null}),
+      visibleMemberIds.length ? supabase.from('student_skills').select('*').in('user_id',visibleMemberIds) : Promise.resolve({data:[],error:null}),
       (requestsRes.data??[]).length ? supabase.from('student_profiles').select('*').in('user_id',(requestsRes.data??[]).map(request=>request.applicant_id)) : Promise.resolve({data:[],error:null}),
     ])
     if(skillsRes.error||requestProfilesRes.error){setError(skillsRes.error?.message??requestProfilesRes.error?.message??'Unable to load team skill information.');setLoading(false);return}
-    const discoverableMembers=(profileRes.data??[]).filter(profile=>profile.discoverable).map(profile=>profile.user_id)
-    const membersWithPrivateSkills=memberIds.filter(id=>!discoverableMembers.includes(id)&&id!==auth.user.id)
     const visibleSkills=filterSkillsVisibleToViewer(skillsRes.data??[],discoverableMembers,auth.user.id)
     const calculatedGaps=analyseSkillGaps((requirementsRes.data??[]).map(row=>({skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred' as const:'required' as const,role_name:row.role_name})),memberIds.map(id=>visibleSkills.filter(skill=>skill.user_id===id).map(skill=>({skill_name:skill.skill_name,proficiency:skill.proficiency}))))
     setSkillGaps(calculatedGaps)
@@ -115,6 +116,12 @@ function ProjectWorkspacePage(){
   // The effect starts an asynchronous Supabase request; state updates occur after network responses.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void load()},[load])
+
+  // Load the selected task's discussion on selection and clear it when no task is selected.
+  useEffect(()=>{
+    if(selectedTask) void loadComments(selectedTask)
+    else setComments([])
+  },[selectedTask,loadComments])
 
   useEffect(()=>{
     if(!supabase||!projectId)return
