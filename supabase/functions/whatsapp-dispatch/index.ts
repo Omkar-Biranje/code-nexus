@@ -41,7 +41,7 @@ Deno.serve(async (request: Request) => {
   const missingConfiguration = [
     ...(!accessToken ? ['WHATSAPP_ACCESS_TOKEN'] : []),
     ...(!phoneNumberId ? ['WHATSAPP_PHONE_NUMBER_ID'] : []),
-    ...(!/^v\\d+\\.\\d+$/.test(apiVersion) ? ['WHATSAPP_API_VERSION'] : []),
+    ...(!/^v\d+\.\d+$/.test(apiVersion) ? ['WHATSAPP_API_VERSION'] : []),
   ]
   if (missingConfiguration.length > 0) {
     // Keep the scheduled worker healthy while Meta onboarding is pending.
