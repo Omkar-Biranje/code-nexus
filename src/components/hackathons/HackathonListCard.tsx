@@ -7,7 +7,6 @@ import {
   formatDate,
   formatDateTime,
   formatMode,
-  formatVerificationStatus,
   getRegistrationStateLabel,
   isSafeExternalHttpUrl,
 } from '../../lib/hackathonFormat'
@@ -43,7 +42,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
           <div className="flex flex-wrap gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
               <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
-              {formatVerificationStatus(hackathon.verification_status)}
+              {hackathon.verification_status === 'verified' ? 'Event details verified' : 'Event details not verified'}
             </span>
             <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
               hackathon.registration_url_verified_at
@@ -51,10 +50,10 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
                 : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}>
               {hackathon.registration_url_verified_at
-                ? 'Registration destination verified'
+                ? 'Registration link verified'
                 : registrationLink
-                  ? 'Registration destination unverified'
-                  : 'Registration destination not provided'}
+                  ? 'Registration link not verified'
+                  : 'No registration link'}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
