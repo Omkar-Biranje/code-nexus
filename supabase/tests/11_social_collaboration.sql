@@ -6,7 +6,7 @@ create temp table test_profile_ids(id uuid primary key);
 create temp table test_auth_signup_user(id uuid primary key);
 insert into test_auth_signup_user values(gen_random_uuid());
 
-select plan(65);
+select plan(68);
 
 -- Social collaboration schema and least-privilege grants.
 select has_table('public','student_profiles','student profile table exists');
@@ -109,6 +109,34 @@ select is(
 select ok(
   exists(select 1 from public.notification_preferences np join test_auth_signup_user t on t.id=np.user_id),
   'Auth signup creates notification preferences for the new user'
+);
+
+-- Join request history is retained, but only one pending request per
+-- team/account is allowed. A previous rejection or cancellation can be
+-- followed by a fresh request without leaving a permanent uniqueness block.
+select ok(
+  not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.team_join_requests'::regclass
+      and conname = 'team_join_requests_team_id_applicant_id_key'
+  ),
+  'historical join requests no longer block a later application'
+);
+select ok(
+  exists (
+    select 1
+    from pg_index i
+    join pg_class idx on idx.oid = i.indexrelid
+    where i.indrelid = 'public.team_join_requests'::regclass
+      and idx.relname = 'team_join_requests_one_pending_per_applicant_uidx'
+      and i.indisunique
+      and i.indpred is not null
+  ),
+  'a partial unique index allows at most one pending request per team/account'
+);
+select ok(
+  pg_get_functiondef('public.notify_team_invited_member()'::regprocedure) like '%/teams?tab=invitations%',
+  'team invite notifications open the invitations tab directly'
 );
 
 select * from finish();
