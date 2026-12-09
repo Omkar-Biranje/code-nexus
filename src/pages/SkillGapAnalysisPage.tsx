@@ -130,6 +130,7 @@ function SkillGapAnalysisPage() {
   // undisclosed profile is not evidence that the team lacks that capability.
   const requiredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'required' && gap.bestTeamProficiency !== null && !gap.covered), [gaps])
   const coveredCount = useMemo(() => gaps.filter(gap => gap.covered).length, [gaps])
+  const knownCoverageCount = useMemo(() => gaps.filter(gap => gap.bestTeamProficiency !== null).length, [gaps])
   const preferredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'preferred' && gap.bestTeamProficiency !== null && !gap.covered), [gaps])
   const unknownGaps = useMemo(() => gaps.filter(gap => gap.bestTeamProficiency === null), [gaps])
   const visibleGaps = useMemo(() => gaps.filter(gap => {
@@ -188,7 +189,7 @@ function SkillGapAnalysisPage() {
           {loadingAnalysis ? <p role="status" className="mt-6 text-sm text-[#65738B]">Analysing member skills and requirements…</p> : (
             <>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Covered skills</p><p className="mt-2 text-3xl font-semibold text-emerald-700">{coveredCount}<span className="ml-1 text-base font-medium text-[#8995A9]">/ {gaps.length}</span></p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Covered skills</p><p className="mt-2 text-3xl font-semibold text-emerald-700">{coveredCount}<span className="ml-1 text-base font-medium text-[#8995A9]">/ {gaps.length}</span></p></div>
                 <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Required gaps</p><p className="mt-2 text-3xl font-semibold text-amber-700">{requiredGaps.length}</p></div>
                 <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
               </div>
@@ -200,7 +201,7 @@ function SkillGapAnalysisPage() {
                 <div className="cnx-glass-card mt-6 rounded-3xl p-7"><CircleHelp className="h-7 w-7 text-[#6670D8]" /><h2 className="mt-3 text-lg font-semibold">No requirements added yet</h2><p className="mt-2 text-sm leading-6 text-[#65738B]">Add skill requirements and minimum proficiency levels in your workspace to activate this analysis.</p><Link to={`/workspace/${selectedTeamId}`} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#555ED3]">Manage team requirements <ArrowRight className="h-4 w-4" /></Link></div>
               ) : (
                 <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,.75fr)]">
-                  <div className="cnx-glass-card rounded-3xl p-5 sm:p-7">
+                  <div className="cnx-glass-card cnx-card-3d rounded-3xl p-5 sm:p-7">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="cnx-kicker">Capability map</p><h2 className="mt-2 text-xl font-semibold text-[#172033]">Team skill coverage</h2></div><div className="flex flex-wrap items-center gap-2">
                       <label className="sr-only" htmlFor="coverage-filter">Filter skill coverage</label>
                       <select id="coverage-filter" value={coverageFilter} onChange={event => setCoverageFilter(event.target.value as 'all' | 'gaps' | 'covered' | 'unknown')} className="rounded-xl border border-[#D9DDF4] bg-white px-3 py-2 text-xs font-semibold text-[#47556B]">
@@ -213,7 +214,7 @@ function SkillGapAnalysisPage() {
                         const level = gap.bestTeamProficiency ?? 0
                         const progress = Math.min(100, (level / Math.max(gap.minimumProficiency, 1)) * 100)
                         return <div key={gap.skillName}>
-                          <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#8995A9]">{gap.importance === 'required' ? 'Required skill' : 'Preferred skill'}{gap.suggestedRoles.length ? ` · ${gap.suggestedRoles.join(', ')}` : ''}</p></div><div className="flex items-center gap-2">{gap.covered ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Covered</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{gap.bestTeamProficiency === null ? 'Not yet shared' : 'Needs support'}</span>}<span className="text-xs font-semibold tabular-nums text-[#65738B]">{level ? `${level}/5` : '—'} <span className="font-normal">/ {gap.minimumProficiency}</span></span></div></div>
+                          <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#8995A9]">{gap.importance === 'required' ? 'Required skill' : 'Preferred skill'}{gap.suggestedRoles.length ? ` · ${gap.suggestedRoles.join(', ')}` : ''}</p></div><div className="flex items-center gap-2">{gap.covered ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Covered</span> : <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{gap.bestTeamProficiency === null ? 'Not yet shared' : 'Needs support'}</span>}<span className="text-xs font-semibold tabular-nums text-[#65738B]">{gap.bestTeamProficiency !== null ? `${level}/5` : '—'} <span className="font-normal">/ {gap.minimumProficiency}</span></span></div></div>
                           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E8ECF7]"><div className={`h-full rounded-full transition-all duration-500 ${gap.covered ? 'bg-gradient-to-r from-[#22B88A] to-[#5BD6C1]' : 'bg-gradient-to-r from-[#6672E8] to-[#36C5D0]'}`} style={{ width: `${progress}%` }} /></div>
                         </div>
                       })}
@@ -221,7 +222,7 @@ function SkillGapAnalysisPage() {
                     </div>
                   </div>
                   <aside className="space-y-4">
-                    <div className="cnx-depth-panel rounded-3xl p-5 sm:p-6"><p className="cnx-kicker">Recruitment focus</p><h2 className="mt-2 text-lg font-semibold text-[#172033]">Who should you add?</h2><p className="mt-2 text-sm leading-6 text-[#65738B]">Prioritise people who can fill the highest-importance uncovered requirements.</p>
+                    <div className="cnx-depth-panel cnx-card-3d rounded-3xl p-5 sm:p-6"><p className="cnx-kicker">Recruitment focus</p><h2 className="mt-2 text-lg font-semibold text-[#172033]">Who should you add?</h2><p className="mt-2 text-sm leading-6 text-[#65738B]">Prioritise people who can fill the highest-importance uncovered requirements.</p>
                       {requiredGaps.length ? <div className="mt-4 space-y-2">{requiredGaps.slice(0,5).map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-2 rounded-xl border border-amber-100 bg-amber-50/75 px-3 py-2"><span className="text-sm font-semibold text-amber-900">{gap.skillName}</span><span className="text-xs text-amber-800">Required</span></div>)}</div> : <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">All required skills are currently covered.</div>}
                       {preferredGaps.length ? <p className="mt-4 text-xs leading-5 text-[#65738B]">Optional growth areas: {preferredGaps.map(gap=>gap.skillName).join(', ')}.</p> : null}
                       <Link to="/teams" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#465DE5] px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Find skill matches <ArrowRight className="h-4 w-4" /></Link>
