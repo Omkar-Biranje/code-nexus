@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
+import CursorFollower from '../ui/CursorFollower'
 
 function MainLayout() {
   return (
@@ -15,6 +16,7 @@ function MainLayout() {
         <Outlet />
       </main>
       <SiteFooter />
+      <CursorFollower />
     </div>
   )
 }
