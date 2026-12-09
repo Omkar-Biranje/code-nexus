@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, ShieldCheck, Sparkles, Users } from 'lucide-react'
-import { analyseSkillGaps } from '../lib/matching'
+import { analyseSkillGaps, filterSkillsVisibleToViewer } from '../lib/matching'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
 
@@ -103,7 +103,9 @@ function SkillGapAnalysisPage() {
       }
       const profiles = (profilesRes.data ?? []) as Pick<Profile, 'user_id' | 'discoverable'>[]
       const skills = (skillsRes.data ?? []) as Pick<Skill, 'user_id' | 'skill_name' | 'proficiency'>[]
-      const privateCount = profiles.filter(profile => profile.user_id !== userId && !profile.discoverable).length
+      const discoverableIds = profiles.filter(profile => profile.discoverable).map(profile => profile.user_id)
+      const privateCount = memberIds.filter(memberId => memberId !== userId && !discoverableIds.includes(memberId)).length
+      const visibleSkills = filterSkillsVisibleToViewer(skills, discoverableIds, userId)
       const requirements: Requirement[] = requirementsRes.data ?? []
       const analysis = analyseSkillGaps(
         requirements.map(row => ({
@@ -112,7 +114,7 @@ function SkillGapAnalysisPage() {
           importance: row.importance === 'preferred' ? 'preferred' as const : 'required' as const,
           role_name: row.role_name,
         })),
-        memberIds.map(memberId => skills
+        memberIds.map(memberId => visibleSkills
           .filter(skill => skill.user_id === memberId)
           .map(skill => ({ skill_name: skill.skill_name, proficiency: skill.proficiency }))),
       )
@@ -125,14 +127,15 @@ function SkillGapAnalysisPage() {
     return () => { active = false }
   }, [supabase, selectedTeamId, userId])
 
-  const requiredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'required' && !gap.covered), [gaps])
+  const requiredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'required' && gap.bestTeamProficiency !== null && !gap.covered), [gaps])
+  const unknownRequired = useMemo(() => gaps.filter(gap => gap.importance === 'required' && gap.bestTeamProficiency === null), [gaps])
   const coveredCount = useMemo(() => gaps.filter(gap => gap.covered).length, [gaps])
   const preferredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'preferred' && !gap.covered), [gaps])
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
 
   return (
     <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      <div className="cnx-hero-panel p-6 sm:p-8 lg:p-10">
+      <div className="cnx-hero-panel cnx-card-3d p-6 sm:p-8 lg:p-10">
         <p className="cnx-kicker">Team intelligence · Skill coverage</p>
         <div className="mt-3 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
@@ -177,10 +180,11 @@ function SkillGapAnalysisPage() {
 
           {loadingAnalysis ? <p role="status" className="mt-6 text-sm text-[#65738B]">Analysing member skills and requirements…</p> : (
             <>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Covered skills</p><p className="mt-2 text-3xl font-semibold text-emerald-700">{coveredCount}<span className="ml-1 text-base font-medium text-[#8995A9]">/ {gaps.length}</span></p></div>
                 <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Required gaps</p><p className="mt-2 text-3xl font-semibold text-amber-700">{requiredGaps.length}</p></div>
-                <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
+                <div className="cnx-metric-tile cnx-card-3d p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Unknown coverage</p><p className="mt-2 text-3xl font-semibold text-slate-600">{unknownRequired.length}</p><p className="mt-1 text-xs text-[#8995A9]">Private or unshared skills</p></div>
               </div>
 
               {privateMemberCount > 0 ? <div className="mt-5 flex gap-3 rounded-2xl border border-[#D8DDF4] bg-white/80 p-4 text-sm text-[#59627C]"><ShieldCheck className="h-5 w-5 flex-none text-[#6670D8]" /><p>{privateMemberCount} teammate profile(s) are not discoverable. Their private skill lists are excluded, so some coverage may be unknown rather than a true gap.</p></div> : null}
@@ -204,11 +208,12 @@ function SkillGapAnalysisPage() {
                   </div>
                   <aside className="space-y-4">
                     <div className="cnx-depth-panel rounded-3xl p-5 sm:p-6"><p className="cnx-kicker">Recruitment focus</p><h2 className="mt-2 text-lg font-semibold text-[#172033]">Who should you add?</h2><p className="mt-2 text-sm leading-6 text-[#65738B]">Prioritise people who can fill the highest-importance uncovered requirements.</p>
-                      {requiredGaps.length ? <div className="mt-4 space-y-2">{requiredGaps.slice(0,5).map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-2 rounded-xl border border-amber-100 bg-amber-50/75 px-3 py-2"><span className="text-sm font-semibold text-amber-900">{gap.skillName}</span><span className="text-xs text-amber-800">Required</span></div>)}</div> : <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">All required skills are currently covered.</div>}
+                      {requiredGaps.length ? <div className="mt-4 space-y-2">{requiredGaps.slice(0,5).map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-2 rounded-xl border border-amber-100 bg-amber-50/75 px-3 py-2"><span className="text-sm font-semibold text-amber-900">{gap.skillName}</span><span className="text-xs text-amber-800">Known gap</span></div>)}</div> : <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{unknownRequired.length ? 'No confirmed skill gap yet. Some teammate skills are unknown.' : 'All required skills are currently covered.'}</div>}
+                      {unknownRequired.length ? <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-700">Skills still to confirm</p><p className="mt-1 text-xs leading-5 text-slate-600">{unknownRequired.map(gap=>gap.skillName).join(', ')}. Ask teammates to make their profile discoverable or share their skills before recruiting for these areas.</p></div> : null}
                       {preferredGaps.length ? <p className="mt-4 text-xs leading-5 text-[#65738B]">Optional growth areas: {preferredGaps.map(gap=>gap.skillName).join(', ')}.</p> : null}
                       <Link to="/teams" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#465DE5] px-4 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Find skill matches <ArrowRight className="h-4 w-4" /></Link>
                     </div>
-                    <div className="rounded-3xl border border-[#D8DDF4] bg-white/80 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">How this works</p><p className="mt-2 text-sm leading-6 text-[#65738B]">A requirement is covered when at least one active teammate has a shared proficiency at or above the minimum level. Private or unshared skills are not guessed.</p><Link to="/profile" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#555ED3]">Update skill profile <ArrowRight className="h-4 w-4" /></Link></div>
+                    <div className="rounded-3xl border border-[#D8DDF4] bg-white/80 p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">How this works</p><p className="mt-2 text-sm leading-6 text-[#65738B]">A requirement is covered when at least one active teammate has a discoverable, shared proficiency at or above the minimum level. Private or missing profile data is marked unknown—not counted as a gap or silently included.</p><Link to="/profile" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#555ED3]">Update skill profile <ArrowRight className="h-4 w-4" /></Link></div>
                   </aside>
                 </div>
               )}
