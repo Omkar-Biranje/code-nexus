@@ -157,8 +157,8 @@ function ProfilePage() {
     }
 
     setProfile(currentProfile)
-    setInterestsInput(currentProfile.interests.join(', '))
-    setPreferredRolesInput(currentProfile.preferred_roles.join(', '))
+    setInterestsInput((currentProfile.interests ?? []).filter(Boolean).join(', '))
+    setPreferredRolesInput((currentProfile.preferred_roles ?? []).filter(Boolean).join(', '))
     setAvailabilityInput(availabilitySlots(currentProfile.availability).join(', '))
     setLoading(false)
   }, [supabase])
