@@ -11,6 +11,30 @@ export function normalizeWhatsAppSender(value: unknown): string | null {
   return normalizeWhatsAppPhone(`+${digits.replace(/^\+/, '')}`)
 }
 
+export interface WhatsAppLinkConfiguration {
+  businessDisplayNumber?: string | null
+  phoneNumberId?: string | null
+  accessToken?: string | null
+  appSecret?: string | null
+  verifyToken?: string | null
+  linkCodePepper?: string | null
+  apiVersion?: string | null
+}
+
+/** Returns only human-readable missing requirements; never returns or logs secret values. */
+export function getWhatsAppLinkConfigurationIssues(config: WhatsAppLinkConfiguration): string[] {
+  const missing: string[] = []
+  if (!normalizeWhatsAppPhone(config.businessDisplayNumber)) missing.push('Business display number (E.164)')
+  if (!config.phoneNumberId?.trim()) missing.push('Meta WhatsApp Phone Number ID')
+  if (!config.accessToken?.trim()) missing.push('Meta WhatsApp access token')
+  if (!config.appSecret || config.appSecret.length < 16) missing.push('Meta app secret (at least 16 characters)')
+  if (!config.verifyToken || config.verifyToken.length < 16) missing.push('Webhook verify token (at least 16 characters)')
+  if (!config.linkCodePepper || config.linkCodePepper.length < 32) missing.push('Link-code pepper (at least 32 characters)')
+  const apiVersion = config.apiVersion?.trim() || 'v27.0'
+  if (!/^v\\d+\\.\\d+$/.test(apiVersion)) missing.push('Valid WhatsApp Graph API version')
+  return missing
+}
+
 export function constantTimeEqual(left: string, right: string): boolean {
   const a = new TextEncoder().encode(left)
   const b = new TextEncoder().encode(right)
