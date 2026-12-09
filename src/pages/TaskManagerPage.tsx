@@ -32,6 +32,7 @@ function TaskManagerPage() {
   const [busyTaskId, setBusyTaskId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [now, setNow] = useState(() => new Date())
 
   const loadTasks = useCallback(async () => {
     if (!supabase) {
@@ -113,15 +114,20 @@ function TaskManagerPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadTasks() }, [loadTasks])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const summary = useMemo(() => {
-    const now = Date.now()
+    const nowTime = now.getTime()
     return {
       total: tasks.length,
       inProgress: tasks.filter(task => task.status === 'in_progress').length,
       blocked: tasks.filter(task => task.status === 'blocked').length,
-      overdue: tasks.filter(task => task.status !== 'done' && task.due_at && new Date(task.due_at).getTime() < now).length,
+      overdue: tasks.filter(task => task.status !== 'done' && task.due_at && new Date(task.due_at).getTime() < nowTime).length,
     }
-  }, [tasks])
+  }, [tasks, now])
 
   const filteredTasks = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase()
@@ -269,7 +275,7 @@ function TaskManagerPage() {
       ) : (
         <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredTasks.map(task => {
-            const overdue = task.status !== 'done' && Boolean(task.due_at) && new Date(task.due_at as string).getTime() < Date.now()
+            const overdue = task.status !== 'done' && Boolean(task.due_at) && new Date(task.due_at as string).getTime() < now.getTime()
             return (
               <article key={task.id} className="cnx-card-3d rounded-3xl border border-[#E0E6EF] bg-white/90 p-5 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
