@@ -98,6 +98,7 @@ describe('confidence scoring', () => {
     expect(confidence.requiresReview).toBe(false)
     expect(payload.publication_status).toBe('published')
     expect(payload.verification_status).toBe('pending')
+    expect(payload.registration_waitlist_enabled).toBe(false)
   })
 
   it('requires review for a high-confidence record from an untrusted source', () => {
