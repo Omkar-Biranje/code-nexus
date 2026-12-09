@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
+import PointerMotion from './PointerMotion'
 
 function MainLayout() {
   return (
@@ -10,6 +11,7 @@ function MainLayout() {
         <span className="cnx-orb cnx-orb-two" />
         <span className="cnx-orb cnx-orb-three" />
       </div>
+      <PointerMotion />
       <SiteHeader />
       <main id="main-content" className="relative z-10 flex-1">
         <Outlet />
