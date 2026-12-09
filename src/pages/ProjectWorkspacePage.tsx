@@ -153,7 +153,7 @@ function ProjectWorkspacePage(){
   async function addSkillRequirement(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
     if(!supabase||!isLeader)return
-    const skillName=requirementDraft.skill_name.trim().replace(/\\s+/g,' ')
+    const skillName=requirementDraft.skill_name.trim().replace(/\s+/g,' ')
     if(!skillName){setError('Enter a skill name.');return}
     if(requirements.some(item=>item.skill_name.trim().toLocaleLowerCase()===skillName.toLocaleLowerCase())){
       setError('That skill is already a requirement for this team.')
