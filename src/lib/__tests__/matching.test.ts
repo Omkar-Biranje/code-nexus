@@ -122,3 +122,19 @@ describe('explainable teammate matching', () => {
     expect(result.map(item => item.candidate.display_name)).toEqual(['Amir', 'Zara'])
   })
 })
+
+
+import { filterSkillsVisibleToViewer } from '../matching'
+
+describe('skill visibility boundary', () => {
+  it('includes the viewer and explicitly discoverable teammates, but not private or missing-profile members', () => {
+    const skills = [
+      { user_id: 'viewer', skill_name: 'C' },
+      { user_id: 'discoverable', skill_name: 'React' },
+      { user_id: 'private', skill_name: 'Python' },
+      { user_id: 'profile-missing', skill_name: 'Figma' },
+    ]
+    const visible = filterSkillsVisibleToViewer(skills, ['discoverable'], 'viewer')
+    expect(visible.map(skill => skill.user_id)).toEqual(['viewer', 'discoverable'])
+  })
+})
