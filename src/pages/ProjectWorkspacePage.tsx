@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound, Users, Sparkles } from 'lucide-react'
-import { analyseSkillGaps, type SkillGap } from '../lib/matching'
+import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound, Users, Sparkles, Search, SlidersHorizontal, X, CalendarClock } from 'lucide-react'
+import { analyseSkillGaps, filterSkillsVisibleToViewer, type SkillGap } from '../lib/matching'
+import { filterProjectTasks } from '../lib/taskManager'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
 
@@ -46,6 +47,11 @@ function ProjectWorkspacePage(){
   const [notice,setNotice]=useState('')
   const [connection,setConnection]=useState<'connecting'|'live'|'fallback'>('connecting')
   const [now,setNow]=useState(()=>new Date())
+  const [taskSearch,setTaskSearch]=useState('')
+  const [taskPriority,setTaskPriority]=useState<'all'|Priority>('all')
+  const [assigneeFilter,setAssigneeFilter]=useState('all')
+  const [taskScope,setTaskScope]=useState<'team'|'mine'>('team')
+  const [taskSort,setTaskSort]=useState<'due'|'priority'|'newest'>('due')
 
   const loadComments=useCallback(async(taskId:string)=>{
     if(!supabase||!taskId){setComments([]);return}
@@ -85,9 +91,9 @@ function ProjectWorkspacePage(){
       (requestsRes.data??[]).length ? supabase.from('student_profiles').select('*').in('user_id',(requestsRes.data??[]).map(request=>request.applicant_id)) : Promise.resolve({data:[],error:null}),
     ])
     if(skillsRes.error||requestProfilesRes.error){setError(skillsRes.error?.message??requestProfilesRes.error?.message??'Unable to load team skill information.');setLoading(false);return}
-    const visibleSkills=skillsRes.data??[]
     const discoverableMembers=(profileRes.data??[]).filter(profile=>profile.discoverable).map(profile=>profile.user_id)
     const membersWithPrivateSkills=memberIds.filter(id=>!discoverableMembers.includes(id)&&id!==auth.user.id)
+    const visibleSkills=filterSkillsVisibleToViewer(skillsRes.data??[],discoverableMembers,auth.user.id)
     const calculatedGaps=analyseSkillGaps((requirementsRes.data??[]).map(row=>({skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred' as const:'required' as const,role_name:row.role_name})),memberIds.map(id=>visibleSkills.filter(skill=>skill.user_id===id).map(skill=>({skill_name:skill.skill_name,proficiency:skill.proficiency}))))
     setSkillGaps(calculatedGaps)
     setHiddenSkillMembers(membersWithPrivateSkills.length)
@@ -111,8 +117,8 @@ function ProjectWorkspacePage(){
       .on('postgres_changes',{event:'*',schema:'public',table:'project_tasks',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'team_members',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'task_comments'},payload=>{
-        const changed=payload.new as {task_id?:string}
-        if(!selectedTask||changed.task_id===selectedTask) void loadComments(selectedTask)
+        const changed=(payload.eventType==='DELETE'?payload.old:payload.new) as {task_id?:string}
+        if(selectedTask && changed.task_id===selectedTask) void loadComments(selectedTask)
       })
       .subscribe(status=>setConnection(status==='SUBSCRIBED'?'live':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'fallback':'connecting'))
     return()=>{void supabase.removeChannel(channel)}
@@ -131,6 +137,15 @@ function ProjectWorkspacePage(){
   const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks,now])
 
   const isLeader=members.some(item=>item.member.user_id===userId&&item.member.member_role==='leader')
+  const filteredTasks=useMemo(()=>filterProjectTasks(tasks,{
+    query:taskSearch,
+    priority:taskPriority,
+    assigneeId:assigneeFilter,
+    onlyMine:taskScope==='mine',
+    sortBy:taskSort,
+  },userId),[tasks,taskSearch,taskPriority,assigneeFilter,taskScope,taskSort,userId])
+  const hasActiveTaskFilters=Boolean(taskSearch.trim()||taskPriority!=='all'||assigneeFilter!=='all'||taskScope!=='team'||taskSort!=='due')
+
 
   async function updateMemberRole(targetUserId:string,role:'leader'|'member'){
     if(!supabase)return
