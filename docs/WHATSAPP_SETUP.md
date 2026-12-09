@@ -2,6 +2,8 @@
 
 Status: schema is applied to staging; `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature check) and `whatsapp-dispatch` (cron-secret check) are deployed and Active. The one-minute cron receives HTTP 200 with the dispatcher safely paused because Meta provider secrets are not configured. No outbound WhatsApp message has been sent.
 
+The link-code endpoint now fails closed before saving consent or creating a one-time code unless the business display number, Phone Number ID, access token, App Secret, webhook verify token, link-code pepper and valid Graph API version are present. It returns the human-readable missing setup items, but never secret values. This prevents users receiving unusable codes while Meta onboarding is incomplete.
+
 ## Architecture
 
 1. An authenticated student opens Profile, enters an international E.164 phone number and explicitly opts in.
