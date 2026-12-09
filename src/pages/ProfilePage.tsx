@@ -267,12 +267,30 @@ function ProfilePage() {
       expiresAt?: string
       businessNumber?: string | null
       error?: string
+      configurationMissing?: string[]
     }>('whatsapp-link-code', {
       body: { action: 'link', phone: whatsappPhone, consent: true },
     })
 
     if (invokeError || !data?.ok) {
-      setWhatsappError(data?.error ?? invokeError?.message ?? 'Could not start WhatsApp phone verification.')
+      let message = data?.error ?? invokeError?.message ?? 'Could not start WhatsApp phone verification.'
+      if (invokeError && 'context' in invokeError && invokeError.context instanceof Response) {
+        try {
+          const failure = await invokeError.context.clone().json() as {
+            error?: string
+            configurationMissing?: string[]
+          }
+          if (failure.error) {
+            const missing = failure.configurationMissing?.length
+              ? ` Missing settings: ${failure.configurationMissing.join(', ')}.`
+              : ''
+            message = `${failure.error}${missing}`
+          }
+        } catch {
+          // Keep the SDK error when the Edge Function response is not JSON.
+        }
+      }
+      setWhatsappError(message)
     } else {
       setWhatsappBusinessNumber(data.businessNumber ?? '')
       if (data.alreadyLinked) {

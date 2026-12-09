@@ -1,6 +1,6 @@
 # WhatsApp Cloud API setup for Code Nexus
 
-Status: schema is applied to staging; `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature check) and `whatsapp-dispatch` (cron-secret check) are deployed and Active. The one-minute cron receives HTTP 200 with the dispatcher safely paused because Meta provider secrets are not configured. No outbound WhatsApp message has been sent.
+Status: schema and the three Edge Functions are deployed on staging. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking now fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No outbound WhatsApp message has been sent or verified.
 
 ## Architecture
 
@@ -66,7 +66,7 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 
 ## Staging verification checklist
 
-- [ ] Store all Meta values as Supabase Edge Function secrets on the staging project.
+- [ ] Store all Meta values as Supabase Edge Function secrets on the staging project. Until every required value is present and valid, the link-code endpoint returns HTTP 503 with the missing variable names and does not create a link code.
 - [x] Apply the WhatsApp outbox migration to staging and align its source filename to `20261205182151_whatsapp_notification_pipeline.sql`.
 - [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
 - [x] Confirm the one-minute dispatcher cron is active; it returns a safe paused response while provider credentials are absent.

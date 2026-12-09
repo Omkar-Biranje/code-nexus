@@ -89,3 +89,43 @@ export async function readJsonBody(request: Request, maxBytes = 8_192): Promise<
     return null
   }
 }
+
+
+export function getMissingWhatsAppConfiguration(
+  env: Record<string, string | undefined>,
+): string[] {
+  const required = [
+    'WHATSAPP_ACCESS_TOKEN',
+    'WHATSAPP_PHONE_NUMBER_ID',
+    'WHATSAPP_APP_SECRET',
+    'WHATSAPP_VERIFY_TOKEN',
+    'WHATSAPP_BUSINESS_DISPLAY_NUMBER',
+    'WHATSAPP_LINK_CODE_PEPPER',
+    'WHATSAPP_TEMPLATE_NAME',
+    'WHATSAPP_TEMPLATE_LANGUAGE',
+  ]
+  const missing = required.filter((name) => !env[name]?.trim())
+
+  if (
+    env.WHATSAPP_BUSINESS_DISPLAY_NUMBER?.trim() &&
+    !normalizeWhatsAppPhone(env.WHATSAPP_BUSINESS_DISPLAY_NUMBER)
+  ) missing.push('WHATSAPP_BUSINESS_DISPLAY_NUMBER (must be E.164)')
+  if (
+    env.WHATSAPP_PHONE_NUMBER_ID?.trim() &&
+    !/^[0-9]+$/.test(env.WHATSAPP_PHONE_NUMBER_ID.trim())
+  ) missing.push('WHATSAPP_PHONE_NUMBER_ID (must be numeric)')
+  if (
+    env.WHATSAPP_APP_SECRET?.trim() &&
+    env.WHATSAPP_APP_SECRET.trim().length < 16
+  ) missing.push('WHATSAPP_APP_SECRET (must be at least 16 characters)')
+  if (
+    env.WHATSAPP_LINK_CODE_PEPPER?.trim() &&
+    env.WHATSAPP_LINK_CODE_PEPPER.trim().length < 32
+  ) missing.push('WHATSAPP_LINK_CODE_PEPPER (must be at least 32 characters)')
+  if (
+    env.WHATSAPP_API_VERSION?.trim() &&
+    !/^v[0-9]+[.][0-9]+$/.test(env.WHATSAPP_API_VERSION.trim())
+  ) missing.push('WHATSAPP_API_VERSION (expected format vNN.N)')
+
+  return [...new Set(missing)]
+}

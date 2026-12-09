@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import {
   getAllowedOrigins,
+  getMissingWhatsAppConfiguration,
   jsonResponse,
   normalizeWhatsAppPhone,
   readJsonBody,
@@ -68,6 +69,25 @@ Deno.serve(async (request: Request) => {
 
   if (body.action !== 'link') {
     return jsonResponse(request, allowedOrigins, { error: 'Unsupported action' }, 400)
+  }
+
+  const missingConfiguration = getMissingWhatsAppConfiguration({
+    WHATSAPP_ACCESS_TOKEN: Deno.env.get('WHATSAPP_ACCESS_TOKEN'),
+    WHATSAPP_PHONE_NUMBER_ID: Deno.env.get('WHATSAPP_PHONE_NUMBER_ID'),
+    WHATSAPP_APP_SECRET: Deno.env.get('WHATSAPP_APP_SECRET'),
+    WHATSAPP_VERIFY_TOKEN: Deno.env.get('WHATSAPP_VERIFY_TOKEN'),
+    WHATSAPP_BUSINESS_DISPLAY_NUMBER: Deno.env.get('WHATSAPP_BUSINESS_DISPLAY_NUMBER'),
+    WHATSAPP_LINK_CODE_PEPPER: Deno.env.get('WHATSAPP_LINK_CODE_PEPPER'),
+    WHATSAPP_TEMPLATE_NAME: Deno.env.get('WHATSAPP_TEMPLATE_NAME'),
+    WHATSAPP_TEMPLATE_LANGUAGE: Deno.env.get('WHATSAPP_TEMPLATE_LANGUAGE'),
+    WHATSAPP_API_VERSION: Deno.env.get('WHATSAPP_API_VERSION'),
+  })
+  if (missingConfiguration.length > 0) {
+    return jsonResponse(request, allowedOrigins, {
+      error: 'WhatsApp is not fully configured. Phone linking is disabled until the business sender, webhook and approved template settings are complete.',
+      configurationMissing: missingConfiguration,
+      connected: false,
+    }, 503)
   }
   if (body.consent !== true) {
     return jsonResponse(request, allowedOrigins, { error: 'Explicit WhatsApp consent is required' }, 400)
