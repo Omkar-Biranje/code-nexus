@@ -12,6 +12,7 @@ function CursorFollower() {
     const dot = dotRef.current
     const ring = ringRef.current
     if (!dot || !ring) return
+    document.documentElement.classList.add('cnx-custom-cursor')
 
     const move = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
@@ -39,6 +40,7 @@ function CursorFollower() {
     document.addEventListener('pointerover', over, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
     return () => {
+      document.documentElement.classList.remove('cnx-custom-cursor')
       document.removeEventListener('pointermove', move)
       document.removeEventListener('pointerover', over)
       document.documentElement.removeEventListener('pointerleave', leave)
