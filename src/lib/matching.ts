@@ -173,3 +173,17 @@ export function matchCandidates(
 }
 
 export type { MatchCandidate, SkillGap, TeamSkillRequirement } from './matchingTypes'
+
+
+/**
+ * Keep skill coverage scoped to the viewer's own skills and profiles explicitly
+ * marked discoverable. Missing profile rows are treated as private/unknown.
+ */
+export function filterSkillsVisibleToViewer<T extends { user_id: string }>(
+  skills: T[],
+  discoverableUserIds: Iterable<string>,
+  viewerUserId: string,
+): T[] {
+  const discoverable = new Set(discoverableUserIds);
+  return skills.filter(skill => skill.user_id === viewerUserId || discoverable.has(skill.user_id));
+}
