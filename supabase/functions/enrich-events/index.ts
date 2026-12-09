@@ -30,6 +30,10 @@ import {
   validateSourceUrl,
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
+import {
+  hasRegistrationUrlGap,
+  shouldSkipEnrichment,
+} from '../_shared/enrichmentPolicy.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
@@ -55,6 +59,7 @@ type EventFacts = {
   organizerWebsiteUrl: string | null
   canonicalUrl: string | null
   registrationUrl: string | null
+  registrationUrlCandidates: string[]
   mode: 'online' | 'in_person' | 'hybrid' | null
   location: string | null
   country: string | null
@@ -79,6 +84,29 @@ const MAX_HTML_BYTES = 1_000_000
 const MAX_PAGE_TEXT = 60_000
 const MAX_BATCH = 20
 const LIST_PAGE_SIZE = 100
+
+// Cross-host registration redirects are restricted to known event platforms.
+// The egress service maintains a second independent server-side allowlist.
+export const REGISTRATION_REDIRECT_ALLOWED_HOSTS = [
+  'lu.ma', 'luma.com',
+  'unstop.com', '*.unstop.com',
+  'devpost.com', '*.devpost.com',
+  'devfolio.co', '*.devfolio.co',
+  'ethglobal.com', '*.ethglobal.com',
+  'mlh.io', '*.mlh.io',
+  'hackclub.com', '*.hackclub.com',
+  'teenhacks.org',
+  'internshala.com', '*.internshala.com',
+  'bemyapp.com', '*.bemyapp.com',
+  'agorize.com', '*.agorize.com',
+  'apartresearch.com',
+  'eventbrite.com', '*.eventbrite.com',
+  'hackerearth.com', '*.hackerearth.com',
+  'hack2skill.com', '*.hack2skill.com',
+  'hack2skill.in', '*.hack2skill.in',
+  'bevy.com', '*.bevy.com',
+  'hacktherex.com', 'www.hacktherex.com',
+]
 
 const allowedOrigins = parseOriginAllowlist(Deno.env.get('CORS_ALLOWED_ORIGINS'))
 const proxyUrl = Deno.env.get('PHASE5B_EGRESS_PROXY_URL')
@@ -149,7 +177,7 @@ Deno.serve(async (request: Request) => {
 
     for (const record of candidates) {
       const prior = existingState.get(record.id)
-      if (!force && shouldSkip(prior)) {
+      if (!force && shouldSkip(prior, record)) {
         continue
       }
       results.push(await enrichOne(client, record, prior))
@@ -192,10 +220,10 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
 }
 
 async function loadEnrichmentState(client: ServiceClient) {
-  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>()
+  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
-    .select('hackathon_id,status,attempted_at,enriched_at,attempts')
+    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code')
     .limit(2_000)
   if (error) throw new Error('enrichment_state_lookup_failed')
   for (const row of data ?? []) map.set(row.hackathon_id, row)
@@ -206,7 +234,7 @@ async function loadCandidates(
   client: ServiceClient,
   limit: number,
   hackathonIds: string[] | null,
-  existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number }>,
+  existingState: Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>,
   force: boolean,
 ): Promise<HackathonRow[]> {
   if (hackathonIds && hackathonIds.length > 0) {
@@ -219,7 +247,7 @@ async function loadCandidates(
       .or('is_cancelled.is.null,is_cancelled.eq.false')
     if (error) throw new Error('target_hackathon_lookup_failed')
     return ((data ?? []) as HackathonRow[]).filter((row) =>
-      force || !shouldSkip(existingState.get(row.id)),
+      force || !shouldSkip(existingState.get(row.id), row),
     )
   }
 
@@ -238,7 +266,7 @@ async function loadCandidates(
     for (const row of page) {
       if (
         hasEnrichmentGaps(row) &&
-        (force || !shouldSkip(existingState.get(row.id)))
+        (force || !shouldSkip(existingState.get(row.id), row))
       ) candidates.push(row)
       if (candidates.length >= limit) break
     }
@@ -247,15 +275,11 @@ async function loadCandidates(
   return candidates
 }
 
-function shouldSkip(prior?: { status: string; attempted_at: string | null; enriched_at: string | null }) {
-  if (!prior?.attempted_at) return false
-  const attempted = Date.parse(prior.attempted_at)
-  if (!Number.isFinite(attempted)) return false
-  const age = Date.now() - attempted
-  if (prior.status === 'succeeded') return age < 14 * 24 * 60 * 60 * 1_000
-  if (prior.status === 'needs_review') return age < 7 * 24 * 60 * 60 * 1_000
-  if (prior.status === 'blocked') return age < 24 * 60 * 60 * 1_000
-  return age < 6 * 60 * 60 * 1_000
+function shouldSkip(
+  prior: { status: string; attempted_at: string | null; enriched_at: string | null; attempts?: number } | undefined,
+  row: HackathonRow,
+) {
+  return shouldSkipEnrichment(prior, Date.now(), hasRegistrationUrlGap(row))
 }
 
 function hasEnrichmentGaps(row: HackathonRow): boolean {
@@ -280,7 +304,11 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
     row.team_size_min == null ||
     row.team_size_max == null ||
     row.prize_description == null ||
-    (row.registration_url != null && normalizeUrlForCompare(row.registration_url) === normalizeUrlForCompare(row.discovery_source_url ?? '')) ||
+    (row.registration_url != null && (
+      sameHttpsPageUrl(row.registration_url, row.discovery_source_url) ||
+      sameHttpsPageUrl(row.registration_url, row.official_event_url) ||
+      sameHttpsPageUrl(row.registration_url, row.official_url)
+    )) ||
     (row.registration_url != null && row.registration_url_verified_at == null)
   )
 }
@@ -288,7 +316,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 async function enrichOne(
   client: ServiceClient,
   row: HackathonRow,
-  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number },
+  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrls = choosePageUrls(row)
@@ -336,6 +364,8 @@ async function enrichOne(
           maxBytes: MAX_HTML_BYTES,
           timeoutMs: 10_000,
           maxAttempts: 1,
+          redirectMode: 'allowlisted',
+          redirectAllowedHosts: REGISTRATION_REDIRECT_ALLOWED_HOSTS,
         }, fetchDependencies)
         const isDiscoveryPage =
           normalizeUrlForCompare(parsed.toString()) === normalizeUrlForCompare(row.discovery_source_url ?? '')
@@ -515,10 +545,10 @@ async function enrichOne(
       patch.registration_url = null
       fieldSources.registration_url = sourceEvidence(parsed.toString(), 'event_page_not_registration_destination')
     }
-    const finalRegistrationUrl = Object.prototype.hasOwnProperty.call(patch, 'registration_url')
+    let finalRegistrationUrl = Object.prototype.hasOwnProperty.call(patch, 'registration_url')
       ? (typeof patch.registration_url === 'string' ? patch.registration_url : null)
       : row.registration_url
-    const registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
+    let registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
     let fetchedRegistrationPageUrl: string | null = (
       finalRegistrationUrl &&
       facts.registrationUrl &&
@@ -536,60 +566,80 @@ async function enrichOne(
       finalRegistrationUrl && eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(finalRegistrationUrl, eventPageUrl))
         ? null
         : storedRegistrationVerifiedAt
+    const registrationCandidates = [...new Set([
+      ...(finalRegistrationUrl ? [finalRegistrationUrl] : []),
+      ...facts.registrationUrlCandidates,
+    ])].filter((candidate) =>
+      !isGenericAccountRegistrationUrl(candidate) &&
+      !sameHttpsPageUrl(candidate, row.discovery_source_url) &&
+      !eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(candidate, eventPageUrl))
+    ).slice(0, 5)
     const mayNeedRegistrationFetch = Boolean(
-      finalRegistrationUrl &&
+      registrationCandidates.length > 0 &&
       !fetchedRegistrationPageUrl &&
-      !sameHttpsPageUrl(finalRegistrationUrl, parsed.toString()) &&
-      !sameHttpsPageUrl(finalRegistrationUrl, row.discovery_source_url) &&
-      !eventPageUrls.some((eventPageUrl) => sameHttpsPageUrl(finalRegistrationUrl, eventPageUrl)) &&
-      (registrationUrlChanged || !existingRegistrationVerifiedAt)
+      (registrationUrlChanged || !existingRegistrationVerifiedAt || hasRegistrationUrlGap(row))
     )
 
-    if (mayNeedRegistrationFetch && finalRegistrationUrl) {
-      try {
-        const registrationPage = validatePageUrl(finalRegistrationUrl)
-        const registrationHtml = await fetchSecureSource({
-          url: registrationPage.toString(),
-          allowedHosts: [registrationPage.hostname],
-          kind: 'html',
-          maxBytes: MAX_HTML_BYTES,
-          timeoutMs: 10_000,
-          maxAttempts: 1,
-        }, fetchDependencies)
-        const registrationFacts = extractEventFacts(registrationHtml, registrationPage.toString())
-        if (
-          (registrationFacts.title && titlesMatch(row.title, registrationFacts.title)) ||
-          unstopEventIdentityMatches(
-            registrationPage.toString(),
+    if (mayNeedRegistrationFetch) {
+      for (const registrationCandidate of registrationCandidates) {
+        try {
+          const registrationPage = validatePageUrl(registrationCandidate)
+          let resolvedDestinationUrl = registrationPage.toString()
+          const registrationHtml = await fetchSecureSource({
+            url: registrationPage.toString(),
+            allowedHosts: [registrationPage.hostname],
+            kind: 'html',
+            maxBytes: MAX_HTML_BYTES,
+            timeoutMs: 10_000,
+            maxAttempts: 1,
+            redirectMode: 'allowlisted',
+            redirectAllowedHosts: REGISTRATION_REDIRECT_ALLOWED_HOSTS,
+            onResolvedUrl: (value) => { resolvedDestinationUrl = value },
+          }, fetchDependencies)
+          const registrationFacts = extractEventFacts(registrationHtml, resolvedDestinationUrl)
+          const destinationIsEventPage = eventPageUrls.some((eventPageUrl) =>
+            sameHttpsPageUrl(resolvedDestinationUrl, eventPageUrl)
+          )
+          const titleMatches = Boolean(
+            registrationFacts.title && titlesMatch(row.title, registrationFacts.title)
+          ) || unstopEventIdentityMatches(
+            resolvedDestinationUrl,
             row.source_record_id,
             row.official_event_url,
             row.official_url,
-            finalRegistrationUrl,
+            registrationCandidate,
           )
-        ) {
-          fetchedRegistrationPageUrl = registrationPage.toString()
-        } else {
+
+          if (titleMatches && !destinationIsEventPage && !isGenericAccountRegistrationUrl(resolvedDestinationUrl)) {
+            finalRegistrationUrl = resolvedDestinationUrl
+            registrationUrlChanged = !sameHttpsPageUrl(row.registration_url, finalRegistrationUrl)
+            if (registrationUrlChanged) {
+              patch.registration_url = finalRegistrationUrl
+              fieldSources.registration_url = {
+                ...sourceEvidence(parsed.toString(), 'verified_registration_destination'),
+                originalUrl: registrationCandidate,
+                destinationUrl: finalRegistrationUrl,
+              }
+            }
+            fetchedRegistrationPageUrl = resolvedDestinationUrl
+            break
+          }
+
           issues.push({
             code: 'registration_page_title_mismatch',
             fields: ['registration_url'],
-            detail: registrationPage.hostname,
+            detail: new URL(resolvedDestinationUrl).hostname,
+          })
+        } catch (error) {
+          const code = error instanceof SafeFetchError ? error.code : 'registration_page_fetch_failed'
+          const detail = error instanceof SafeFetchError ? (error.upstreamCode ?? error.message) : 'unexpected_fetch_error'
+          let host = 'unknown_host'
+          try { host = new URL(registrationCandidate).hostname } catch { /* invalid URL */ }
+          issues.push({
+            code: 'registration_page_unavailable',
+            detail: `${host}:${code}:${detail}`.slice(0, 240),
           })
         }
-      } catch (error) {
-        const code = error instanceof SafeFetchError ? error.code : 'registration_page_fetch_failed'
-        const detail = error instanceof SafeFetchError
-          ? (error.upstreamCode ?? error.message)
-          : 'unexpected_fetch_error'
-        let host = 'unknown_host'
-        try {
-          host = new URL(finalRegistrationUrl).hostname
-        } catch {
-          // The URL validator rejects malformed registration URLs.
-        }
-        issues.push({
-          code: 'registration_page_unavailable',
-          detail: `${host}:${code}:${detail}`.slice(0, 240),
-        })
       }
     }
 
@@ -614,13 +664,23 @@ async function enrichOne(
       }
     }
 
+    // Descriptive enrichment and destination verification are separate outcomes.
+    // Never call an event fully enriched when its registration link is missing or
+    // was not fetched and matched to this event.
+    if (!finalRegistrationUrl || !resolvedRegistrationVerifiedAt) {
+      issues.push({
+        code: 'registration_destination_unverified',
+        fields: ['registration_url'],
+        detail: finalRegistrationUrl ? 'destination_not_verified' : 'destination_missing',
+      })
+    }
+
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
       const { error } = await client.from('hackathons').update(patch as Database['public']['Tables']['hackathons']['Update']).eq('id', row.id)
       if (error) throw new Error('hackathon_enrichment_update_failed')
     }
 
-    await recordLinkHistory(client, row, patch)
     const requiresReview = issues.some((issue) =>
       issue.code === 'event_title_mismatch' || issue.code === 'conflicting_years_on_event_page'
     )
@@ -729,27 +789,6 @@ function sourceEvidence(url: string, method?: string) {
   return { url, method: method ?? 'event_page', retrievedAt: new Date().toISOString() }
 }
 
-async function recordLinkHistory(client: ServiceClient, row: HackathonRow, patch: Record<string, unknown>) {
-  const mappings = [
-    ['official_event_url', row.official_event_url],
-    ['organizer_website_url', row.organizer_website_url],
-    ['registration_url', row.registration_url],
-  ] as const
-  const changes = mappings
-    .filter(([field, oldValue]) => typeof patch[field] === 'string' && patch[field] !== oldValue)
-    .map(([field, oldValue]) => ({
-      hackathon_id: row.id,
-      field_name: field,
-      previous_value: typeof oldValue === 'string' ? oldValue : null,
-      new_value: patch[field] as string,
-      change_note: 'Automatically extracted from the event page; provenance is stored in hackathon_enrichment.',
-    }))
-  if (changes.length > 0) {
-    const { error } = await client.from('event_link_history').insert(changes)
-    if (error) throw new Error('event_link_history_write_failed')
-  }
-}
-
 async function finishEnrichment(
   client: ServiceClient,
   hackathonId: string,
@@ -825,16 +864,21 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
   const team = extractTeamSize(detailText)
   const prize = extractPrizeFromText(detailText) ?? { description: null, amount: null, currency: null }
   const links = extractLinks(html, pageUrl)
-  const registration = links.find((link) =>
+  // A directory page is discovery provenance, never the registration destination.
+  const registrationLinks = isDiscoveryPage ? [] : links.filter((link) =>
     (
       /\b(register|registration|apply now|application|join hackathon|sign up)\b/i.test(link.text) ||
       /\bregistration\s+link\b/i.test(link.context)
-    ) &&
-    !isGenericAccountRegistrationUrl(link.href)
+    ) && !isGenericAccountRegistrationUrl(link.href)
   )
   const offer = firstObject(event?.offers)
   const rawOfferUrl = safePageLink(readString(offer?.url), pageUrl)
   const offerUrl = rawOfferUrl && !isGenericAccountRegistrationUrl(rawOfferUrl) ? rawOfferUrl : null
+  const registrationUrlCandidates = [...new Set([
+    ...registrationLinks.map((link) => link.href),
+    ...(offerUrl ? [offerUrl] : []),
+  ])].slice(0, 8)
+  const registration = registrationLinks[0]
   const organizerWebsite = links.find((link) =>
     /\b(organizer website|organiser website|official website|visit website|website|homepage|official site)\b/i.test(link.text) &&
     isLikelyOrganizerWebsite(link.href, pageUrl),
@@ -879,7 +923,7 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
       ? (jsonEventUrl ? 'jsonld.event.url' : 'event_page.official_event_link')
       : canonicalHref ? 'link[rel=canonical]' : ogUrl ? 'og:url' : 'jsonld.url'
   }
-  if (registration || offerUrl) methods.registrationUrl = registration ? 'event_page.registration_anchor' : 'jsonld.offers.url'
+  if (registrationUrlCandidates.length > 0) methods.registrationUrl = registration ? 'event_page.registration_anchor' : 'jsonld.offers.url'
   if (eventMode) methods.mode = jsonLd ? 'jsonld.eventAttendanceMode' : 'page_text'
   if (location) methods.location = 'jsonld.location'
   if (country) methods.country = 'jsonld.addressCountry'
@@ -903,7 +947,8 @@ function extractEventFacts(html: string, pageUrl: string, isDiscoveryPage = fals
     organizerName: organizerName ?? null,
     organizerWebsiteUrl: structuredOrganizerWebsite ?? (organizerWebsite ? safePageLink(organizerWebsite.href, pageUrl) : null),
     canonicalUrl,
-    registrationUrl: (registration ? safePageLink(registration.href, pageUrl) : null) ?? offerUrl,
+    registrationUrl: registrationUrlCandidates[0] ?? null,
+    registrationUrlCandidates,
     mode: eventMode,
     location: location ?? null,
     country: country ?? null,

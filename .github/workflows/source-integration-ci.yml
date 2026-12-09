@@ -121,3 +121,64 @@ jobs:
       - name: Stop the isolated database
         if: always()
         run: npx supabase stop --no-backup
+
+  package-url-automation-patch:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/automation/brabble-source-adapter'
+    needs:
+      - application
+      - pinned-egress-proxy
+      - edge-and-database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out verified source
+        uses: actions/checkout@v4
+
+      - name: Package exact tested URL automation files
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_dir="$RUNNER_TEMP/code-nexus-url-automation"
+          mkdir -p "$package_dir"
+          files=(
+            "egress-proxy/main.go"
+            "egress-proxy/main_test.go"
+            "supabase/functions/enrich-events/index.ts"
+            "supabase/functions/enrich-events/deno.json"
+            "supabase/functions/_shared/secureFetch.ts"
+            "supabase/functions/_shared/enrichmentPolicy.ts"
+            "supabase/functions/_shared/registrationVerification.ts"
+            "supabase/functions/tests/secure_fetch_test.ts"
+            "supabase/functions/tests/enrichment_policy_test.ts"
+            "render.yaml"
+          )
+          for file in "${files[@]}"; do
+            mkdir -p "$package_dir/$(dirname "$file")"
+            cp "$GITHUB_WORKSPACE/$file" "$package_dir/$file"
+          done
+          cat > "$package_dir/PATCH-MANIFEST.txt" <<EOF
+          Code Nexus URL automation patch
+          Source branch: automation/brabble-source-adapter
+          Tested source commit: $GITHUB_SHA
+          Files are copied over existing paths only after the installer creates an external backup.
+          egress-proxy/main.go
+          egress-proxy/main_test.go
+          supabase/functions/enrich-events/index.ts
+          supabase/functions/enrich-events/deno.json
+          supabase/functions/_shared/secureFetch.ts
+          supabase/functions/_shared/enrichmentPolicy.ts
+          supabase/functions/_shared/registrationVerification.ts
+          supabase/functions/tests/secure_fetch_test.ts
+          supabase/functions/tests/enrichment_policy_test.ts
+          render.yaml
+          EOF
+          cd "$package_dir"
+          zip -qr "$GITHUB_WORKSPACE/CODE-NEXUS-URL-AUTOMATION-UPDATE.zip" .
+
+      - name: Upload URL automation patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-nexus-url-automation-update
+          path: CODE-NEXUS-URL-AUTOMATION-UPDATE.zip
+          if-no-files-found: error
+          retention-days: 14
