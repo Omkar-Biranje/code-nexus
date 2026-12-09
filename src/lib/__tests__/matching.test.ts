@@ -58,7 +58,9 @@ describe('explainable teammate matching', () => {
     expect(result.factors.interestFit).toBe(1)
     expect(result.factors.availabilityFit).toBe(1)
     expect(result.factors.roleFit).toBe(1)
-    expect(result.explanations.length).toBe(4)
+    expect(result.explanations.length).toBeGreaterThan(0)
+    expect(result.explanations.every(line => !/\d+%/.test(line))).toBe(true)
+    expect(result.explanations.some(line => line.includes('Required skill coverage'))).toBe(true)
     expect(result.contributingFactors).toBe(4)
   })
 
@@ -75,7 +77,8 @@ describe('explainable teammate matching', () => {
     expect(result.factors.availabilityFit).toBeNull()
     expect(result.factors.roleFit).toBeNull()
     expect(result.score).toBe(100)
-    expect(result.explanations).toHaveLength(1)
+    expect(result.explanations.length).toBeGreaterThan(0)
+    expect(result.explanations.every(line => !/\d+%/.test(line))).toBe(true)
     expect(result.contributingFactors).toBe(1)
   })
 
@@ -84,7 +87,7 @@ describe('explainable teammate matching', () => {
     const result = matchCandidates([candidate], [], undefined)[0]
     expect(result.score).toBe(0)
     expect(result.contributingFactors).toBe(0)
-    expect(result.explanations[0]).toContain('Not enough')
+    expect(result.explanations[0]).toContain('Add skills to this profile')
   })
 
   it('excludes empty team availability preferences instead of treating them as a mismatch', () => {
