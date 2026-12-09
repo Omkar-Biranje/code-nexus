@@ -12,6 +12,7 @@ type Profile = Tables<'student_profiles'>
 type Task = Tables<'project_tasks'>
 type Comment = Tables<'task_comments'>
 type JoinRequest = Tables<'team_join_requests'>
+type Requirement = Tables<'team_required_skills'>
 type Status = 'todo' | 'in_progress' | 'blocked' | 'done'
 type Priority = 'low' | 'medium' | 'high' | 'urgent'
 
@@ -23,6 +24,7 @@ const columns: Array<{status:Status;label:string}> = [
 ]
 
 const blankTask={title:'',description:'',owner_user_id:'',priority:'medium' as Priority,due_at:''}
+const blankRequirement={skill_name:'',min_proficiency:3,importance:'required' as 'required'|'preferred',role_name:''}
 
 function ProjectWorkspacePage(){
   const {projectId=''}=useParams()
@@ -33,6 +35,8 @@ function ProjectWorkspacePage(){
   const [comments,setComments]=useState<Comment[]>([])
   const [joinRequests,setJoinRequests]=useState<Array<{request:JoinRequest;profile:Profile|null}>>([])
   const [skillGaps,setSkillGaps]=useState<SkillGap[]>([])
+  const [requirements,setRequirements]=useState<Requirement[]>([])
+  const [requirementDraft,setRequirementDraft]=useState(blankRequirement)
   const [hiddenSkillMembers,setHiddenSkillMembers]=useState(0)
   const [teamSettingsOpen,setTeamSettingsOpen]=useState(false)
   const [userId,setUserId]=useState('')
@@ -96,6 +100,7 @@ function ProjectWorkspacePage(){
     const visibleSkills=filterSkillsVisibleToViewer(skillsRes.data??[],discoverableMembers,auth.user.id)
     const calculatedGaps=analyseSkillGaps((requirementsRes.data??[]).map(row=>({skill_name:row.skill_name,min_proficiency:row.min_proficiency,importance:row.importance==='preferred'?'preferred' as const:'required' as const,role_name:row.role_name})),memberIds.map(id=>visibleSkills.filter(skill=>skill.user_id===id).map(skill=>({skill_name:skill.skill_name,proficiency:skill.proficiency}))))
     setSkillGaps(calculatedGaps)
+    setRequirements(requirementsRes.data??[])
     setHiddenSkillMembers(membersWithPrivateSkills.length)
     setJoinRequests((requestsRes.data??[]).map(request=>({request,profile:(requestProfilesRes.data??[]).find(profile=>profile.user_id===request.applicant_id)??null})))
     setTeam(teamRow)
@@ -137,6 +142,41 @@ function ProjectWorkspacePage(){
   const overdue=useMemo(()=>tasks.filter(task=>task.status!=='done'&&task.due_at&&new Date(task.due_at).getTime()<now.getTime()).length,[tasks,now])
 
   const isLeader=members.some(item=>item.member.user_id===userId&&item.member.member_role==='leader')
+
+  async function addSkillRequirement(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(!supabase||!isLeader)return
+    const skillName=requirementDraft.skill_name.trim().replace(/\\s+/g,' ')
+    if(!skillName){setError('Enter a skill name.');return}
+    if(requirements.some(item=>item.skill_name.trim().toLocaleLowerCase()===skillName.toLocaleLowerCase())){
+      setError('That skill is already a requirement for this team.')
+      return
+    }
+    setBusy(true);setError('');setNotice('')
+    const {error:insertError}=await supabase.from('team_required_skills').insert({
+      team_id:projectId,
+      skill_name:skillName,
+      min_proficiency:requirementDraft.min_proficiency,
+      importance:requirementDraft.importance,
+      role_name:requirementDraft.role_name.trim()||null,
+    })
+    if(insertError)setError(insertError.message)
+    else{
+      setRequirementDraft(blankRequirement)
+      setNotice('Skill requirement added. Team coverage has been recalculated.')
+      await load()
+    }
+    setBusy(false)
+  }
+
+  async function removeSkillRequirement(requirementId:string){
+    if(!supabase||!isLeader)return
+    setBusy(true);setError('');setNotice('')
+    const {error:deleteError}=await supabase.from('team_required_skills').delete().eq('id',requirementId).eq('team_id',projectId)
+    if(deleteError)setError(deleteError.message)
+    else{setNotice('Skill requirement removed.');await load()}
+    setBusy(false)
+  }
   const filteredTasks=useMemo(()=>filterProjectTasks(tasks,{
     query:taskSearch,
     priority:taskPriority,
@@ -218,12 +258,23 @@ function ProjectWorkspacePage(){
     if(!supabase||!taskDraft.title.trim())return
     setBusy(true);setError('');setNotice('')
     const wasEditing=Boolean(editingTaskId)
+    const dueDate=taskDraft.due_at?new Date(taskDraft.due_at):null
+    if(dueDate&&!Number.isFinite(dueDate.getTime())){
+      setError('Choose a valid task due date.')
+      setBusy(false)
+      return
+    }
+    if(taskDraft.owner_user_id&&!members.some(member=>member.member.user_id===taskDraft.owner_user_id)){
+      setError('Choose an active team member for this task.')
+      setBusy(false)
+      return
+    }
     const payload={
       title:taskDraft.title.trim(),
       description:taskDraft.description.trim(),
       owner_user_id:taskDraft.owner_user_id||null,
       priority:taskDraft.priority,
-      due_at:taskDraft.due_at?new Date(taskDraft.due_at).toISOString():null,
+      due_at:dueDate?dueDate.toISOString():null,
     }
     const writeError=wasEditing
       ? (await supabase.from('project_tasks').update(payload).eq('id',editingTaskId).eq('team_id',projectId)).error
@@ -290,11 +341,33 @@ function ProjectWorkspacePage(){
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     {notice?<div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
     <div className="mt-7 grid gap-5 xl:grid-cols-2">
-      <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
-        <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Team skill-gap analysis</h2></div>
-        <p className="mt-1 text-xs leading-5 text-[#65738B]">Coverage uses member skills visible to this team. Private profiles are not treated as missing skills.</p>
-        {skillGaps.length ? <div className="mt-4 space-y-3">{skillGaps.map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F9FC] p-3"><div><p className="text-sm font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#65738B]">Needs level {gap.minimumProficiency}/5 · {gap.importance}{gap.suggestedRoles.length ? ' · '+gap.suggestedRoles.join(', ') : ''}</p></div><span className={gap.covered?'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800'}>{gap.bestTeamProficiency===null?'Unknown':gap.covered?'Covered '+gap.bestTeamProficiency+'/5':'Gap '+gap.bestTeamProficiency+'/5'}</span></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No required skills have been added to this team.</p>}
-        {hiddenSkillMembers>0 ? <p className="mt-3 text-xs text-[#8995A9]">{hiddenSkillMembers} member profiles have not shared their skills; those skills are excluded from coverage.</p> : null}
+      <section className="cnx-glass-card rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="cnx-kicker">Team intelligence</p><div className="mt-1 flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Skill-gap analysis</h2></div></div>
+          <Link to="/skill-gaps" className="text-xs font-semibold text-[#555ED3] hover:underline">Open full analysis</Link>
+        </div>
+        <p className="mt-2 text-xs leading-5 text-[#65738B]">Coverage uses your own skills and skills from teammates who enabled discovery. Private or missing skills remain unknown.</p>
+        {skillGaps.length ? <div className="mt-4 space-y-3">{skillGaps.map(gap=>{
+          const requirement=requirements.find(item=>item.skill_name.trim().toLocaleLowerCase()===gap.skillName.trim().toLocaleLowerCase())
+          return <div key={gap.skillName} className="flex items-center justify-between gap-3 rounded-xl bg-white/75 p-3">
+            <div><p className="text-sm font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#65738B]">Needs level {gap.minimumProficiency}/5 · {gap.importance}{gap.suggestedRoles.length ? ' · '+gap.suggestedRoles.join(', ') : ''}</p></div>
+            <div className="flex items-center gap-2">
+              <span className={gap.covered?'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800'}>{gap.bestTeamProficiency===null?'Unknown':gap.covered?'Covered '+gap.bestTeamProficiency+'/5':'Gap '+gap.bestTeamProficiency+'/5'}</span>
+              {isLeader&&requirement?<button type="button" disabled={busy} onClick={()=>void removeSkillRequirement(requirement.id)} aria-label={'Remove '+gap.skillName+' requirement'} className="rounded-lg p-1.5 text-[#8995A9] hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50">×</button>:null}
+            </div>
+          </div>
+        })}</div> : <p className="mt-4 rounded-xl border border-dashed border-[#DCE3EF] bg-white/70 p-4 text-sm text-[#65738B]">No skill requirements yet. Add the capabilities your project needs to activate coverage.</p>}
+        {hiddenSkillMembers>0 ? <p className="mt-3 text-xs text-[#8995A9]">{hiddenSkillMembers} teammate profiles are private or unavailable; their skills are excluded and remain unknown.</p> : null}
+        {isLeader?<form onSubmit={addSkillRequirement} className="mt-5 rounded-2xl border border-[#E4E8F4] bg-white/85 p-4">
+          <p className="text-sm font-semibold text-[#172033]">Define a required skill</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Skill"><input required maxLength={80} value={requirementDraft.skill_name} onChange={event=>setRequirementDraft(current=>({...current,skill_name:event.target.value}))} placeholder="React, Python, UI/UX…" className={inputClass}/></Field>
+            <Field label="Suggested role"><input maxLength={80} value={requirementDraft.role_name} onChange={event=>setRequirementDraft(current=>({...current,role_name:event.target.value}))} placeholder="Frontend developer" className={inputClass}/></Field>
+            <Field label="Minimum proficiency"><select value={requirementDraft.min_proficiency} onChange={event=>setRequirementDraft(current=>({...current,min_proficiency:Number(event.target.value)}))} className={inputClass}>{[1,2,3,4,5].map(level=><option key={level} value={level}>{level} / 5</option>)}</select></Field>
+            <Field label="Importance"><select value={requirementDraft.importance} onChange={event=>setRequirementDraft(current=>({...current,importance:event.target.value as 'required'|'preferred'}))} className={inputClass}><option value="required">Required</option><option value="preferred">Preferred</option></select></Field>
+          </div>
+          <div className="mt-3 flex justify-end"><button disabled={busy||!requirementDraft.skill_name.trim()} className="cnx-shine-button rounded-xl bg-gradient-to-r from-[#465DE5] to-[#7563E8] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?'Saving…':'Add requirement'}</button></div>
+        </form>:<p className="mt-4 text-xs text-[#8995A9]">Only team leaders can edit skill requirements.</p>}
       </section>
       <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Join requests</h2><span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs font-semibold text-[#4263EB]">{joinRequests.length}</span></div>
