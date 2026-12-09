@@ -703,7 +703,50 @@ describe('Brabble curated API adapter', () => {
     expect(discovered.events).toHaveLength(2)
   })
 
-  it('rejects Brabble pagination when the total changes between pages', async () => {
+  it('restarts the Brabble snapshot once when its catalogue grows between pages', async () => {
+    let attempt = 0
+    const requestedOffsets: number[] = []
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+      pageSize: 1,
+      maxPages: 4,
+      maxRecords: 10,
+    }, {
+      fetchText: async () => '',
+      fetchJson: async (url: string) => {
+        const offset = Number(new URL(url).searchParams.get('offset'))
+        requestedOffsets.push(offset)
+        if (offset === 0) attempt += 1
+        const total = attempt === 1 ? (offset === 0 ? 2 : 3) : 3
+        return {
+          origin: 'store',
+          refreshedAt: new Date().toISOString(),
+          total,
+          offset,
+          listings: [{
+            ...competition,
+            id: `snapshot-${attempt}-${offset}`,
+            title: `Snapshot ${attempt} page ${offset}`,
+          }],
+        }
+      },
+    })
+
+    const discovered = await adapter.discover()
+
+    expect(requestedOffsets).toEqual([0, 1, 0, 1, 2])
+    expect(discovered.sourceHealth).toBe('healthy')
+    expect(discovered.errors).toEqual([])
+    expect(discovered.events.map((event) => event.sourceRecordId)).toEqual([
+      'snapshot-2-0',
+      'snapshot-2-1',
+      'snapshot-2-2',
+    ])
+  })
+
+  it('fails closed when Brabble pagination keeps changing after one retry', async () => {
     const adapter = new BrabbleJsonApiAdapter({
       name: 'Brabble.ai',
       baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
@@ -732,6 +775,7 @@ describe('Brabble curated API adapter', () => {
     expect(discovered.sourceHealth).toBe('degraded')
     expect(discovered.events).toHaveLength(1)
     expect(discovered.errors[0]).toContain('totalChanged=true')
+    expect(discovered.errors[0]).toContain('one snapshot retry')
   })
 
   it('does not reinterpret a contest start deadline as a registration deadline', async () => {

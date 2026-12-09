@@ -233,6 +233,20 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const seenRecordIds = new Set<string>()
     let offset = 0
     let sourceHealth: SourceAdapterResult['sourceHealth'] = 'healthy'
+    let snapshotRestarts = 0
+
+    const resetSnapshot = () => {
+      events.length = 0
+      errors.length = 0
+      expectedTotal = null
+      sourceOrigin = null
+      attribution = null
+      snapshotTimes.clear()
+      snapshotTimeMissing = false
+      seenRecordIds.clear()
+      offset = 0
+      sourceHealth = 'healthy'
+    }
 
     try {
       for (let pageNumber = 0; pageNumber < this.maxPages; pageNumber += 1) {
@@ -272,13 +286,19 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         } else {
           const totalChanged = response.total !== expectedTotal
           const originChanged = origin !== sourceOrigin
-          // Brabble's refreshedAt is page metadata, not a pagination cursor.
-          // Live responses observed in production can stamp pages independently.
-          // Require a stable catalogue total and source mode; validate offsets,
-          // complete count and unique IDs so we don't silently accept gaps/overlaps.
+          // Brabble can add new listings while a multi-page request is in flight.
+          // Offset pagination is not a stable snapshot in that case, so discard
+          // the partial pass and retry once from offset zero. A second change
+          // remains a degraded run rather than silently publishing a partial set.
           if (totalChanged || originChanged) {
+            if (snapshotRestarts < 1) {
+              snapshotRestarts += 1
+              resetSnapshot()
+              pageNumber = -1
+              continue
+            }
             errors.push(
-              `Brabble pagination changed between pages (totalChanged=${totalChanged}, originChanged=${originChanged}); the run is incomplete.`,
+              `Brabble pagination changed between pages after one snapshot retry (totalChanged=${totalChanged}, originChanged=${originChanged}); the run is incomplete.`,
             )
             sourceHealth = 'degraded'
             break
@@ -299,8 +319,19 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
         const pageIds = pageRecords
           .map((record) => asString(record.id))
           .filter((id): id is string => Boolean(id))
-        if (pageIds.length !== pageRecords.length || pageIds.some((id) => seenRecordIds.has(id))) {
-          errors.push('Brabble returned missing or duplicate record identities across pages; the run is incomplete.')
+        if (pageIds.length !== pageRecords.length) {
+          errors.push('Brabble returned records without stable identities; the run is incomplete.')
+          sourceHealth = 'degraded'
+          break
+        }
+        if (pageIds.some((id) => seenRecordIds.has(id))) {
+          if (snapshotRestarts < 1) {
+            snapshotRestarts += 1
+            resetSnapshot()
+            pageNumber = -1
+            continue
+          }
+          errors.push('Brabble returned duplicate record identities across pages after one snapshot retry; the run is incomplete.')
           sourceHealth = 'degraded'
           break
         }
