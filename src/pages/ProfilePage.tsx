@@ -488,7 +488,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function splitList(value: string): string[] {
-  const values = value.split(',').map(item => item.replace(/\\s+/g, ' ').trim()).filter(Boolean)
+  const values = value.split(',').map(item => item.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const seen = new Set<string>()
   return values.filter(item => {
     const key = item.toLocaleLowerCase()
