@@ -112,7 +112,7 @@ export function getMissingWhatsAppConfiguration(
   ) missing.push('WHATSAPP_BUSINESS_DISPLAY_NUMBER (must be E.164)')
   if (
     env.WHATSAPP_PHONE_NUMBER_ID?.trim() &&
-    !/^\\d+$/.test(env.WHATSAPP_PHONE_NUMBER_ID.trim())
+    !/^[0-9]+$/.test(env.WHATSAPP_PHONE_NUMBER_ID.trim())
   ) missing.push('WHATSAPP_PHONE_NUMBER_ID (must be numeric)')
   if (
     env.WHATSAPP_APP_SECRET?.trim() &&
@@ -124,7 +124,7 @@ export function getMissingWhatsAppConfiguration(
   ) missing.push('WHATSAPP_LINK_CODE_PEPPER (must be at least 32 characters)')
   if (
     env.WHATSAPP_API_VERSION?.trim() &&
-    !/^v\\d+\\.\\d+$/.test(env.WHATSAPP_API_VERSION.trim())
+    !/^v[0-9]+[.][0-9]+$/.test(env.WHATSAPP_API_VERSION.trim())
   ) missing.push('WHATSAPP_API_VERSION (expected format vNN.N)')
 
   return [...new Set(missing)]
