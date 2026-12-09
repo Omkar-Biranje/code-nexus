@@ -85,9 +85,14 @@ export function analyseSkillGaps(
   for (const requirement of requirements) {
     const key = normalize(requirement.skill_name)
     const existing = aggregated.get(key)
-    const best = memberSkills.flatMap(skills => skills ?? [])
+    const declaredSkills = memberSkills.flatMap(skills => skills ?? [])
+    const hasAnySharedSkillEvidence = declaredSkills.length > 0
+    // Match scoring treats an undeclared requirement as a gap once a profile
+    // has at least one declared skill. Keep it unknown only when no team skill
+    // evidence is available at all.
+    const best = declaredSkills
       .filter(skill => normalize(skill.skill_name) === key)
-      .reduce<number | null>((current, skill) => current === null ? skill.proficiency : Math.max(current, skill.proficiency), null)
+      .reduce<number | null>((current, skill) => current === null ? skill.proficiency : Math.max(current, skill.proficiency), hasAnySharedSkillEvidence ? 0 : null)
 
     if (!existing) {
       aggregated.set(key, { requirement, best })
