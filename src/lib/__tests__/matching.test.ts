@@ -64,7 +64,7 @@ describe('explainable teammate matching', () => {
     expect(result.contributingFactors).toBe(4)
   })
 
-  it('excludes unknown factors and re-normalizes the remaining weights', () => {
+  it('counts unlisted skills as coverage gaps while excluding unknown non-skill dimensions', () => {
     const candidate: MatchCandidate = {
       user_id: 'student-2',
       display_name: 'B Student',
@@ -76,7 +76,7 @@ describe('explainable teammate matching', () => {
     expect(result.factors.interestFit).toBeNull()
     expect(result.factors.availabilityFit).toBeNull()
     expect(result.factors.roleFit).toBeNull()
-    expect(result.score).toBe(100)
+    expect(result.score).toBe(40)
     expect(result.explanations.length).toBeGreaterThan(0)
     expect(result.explanations.every(line => !/\d+%/.test(line))).toBe(true)
     expect(result.contributingFactors).toBe(1)
