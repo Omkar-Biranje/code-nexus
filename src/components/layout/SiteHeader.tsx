@@ -7,10 +7,12 @@ import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
   { label: 'Home', to: '/' },
-  { label: 'Explore Hackathons', to: '/explore' },
-  { label: 'Compare Hackathons', to: '/compare' },
-  { label: 'Project Guides', to: '/project-guides' },
-  { label: 'How It Works', to: '/#how-it-works' },
+  { label: 'Explore', to: '/explore' },
+  { label: 'Compare', to: '/compare' },
+  { label: 'Teams', to: '/teams' },
+  { label: 'Skill gaps', to: '/skill-gaps' },
+  { label: 'Guides', to: '/project-guides' },
+  { label: 'How it works', to: '/#how-it-works' },
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }): string {
@@ -85,7 +87,6 @@ function SiteHeader() {
           <Bell className="h-4 w-4" aria-hidden="true" /> Notifications
           {unreadCount > 0 ? <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
         </Link>
-        <Link to="/teams" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Teams</Link>
         <button type="button" onClick={() => void signOut()} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#172033]'}>
           Sign out
         </button>
@@ -103,7 +104,7 @@ function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5EAF2]/80 bg-[#F7F9FC]/85 backdrop-blur-md">
+    <header className="cnx-header-glass sticky top-0 z-40 border-b border-[#E5EAF2]/80 bg-[#F7F9FC]/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           to="/"
@@ -111,7 +112,7 @@ function SiteHeader() {
           onClick={closeMenu}
           aria-label="CODE NEXUS home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5EAF2] bg-white text-[#4263EB] shadow-sm shadow-[#172033]/5 transition group-hover:border-[#4263EB]/30 group-hover:text-[#3556d8] motion-reduce:transition-none">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DBDFFC] bg-gradient-to-br from-white via-[#F3F1FF] to-[#E4FBFC] text-[#555FE0] shadow-[0_10px_24px_-12px_rgba(81,91,205,.48)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_28px_-12px_rgba(81,91,205,.52)] motion-reduce:transition-none">
             <Network className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">

@@ -7,7 +7,6 @@ import {
   formatDate,
   formatDateTime,
   formatMode,
-  formatVerificationStatus,
   getRegistrationStateLabel,
   isSafeExternalHttpUrl,
 } from '../../lib/hackathonFormat'
@@ -37,13 +36,13 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
       : 'Registration destination (unverified)'
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
+    <article className="cnx-glass-card cnx-card-3d flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
               <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
-              {formatVerificationStatus(hackathon.verification_status)}
+              {hackathon.verification_status === 'verified' ? 'Event details verified' : 'Event details not verified'}
             </span>
             <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
               hackathon.registration_url_verified_at
@@ -51,10 +50,10 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
                 : 'border-amber-200 bg-amber-50 text-amber-800'
             }`}>
               {hackathon.registration_url_verified_at
-                ? 'Registration destination verified'
+                ? 'Registration link verified'
                 : registrationLink
-                  ? 'Registration destination unverified'
-                  : 'Registration destination not provided'}
+                  ? 'Registration link not verified'
+                  : 'No registration link'}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
@@ -75,6 +74,9 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             </Link>
           </h3>
           <p className="mt-1 text-sm text-[#65738B]">{displayText(hackathon.organizer_name)}</p>
+          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#65738B]">
+            {hackathon.description?.trim() || 'The organiser has not provided a detailed event description yet.'}
+          </p>
         </div>
       </div>
 
@@ -112,7 +114,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
           <div>
             <dt className="font-medium text-[#172033]">Source & last checked</dt>
             <dd className="text-[#65738B]">
-              {displayText(hackathon.source_name)} · Last checked: {formatDateTime(hackathon.last_checked_at)}
+              {displayText(hackathon.source_name)}
             </dd>
           </div>
         </div>

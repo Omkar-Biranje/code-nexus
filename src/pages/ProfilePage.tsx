@@ -76,15 +76,31 @@ function ProfilePage() {
       }
       const { data: createdProfile, error: createError } = await supabase
         .from('student_profiles')
-        .insert(initialProfile)
+        .upsert(initialProfile, { onConflict: 'user_id', ignoreDuplicates: true })
         .select('*')
-        .single()
+        .maybeSingle()
       if (createError) {
         setError(createError.message)
         setLoading(false)
         return
       }
-      currentProfile = createdProfile
+
+      // A database trigger or another tab may have created this profile first.
+      if (createdProfile) {
+        currentProfile = createdProfile
+      } else {
+        const { data: concurrentProfile, error: reloadError } = await supabase
+          .from('student_profiles')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (reloadError || !concurrentProfile) {
+          setError(reloadError?.message ?? 'Your student profile could not be loaded. Please refresh and try again.')
+          setLoading(false)
+          return
+        }
+        currentProfile = concurrentProfile
+      }
     }
 
     const [skillResult, preferenceResult] = await Promise.all([
