@@ -131,19 +131,32 @@ function ProfilePage() {
     } else {
       const { data: createdPreference, error: createPreferenceError } = await supabase
         .from('notification_preferences')
-        .insert({ user_id: user.id })
+        .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
         .select('*')
-        .single()
-      if (createPreferenceError) setError(createPreferenceError.message)
-      else {
+        .maybeSingle()
+      if (createPreferenceError) {
+        setError(createPreferenceError.message)
+      } else if (createdPreference) {
         setNotificationPreference(createdPreference)
         setWhatsappPhone(createdPreference.whatsapp_phone ?? '')
+      } else {
+        const { data: concurrentPreference, error: reloadPreferenceError } = await supabase
+          .from('notification_preferences')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (reloadPreferenceError || !concurrentPreference) {
+          setError(reloadPreferenceError?.message ?? 'Your notification preferences could not be loaded. Please refresh and try again.')
+        } else {
+          setNotificationPreference(concurrentPreference)
+          setWhatsappPhone(concurrentPreference.whatsapp_phone ?? '')
+        }
       }
     }
 
     setProfile(currentProfile)
-    setInterestsInput(currentProfile.interests.join(', '))
-    setPreferredRolesInput(currentProfile.preferred_roles.join(', '))
+    setInterestsInput(Array.isArray(currentProfile.interests) ? currentProfile.interests.join(', ') : '')
+    setPreferredRolesInput(Array.isArray(currentProfile.preferred_roles) ? currentProfile.preferred_roles.join(', ') : '')
     setAvailabilityInput(availabilitySlots(currentProfile.availability).join(', '))
     setLoading(false)
   }, [supabase])
@@ -173,38 +186,52 @@ function ProfilePage() {
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || !profile || !userId) return
+
+    const displayName = profile.display_name.trim()
+    if (!displayName) {
+      setError('Enter your display name before saving.')
+      return
+    }
+
     setSaving(true)
     setError('')
     setNotice('')
     const interests = splitList(interestsInput)
     const preferredRoles = splitList(preferredRolesInput)
     const availability = { slots: splitList(availabilityInput) }
-    const { error: saveError } = await supabase
-      .from('student_profiles')
-      .update({
-        display_name: profile.display_name.trim(),
-        college: profile.college?.trim() || null,
-        branch: profile.branch?.trim() || null,
-        semester: profile.semester,
-        country: profile.country?.trim() || null,
-        timezone: profile.timezone?.trim() || null,
-        bio: profile.bio?.trim() || null,
-        interests,
-        preferred_roles: preferredRoles,
-        availability,
-        experience_level: profile.experience_level,
-        discoverable: profile.discoverable,
-        github_url: profile.github_url?.trim() || null,
-        linkedin_url: profile.linkedin_url?.trim() || null,
-      })
-      .eq('user_id', userId)
 
-    if (saveError) setError(saveError.message)
-    else {
-      setProfile(current => current ? { ...current, interests, preferred_roles: preferredRoles, availability } : current)
-      setNotice('Profile saved. Your visibility preference has been updated.')
+    try {
+      const { error: saveError } = await supabase
+        .from('student_profiles')
+        .update({
+          display_name: displayName,
+          college: profile.college?.trim() || null,
+          branch: profile.branch?.trim() || null,
+          semester: profile.semester,
+          country: profile.country?.trim() || null,
+          timezone: profile.timezone?.trim() || null,
+          bio: profile.bio?.trim() || null,
+          interests,
+          preferred_roles: preferredRoles,
+          availability,
+          experience_level: profile.experience_level,
+          discoverable: profile.discoverable,
+          github_url: profile.github_url?.trim() || null,
+          linkedin_url: profile.linkedin_url?.trim() || null,
+        })
+        .eq('user_id', userId)
+
+      if (saveError) {
+        setError(saveError.message)
+      } else {
+        setProfile(current => current ? { ...current, display_name: displayName, interests, preferred_roles: preferredRoles, availability } : current)
+        setNotice('Profile saved. Your visibility preference has been updated.')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your profile could not be saved. Please try again.')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   function updateProfile<K extends keyof StudentProfile>(key: K, value: StudentProfile[K]) {
@@ -388,8 +415,8 @@ function ProfilePage() {
               <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
               <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={interestsInput} onChange={e => setInterestsInput(e.target.value)} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={preferredRolesInput} onChange={e => setPreferredRolesInput(e.target.value)} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={interestsInput} onChange={e => setInterestsInput(e.target.value)} placeholder="AI, web development, healthcare" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Type naturally—the commas are kept while you edit and parsed only when you save.</p></div>
+              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={preferredRolesInput} onChange={e => setPreferredRolesInput(e.target.value)} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Commas separate roles on save; they are never removed while typing.</p></div>
               <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilityInput} onChange={e => setAvailabilityInput(e.target.value)} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
             </div>
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
@@ -461,7 +488,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function splitList(value: string): string[] {
-  return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))].slice(0, 20)
+  const values = value.split(',').map(item => item.replace(/\\s+/g, ' ').trim()).filter(Boolean)
+  const seen = new Set<string>()
+  return values.filter(item => {
+    const key = item.toLocaleLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, 20)
 }
 
 function availabilitySlots(value: StudentProfile['availability']): string[] {
