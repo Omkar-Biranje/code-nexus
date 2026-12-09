@@ -175,3 +175,54 @@ main input:focus, main textarea:focus, main select:focus {
   .cnx-card-3d, .cnx-card-3d::before { transition: none; }
   .cnx-card-3d:hover { transform: none; }
 }
+
+
+/* Cursor motion stays subtle and is disabled for touch and reduced-motion users. */
+.cnx-cursor-ring,
+.cnx-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0);
+  transition: opacity 160ms ease, width 180ms ease, height 180ms ease, border-color 180ms ease, background-color 180ms ease;
+  will-change: transform;
+}
+.cnx-cursor-ring {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(81, 91, 218, .56);
+  border-radius: 999px;
+  background: rgba(109, 113, 241, .045);
+  box-shadow: 0 0 0 6px rgba(102, 111, 226, .045);
+  transition: opacity 160ms ease, width 220ms cubic-bezier(.2,.75,.25,1), height 220ms cubic-bezier(.2,.75,.25,1), border-color 180ms ease, background-color 180ms ease, transform 120ms ease-out;
+}
+.cnx-cursor-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #555fe0;
+}
+.cnx-cursor-visible { opacity: 1; }
+.cnx-cursor-ring.cnx-cursor-interactive {
+  width: 54px;
+  height: 54px;
+  border-color: rgba(58, 178, 198, .78);
+  background: rgba(58, 178, 198, .08);
+  box-shadow: 0 0 0 8px rgba(58, 178, 198, .055);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html.cnx-custom-cursor,
+  html.cnx-custom-cursor a,
+  html.cnx-custom-cursor button,
+  html.cnx-custom-cursor [role="button"] { cursor: none !important; }
+  html.cnx-custom-cursor input,
+  html.cnx-custom-cursor textarea { cursor: text !important; }
+  html.cnx-custom-cursor select { cursor: pointer !important; }
+}
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cnx-cursor-ring, .cnx-cursor-dot { display: none !important; }
+}
