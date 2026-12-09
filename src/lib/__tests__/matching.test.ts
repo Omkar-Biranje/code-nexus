@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyseSkillGaps, matchCandidates, type MatchCandidate, type TeamSkillRequirement } from '../matching'
+import { analyseSkillGaps, filterSkillsVisibleToViewer, matchCandidates, type MatchCandidate, type TeamSkillRequirement } from '../matching'
 
 const requirements: TeamSkillRequirement[] = [
   { skill_name: 'React', min_proficiency: 3, importance: 'required', role_name: 'Frontend developer' },
@@ -123,8 +123,6 @@ describe('explainable teammate matching', () => {
   })
 })
 
-
-import { filterSkillsVisibleToViewer } from '../matching'
 
 describe('skill visibility boundary', () => {
   it('includes the viewer and explicitly discoverable teammates, but not private or missing-profile members', () => {
