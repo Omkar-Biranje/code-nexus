@@ -25,6 +25,30 @@ describe('skill gap analysis', () => {
     expect(result.every(item => item.bestTeamProficiency === null && !item.covered)).toBe(true)
   })
 
+
+  it('marks an undeclared requirement as a zero-level gap once the team has shared skill evidence', () => {
+    const result = analyseSkillGaps(
+      [{ skill_name: 'Python', min_proficiency: 2, importance: 'required' }],
+      [[{ skill_name: 'React', proficiency: 3 }], []],
+    )
+    expect(result[0]).toMatchObject({
+      skillName: 'Python',
+      bestTeamProficiency: 0,
+      covered: false,
+    })
+  })
+
+  it('keeps coverage unknown when no teammate has shared any skill evidence', () => {
+    const result = analyseSkillGaps(
+      [{ skill_name: 'Python', min_proficiency: 2, importance: 'required' }],
+      [[], []],
+    )
+    expect(result[0]).toMatchObject({
+      bestTeamProficiency: null,
+      covered: false,
+    })
+  })
+
   it('merges duplicate skill requirements and preserves all suggested roles', () => {
     const result = analyseSkillGaps([
       ...requirements,

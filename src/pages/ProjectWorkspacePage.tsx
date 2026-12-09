@@ -210,12 +210,13 @@ function ProjectWorkspacePage(){
       priority:taskDraft.priority,
       due_at:taskDraft.due_at?new Date(taskDraft.due_at).toISOString():null,
     }
-    const writeError=wasEditing
-      ? (await supabase.from('project_tasks').update(payload).eq('id',editingTaskId).eq('team_id',projectId)).error
-      : (await supabase.from('project_tasks').insert({
+    const writeResult=wasEditing
+      ? await supabase.from('project_tasks').update(payload).eq('id',editingTaskId).eq('team_id',projectId).select('id').maybeSingle()
+      : await supabase.from('project_tasks').insert({
           ...payload,team_id:projectId,created_by:userId,position:tasks.length,
-        })).error
-    if(writeError)setError(writeError.message)
+        }).select('id').single()
+    if(writeResult.error)setError(writeResult.error.message)
+    else if(!writeResult.data)setError('Task was not saved. Refresh the workspace and check your team access before trying again.')
     else{
       setCreateOpen(false)
       setEditingTaskId('')
@@ -242,8 +243,10 @@ function ProjectWorkspacePage(){
   async function updateTask(taskId:string,patch:Partial<Task>){
     if(!supabase)return
     setBusy(true);setError('')
-    const {error:updateError}=await supabase.from('project_tasks').update(patch).eq('id',taskId).eq('team_id',projectId)
+    const {data:updatedTask,error:updateError}=await supabase.from('project_tasks').update(patch)
+      .eq('id',taskId).eq('team_id',projectId).select('id').maybeSingle()
     if(updateError)setError(updateError.message)
+    else if(!updatedTask)setError('Task was not updated. It may have been removed or your team access may have changed.')
     else await load()
     setBusy(false)
   }
@@ -266,16 +269,16 @@ function ProjectWorkspacePage(){
 
   if(!team)return null
 
-  return <section className="mx-auto max-w-7xl px-4 py-9 sm:px-6 lg:px-8">
+  return <section className="cnx-page-shell mx-auto max-w-7xl px-4 py-9 sm:px-6 lg:px-8">
     <Link to="/teams" className="inline-flex items-center gap-2 text-sm font-semibold text-[#65738B] hover:text-[#4263EB]"><ArrowLeft className="h-4 w-4"/> Back to teams</Link>
-    <div className="mt-6 flex flex-wrap items-start justify-between gap-5">
+    <div className="cnx-hero-panel mt-6 p-6 sm:p-8 flex flex-wrap items-start justify-between gap-5">
       <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Collaborative workspace</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">{team.name}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#65738B]">{team.description||team.goal||'Plan tasks, assign owners and build together.'}</p></div>
       <div className="flex items-center gap-3"><span className={connection==='live'?'rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800'}>{connection==='live'?'Live updates connected':connection==='fallback'?'Realtime reconnecting':'Connecting…'}</span><div className="flex flex-wrap gap-2">{isLeader?<button onClick={()=>setTeamSettingsOpen(true)} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Team settings</button>:<button disabled={busy} onClick={()=>void leaveTeam()} className="rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm font-semibold text-[#344158]">Leave team</button>}<button onClick={()=>{setEditingTaskId('');setTaskDraft(blankTask);setCreateOpen(true)}} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-sm font-semibold text-white"><Plus className="h-4 w-4"/> Add task</button></div></div>
     </div>
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     {notice?<div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
     <div className="mt-7 grid gap-5 xl:grid-cols-2">
-      <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+      <section className="cnx-card-3d rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Team skill-gap analysis</h2></div>
         <p className="mt-1 text-xs leading-5 text-[#65738B]">Coverage uses member skills visible to this team. Private profiles are not treated as missing skills.</p>
         {skillGaps.length ? <div className="mt-4 space-y-3">{skillGaps.map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F9FC] p-3"><div><p className="text-sm font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#65738B]">Needs level {gap.minimumProficiency}/5 · {gap.importance}{gap.suggestedRoles.length ? ' · '+gap.suggestedRoles.join(', ') : ''}</p></div><span className={gap.covered?'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800'}>{gap.bestTeamProficiency===null?'Unknown':gap.covered?'Covered '+gap.bestTeamProficiency+'/5':'Gap '+gap.bestTeamProficiency+'/5'}</span></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No required skills have been added to this team.</p>}

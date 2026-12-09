@@ -54,8 +54,10 @@ function ProfilePage() {
     const user = authData.user
     setUserId(user.id)
     setEmail(user.email ?? '')
-    const metadata = user.user_metadata as Record<string, unknown>
-    const fallbackName = typeof metadata.full_name === 'string' ? metadata.full_name : (user.email?.split('@')[0] ?? 'Student')
+    const metadata = (user.user_metadata ?? {}) as Record<string, unknown>
+    const metadataName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : ''
+    const emailName = user.email?.split('@')[0]?.trim() ?? ''
+    const fallbackName = (metadataName.length >= 2 ? metadataName : emailName.length >= 2 ? emailName : 'Student').slice(0, 100)
 
     const { data: existingProfile, error: profileError } = await supabase
       .from('student_profiles')
@@ -131,19 +133,32 @@ function ProfilePage() {
     } else {
       const { data: createdPreference, error: createPreferenceError } = await supabase
         .from('notification_preferences')
-        .insert({ user_id: user.id })
+        .upsert({ user_id: user.id }, { onConflict: 'user_id', ignoreDuplicates: true })
         .select('*')
-        .single()
-      if (createPreferenceError) setError(createPreferenceError.message)
-      else {
+        .maybeSingle()
+      if (createPreferenceError) {
+        setError(createPreferenceError.message)
+      } else if (createdPreference) {
         setNotificationPreference(createdPreference)
         setWhatsappPhone(createdPreference.whatsapp_phone ?? '')
+      } else {
+        // The auth trigger or another browser tab may have inserted the row first.
+        const { data: concurrentPreference, error: reloadPreferenceError } = await supabase
+          .from('notification_preferences')
+          .select('*')
+          .eq('user_id', user.id)
+          .maybeSingle()
+        if (reloadPreferenceError || !concurrentPreference) setError(reloadPreferenceError?.message ?? 'Notification settings could not be loaded. Refresh and try again.')
+        else {
+          setNotificationPreference(concurrentPreference)
+          setWhatsappPhone(concurrentPreference.whatsapp_phone ?? '')
+        }
       }
     }
 
     setProfile(currentProfile)
-    setInterestsInput(currentProfile.interests.join(', '))
-    setPreferredRolesInput(currentProfile.preferred_roles.join(', '))
+    setInterestsInput((currentProfile.interests ?? []).filter(Boolean).join(', '))
+    setPreferredRolesInput((currentProfile.preferred_roles ?? []).filter(Boolean).join(', '))
     setAvailabilityInput(availabilitySlots(currentProfile.availability).join(', '))
     setLoading(false)
   }, [supabase])
@@ -176,13 +191,19 @@ function ProfilePage() {
     setSaving(true)
     setError('')
     setNotice('')
+    const displayName = profile.display_name.trim()
+    if (displayName.length < 2) {
+      setError('Display name must contain at least two non-space characters.')
+      setSaving(false)
+      return
+    }
     const interests = splitList(interestsInput)
     const preferredRoles = splitList(preferredRolesInput)
     const availability = { slots: splitList(availabilityInput) }
-    const { error: saveError } = await supabase
+    const { data: savedProfile, error: saveError } = await supabase
       .from('student_profiles')
       .update({
-        display_name: profile.display_name.trim(),
+        display_name: displayName,
         college: profile.college?.trim() || null,
         branch: profile.branch?.trim() || null,
         semester: profile.semester,
@@ -198,10 +219,13 @@ function ProfilePage() {
         linkedin_url: profile.linkedin_url?.trim() || null,
       })
       .eq('user_id', userId)
+      .select('user_id')
+      .maybeSingle()
 
     if (saveError) setError(saveError.message)
+    else if (!savedProfile) setError('No profile row was updated. Refresh the page and check your profile access before saving again.')
     else {
-      setProfile(current => current ? { ...current, interests, preferred_roles: preferredRoles, availability } : current)
+      setProfile(current => current ? { ...current, display_name: displayName, interests, preferred_roles: preferredRoles, availability } : current)
       setNotice('Profile saved. Your visibility preference has been updated.')
     }
     setSaving(false)
@@ -242,8 +266,15 @@ function ProfilePage() {
     if (!supabase) return
     setSaving(true)
     setError('')
-    const { error: removeError } = await supabase.from('student_skills').delete().eq('id', skillId)
+    const { data: removedSkill, error: removeError } = await supabase
+      .from('student_skills')
+      .delete()
+      .eq('id', skillId)
+      .eq('user_id', userId)
+      .select('id')
+      .maybeSingle()
     if (removeError) setError(removeError.message)
+    else if (!removedSkill) setError('That skill was not removed. Refresh the profile and try again.')
     else setSkills(current => current.filter(skill => skill.id !== skillId))
     setSaving(false)
   }
@@ -346,10 +377,10 @@ function ProfilePage() {
   if (!profile) return null
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <section className="cnx-page-shell mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="grid gap-8 lg:grid-cols-[0.7fr_1.3fr]">
         <aside className="space-y-5">
-          <div className="rounded-3xl bg-[#172033] p-7 text-white shadow-xl shadow-[#172033]/10">
+          <div className="cnx-card-3d rounded-3xl bg-gradient-to-br from-[#172033] via-[#202C49] to-[#343A78] p-7 text-white shadow-xl shadow-[#172033]/10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10"><UserRound className="h-6 w-6" /></div>
             <p className="mt-7 text-xs font-semibold uppercase tracking-[0.18em] text-[#AFC0FF]">Your student profile</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">{profile.display_name}</h1>
@@ -358,7 +389,7 @@ function ProfilePage() {
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#AFC0FF] transition-all" style={{ width: `${completeness}%` }} /></div>
             <p className="mt-5 text-xs leading-5 text-white/60">A more complete profile gives the matching engine better evidence. Completeness is not a match score.</p>
           </div>
-          <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6">
+          <div className="cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6">
             <div className="flex items-center gap-2 font-semibold text-[#172033]"><Sparkles className="h-4 w-4 text-[#4263EB]" /> Why complete this?</div>
             <p className="mt-3 text-sm leading-6 text-[#65738B]">Your skills, interests, role preferences and availability help explain teammate fit and highlight a team's missing skills. You control whether other students can discover your profile.</p>
             <Link to="/teams" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">Explore teams <ArrowRight className="h-4 w-4" /></Link>
@@ -375,7 +406,7 @@ function ProfilePage() {
           {error ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div> : null}
           {notice ? <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline h-4 w-4" />{notice}</div> : null}
 
-          <form onSubmit={saveProfile} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
+          <form onSubmit={saveProfile} className="cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center gap-2 text-lg font-semibold"><GraduationCap className="h-5 w-5 text-[#4263EB]" /> Academic and personal details</div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <Field label="Display name"><input required maxLength={100} value={profile.display_name} onChange={e => updateProfile('display_name', e.target.value)} className={inputClass} /></Field>
@@ -396,10 +427,10 @@ function ProfilePage() {
             <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
           </form>
 
-          <section className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
+          <section className="cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-8">
             <div className="flex items-center justify-between gap-4"><div><div className="flex items-center gap-2 text-lg font-semibold"><Sparkles className="h-5 w-5 text-[#4263EB]" /> Skills and experience</div><p className="mt-1 text-sm text-[#65738B]">Rate yourself from 1 (learning) to 5 (confident). Include evidence when possible.</p></div><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{skills.length} skills</span></div>
             <div className="mt-5 space-y-3">
-              {skills.length ? skills.map(skill => <div key={skill.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5EAF2] p-4"><div><p className="font-semibold text-[#172033]">{skill.skill_name}</p><p className="mt-1 text-xs text-[#65738B]">Proficiency {skill.proficiency}/5{skill.evidence_note ? ` • ${skill.evidence_note}` : ' • Self-reported'}</p></div><button disabled={saving} aria-label={`Remove ${skill.skill_name}`} onClick={() => void removeSkill(skill.id)} className="rounded-lg p-2 text-[#8995A9] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button></div>) : <div className="rounded-2xl border border-dashed border-[#DCE3EF] p-5 text-sm text-[#65738B]">No skills added yet. Add your current skills—even beginner-level ones count.</div>}
+              {skills.length ? skills.map(skill => <div key={skill.id} className="cnx-card-3d flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5EAF2] p-4"><div><p className="font-semibold text-[#172033]">{skill.skill_name}</p><p className="mt-1 text-xs text-[#65738B]">Proficiency {skill.proficiency}/5{skill.evidence_note ? ` • ${skill.evidence_note}` : ' • Self-reported'}</p></div><button disabled={saving} aria-label={`Remove ${skill.skill_name}`} onClick={() => void removeSkill(skill.id)} className="rounded-lg p-2 text-[#8995A9] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button></div>) : <div className="rounded-2xl border border-dashed border-[#DCE3EF] p-5 text-sm text-[#65738B]">No skills added yet. Add your current skills—even beginner-level ones count.</div>}
             </div>
             <form onSubmit={addSkill} className="mt-5 grid gap-3 rounded-2xl bg-[#F7F9FC] p-4 sm:grid-cols-[1fr_140px]">
               <Field label="Skill name"><input required maxLength={80} value={draft.skill_name} onChange={e => setDraft(current => ({ ...current, skill_name: e.target.value }))} placeholder="e.g. C programming" className={inputClass} /></Field>
