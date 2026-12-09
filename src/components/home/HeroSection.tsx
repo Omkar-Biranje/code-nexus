@@ -10,9 +10,9 @@ function HeroSection() {
   const animate = shouldReduceMotion ? {} : { opacity: 1, y: 0 }
 
   return (
-    <section className="relative overflow-hidden border-b border-[#E5EAF2] bg-[#F7F9FC]">
+    <section className="relative overflow-hidden border-b border-[#E5EAF2] bg-[#F7F9FC] cnx-hero-scene">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,_rgba(66,99,235,0.12),_transparent_60%)]" aria-hidden="true" />
-      <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:px-8 lg:py-24">
+      <div className="cnx-hero-panel mx-auto grid w-full max-w-7xl gap-12 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16 lg:px-10 lg:py-20">
         <motion.div
           initial={initial}
           animate={animate}
