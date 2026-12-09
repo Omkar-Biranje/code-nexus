@@ -38,10 +38,20 @@ Deno.serve(async (request: Request) => {
   const templateLanguageOverride = Deno.env.get('WHATSAPP_TEMPLATE_LANGUAGE')
 
   if (!supabaseUrl || !serviceRoleKey) return new Response('Server configuration is incomplete', { status: 500 })
-  if (!accessToken || !phoneNumberId || !/^v\d+\.\d+$/.test(apiVersion)) {
+  const missingConfiguration = [
+    ...(!accessToken ? ['WHATSAPP_ACCESS_TOKEN'] : []),
+    ...(!phoneNumberId ? ['WHATSAPP_PHONE_NUMBER_ID'] : []),
+    ...(!/^v\\d+\\.\\d+$/.test(apiVersion) ? ['WHATSAPP_API_VERSION'] : []),
+  ]
+  if (missingConfiguration.length > 0) {
     // Keep the scheduled worker healthy while Meta onboarding is pending.
-    // No rows are claimed and no message is sent until provider secrets exist.
-    return Response.json({ ok: true, paused: true, reason: 'whatsapp_provider_not_configured' })
+    // No rows are claimed and no message is sent until provider credentials exist.
+    return Response.json({
+      ok: true,
+      paused: true,
+      reason: 'whatsapp_provider_not_configured',
+      missingConfiguration,
+    })
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
