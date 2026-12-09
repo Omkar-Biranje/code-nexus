@@ -391,6 +391,8 @@ export function toHackathonInsert(
     registration_host_type: event.registrationHostType ?? 'unknown',
     registration_host_name: event.registrationHostName,
     registration_url_verified_at: null,
+    // The database persists this as NOT NULL; set it explicitly because jsonb_populate_record supplies NULL for omitted keys.
+    registration_waitlist_enabled: false,
     is_cancelled: event.cancelled,
     source_record_id: event.sourceRecordId,
     mode: event.mode,

@@ -5,6 +5,7 @@ import {
   normalizeWhatsAppPhone,
   readJsonBody,
   hmacSha256Hex,
+  getWhatsAppLinkConfigurationIssues,
 } from '../_shared/whatsapp.ts'
 
 Deno.serve(async (request: Request) => {
@@ -79,8 +80,22 @@ Deno.serve(async (request: Request) => {
   }
 
   const pepper = Deno.env.get('WHATSAPP_LINK_CODE_PEPPER')
-  if (!pepper || pepper.length < 32) {
-    return jsonResponse(request, allowedOrigins, { error: 'WhatsApp phone linking is not configured on this staging project yet' }, 503)
+  const missingConfiguration = getWhatsAppLinkConfigurationIssues({
+    businessDisplayNumber: Deno.env.get('WHATSAPP_BUSINESS_DISPLAY_NUMBER'),
+    phoneNumberId: Deno.env.get('WHATSAPP_PHONE_NUMBER_ID'),
+    accessToken: Deno.env.get('WHATSAPP_ACCESS_TOKEN'),
+    appSecret: Deno.env.get('WHATSAPP_APP_SECRET'),
+    verifyToken: Deno.env.get('WHATSAPP_VERIFY_TOKEN'),
+    linkCodePepper: pepper,
+    apiVersion: Deno.env.get('WHATSAPP_API_VERSION'),
+  })
+  if (missingConfiguration.length > 0) {
+    return jsonResponse(request, allowedOrigins, {
+      ok: false,
+      setupRequired: true,
+      missingConfiguration,
+      error: `WhatsApp setup is incomplete. No linking code was created. Missing: ${missingConfiguration.join(', ')}.`,
+    }, 503)
   }
 
   const { data: current, error: currentError } = await admin.from('notification_preferences')

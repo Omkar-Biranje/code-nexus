@@ -412,6 +412,23 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     expect(deps.discoveredStatuses).toContain('error')
   })
 
+  it('reports a safe SQLSTATE when a database constraint rejects a record', async () => {
+    const base = dependencies()
+    const deps: PipelineDependencies = {
+      ...base,
+      createHackathon: async () => { throw Object.assign(new Error('private database detail'), { code: '23502' }) },
+    }
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: adapter([rawEvent('Constraint Failure', 'constraint-1', 'https://events.example.com/constraint')]),
+      deps,
+    })
+
+    expect(result.failed).toBe(1)
+    expect(result.errors).toContain('Record processing failed (database error 23502).')
+    expect(result.errors.some((message) => message.includes('private database detail'))).toBe(false)
+  })
+
   it('records database lookup failures instead of reporting the fetched items as successful', async () => {
     const deps = dependencies({ failList: true })
     const result = await runSourceIngestion({
