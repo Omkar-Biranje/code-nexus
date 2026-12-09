@@ -306,35 +306,128 @@ function ProjectWorkspacePage(){
       <Stat label="Team members" value={String(members.length)} detail={`${team.max_members} maximum seats`}/>
       <Stat label="Overdue tasks" value={String(overdue)} detail="Open tasks past their due date"/>
     </div>
-    <div className="mt-7 grid gap-7 xl:grid-cols-[1fr_300px]">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {columns.map(column=><section key={column.status} className="min-w-0 rounded-2xl bg-[#F0F3F8] p-3">
-          <div className="flex items-center justify-between px-1 py-2"><h2 className="text-sm font-semibold text-[#344158]">{column.label}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs text-[#65738B]">{tasks.filter(t=>t.status===column.status).length}</span></div>
-          <div className="mt-2 space-y-3">{tasks.filter(task=>task.status===column.status).map(task=><article key={task.id} className={selectedTask===task.id?'rounded-xl border border-[#4263EB] bg-white p-4 shadow-sm':'rounded-xl border border-[#E0E6EF] bg-white p-4 shadow-sm'}>
-            <button className="block w-full text-left" onClick={()=>setSelectedTask(task.id)}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
-            <div className="mt-3 space-y-2 text-xs text-[#65738B]"><div><UserRound className="mr-1 inline h-3.5 w-3.5"/>{members.find(m=>m.member.user_id===task.owner_user_id)?.profile?.display_name??(task.owner_user_id?'Member':'Unassigned')}</div>{task.due_at?<div><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>{new Date(task.due_at).toLocaleDateString()}</div>:null}</div>
-            <label className="mt-3 block"><span className="sr-only">Task status</span><select disabled={busy} value={task.status} onChange={e=>void updateTask(task.id,{status:e.target.value as Status})} className="w-full rounded-lg border border-[#E5EAF2] bg-[#FAFBFD] px-2 py-2 text-xs"><option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></label>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={()=>{
-                  setEditingTaskId(task.id)
-                  setTaskDraft({
-                    title:task.title,
-                    description:task.description??'',
-                    owner_user_id:task.owner_user_id??'',
-                    priority:task.priority as Priority,
-                    due_at:toLocalDateTimeInput(task.due_at),
-                  })
-                  setCreateOpen(true)
-                }}
-                className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#47556B] disabled:opacity-50"
-              >Edit</button>
-              {isLeader||task.created_by===userId?<button type="button" disabled={busy} onClick={()=>void deleteTask(task.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button>:null}
+    <div className="mt-7 grid gap-7 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0">
+        <section className="cnx-glass-card cnx-card-3d rounded-3xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="cnx-kicker">Execution board</p>
+              <h2 className="mt-1 text-xl font-semibold text-[#172033]">Task manager</h2>
+              <p className="mt-1 text-xs text-[#65738B]">{tasks.length} live tasks · changes sync with your team</p>
             </div>
-          </article>)}</div>
-        </section>)}
+            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {connection==='live'?'Live board':connection==='fallback'?'Sync reconnecting':'Connecting'}
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <label className="block xl:col-span-2">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[#65738B]">Search tasks</span>
+              <span className="relative block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]" />
+                <input value={taskSearch} onChange={event=>setTaskSearch(event.target.value)} placeholder="Title or description…" className="w-full rounded-xl border border-[#DCE3EF] bg-white/90 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-[#6672E8] focus:ring-4 focus:ring-[#6672E8]/10" />
+              </span>
+            </label>
+            <Field label="View">
+              <select value={taskScope} onChange={event=>setTaskScope(event.target.value as 'team'|'mine')} className={inputClass}>
+                <option value="team">All team tasks</option>
+                <option value="mine">Assigned to me</option>
+              </select>
+            </Field>
+            <Field label="Priority">
+              <select value={taskPriority} onChange={event=>setTaskPriority(event.target.value as 'all'|Priority)} className={inputClass}>
+                <option value="all">All priorities</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </Field>
+            <Field label="Assignee">
+              <select value={assigneeFilter} onChange={event=>setAssigneeFilter(event.target.value)} className={inputClass}>
+                <option value="all">Anyone</option>
+                <option value="unassigned">Unassigned</option>
+                {members.map(({member,profile})=><option key={member.user_id} value={member.user_id}>{profile?.display_name??'Team member'}</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E5EAF2] pt-3">
+            <div className="flex items-center gap-2 text-xs text-[#65738B]">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <label className="flex items-center gap-2">Sort
+                <select value={taskSort} onChange={event=>setTaskSort(event.target.value as 'due'|'priority'|'newest')} className="rounded-lg border border-[#DCE3EF] bg-white px-2 py-1.5 text-xs font-semibold text-[#344158]">
+                  <option value="due">Due date</option>
+                  <option value="priority">Priority</option>
+                  <option value="newest">Recently created</option>
+                </select>
+              </label>
+              <span className="hidden sm:inline">{filteredTasks.length} of {tasks.length} shown</span>
+            </div>
+            {hasActiveTaskFilters?<button type="button" onClick={()=>{setTaskSearch('');setTaskPriority('all');setAssigneeFilter('all');setTaskScope('team');setTaskSort('due')}} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#5A64C9] hover:bg-[#EEF0FF]">
+              <X className="h-3.5 w-3.5" /> Clear filters
+            </button>:<span className="text-xs text-[#8995A9]">No filters applied</span>}
+          </div>
+        </section>
+
+        {tasks.length===0 ? (
+          <section className="cnx-depth-panel mt-4 rounded-3xl p-8 text-center sm:p-10">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EDEBFF] to-[#DFF9FB] text-[#625EE0] shadow-inner"><CalendarClock className="h-7 w-7" /></div>
+            <h2 className="mt-4 text-xl font-semibold text-[#172033]">Your workspace is ready for its first task</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#65738B]">Create a real task, assign a teammate, set a due date and track progress here. Nothing is pre-filled with demo tasks.</p>
+            <button type="button" onClick={()=>{setEditingTaskId('');setTaskDraft(blankTask);setCreateOpen(true)}} className="cnx-shine-button mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#465DE5] to-[#7563E8] px-5 py-3 text-sm font-semibold text-white">
+              <Plus className="h-4 w-4" /> Create your first task
+            </button>
+          </section>
+        ) : filteredTasks.length===0 ? (
+          <section className="mt-4 rounded-3xl border border-dashed border-[#CDD6E7] bg-white/80 p-8 text-center">
+            <Search className="mx-auto h-7 w-7 text-[#8995A9]" />
+            <h2 className="mt-3 text-lg font-semibold text-[#172033]">No tasks match these filters</h2>
+            <p className="mt-1 text-sm text-[#65738B]">Try a broader search or clear the active filters.</p>
+            <button type="button" onClick={()=>{setTaskSearch('');setTaskPriority('all');setAssigneeFilter('all');setTaskScope('team');setTaskSort('due')}} className="mt-4 rounded-xl border border-[#DCE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#47556B]">Reset filters</button>
+          </section>
+        ) : (
+          <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+            {columns.map(column=>{
+              const columnTasks=filteredTasks.filter(task=>task.status===column.status)
+              return <section key={column.status} className="min-w-0 rounded-2xl border border-[#DFE5F0] bg-white/65 p-3 shadow-[0_18px_40px_-34px_rgba(37,50,110,.42)]">
+                <div className="flex items-center justify-between px-1 py-2">
+                  <h3 className="text-sm font-semibold text-[#344158]">{column.label}</h3>
+                  <span className="rounded-full border border-[#E5EAF2] bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-[#65738B]">{columnTasks.length}</span>
+                </div>
+                <div className="mt-2 min-h-24 space-y-3">
+                  {columnTasks.length ? columnTasks.map(task=>{
+                    const isOverdue=Boolean(task.due_at&&task.status!=='done'&&new Date(task.due_at).getTime()<now.getTime())
+                    return <article key={task.id} className={(selectedTask===task.id?'cnx-card-3d rounded-xl border border-[#8995F2] bg-white p-4 shadow-[0_16px_34px_-24px_rgba(66,99,235,.45)]':'cnx-card-3d rounded-xl border border-[#E0E6EF] bg-white p-4 shadow-sm')}>
+                      <button className="block w-full text-left" onClick={()=>setSelectedTask(task.id)} aria-pressed={selectedTask===task.id}>
+                        <span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span>
+                        <h4 className="mt-3 text-sm font-semibold leading-5 text-[#172033]">{task.title}</h4>
+                        {task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}
+                      </button>
+                      <div className="mt-3 space-y-2 text-xs text-[#65738B]">
+                        <div><UserRound className="mr-1 inline h-3.5 w-3.5" />{members.find(member=>member.member.user_id===task.owner_user_id)?.profile?.display_name??(task.owner_user_id?'Team member':'Unassigned')}</div>
+                        {task.due_at?<div className={isOverdue?'font-semibold text-rose-700':'text-[#65738B]'}><CalendarDays className="mr-1 inline h-3.5 w-3.5" />{isOverdue?'Overdue · ':'Due '}{new Date(task.due_at).toLocaleDateString()}</div>:<div className="text-[#8995A9]">No due date</div>}
+                      </div>
+                      <label className="mt-3 block">
+                        <span className="sr-only">Task status</span>
+                        <select disabled={busy} value={task.status} onChange={event=>void updateTask(task.id,{status:event.target.value as Status})} className="w-full rounded-lg border border-[#E5EAF2] bg-[#FAFBFD] px-2 py-2 text-xs font-medium text-[#344158]">
+                          <option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option>
+                        </select>
+                      </label>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <button type="button" disabled={busy} onClick={()=>{
+                          setEditingTaskId(task.id)
+                          setTaskDraft({title:task.title,description:task.description??'',owner_user_id:task.owner_user_id??'',priority:task.priority as Priority,due_at:toLocalDateTimeInput(task.due_at)})
+                          setCreateOpen(true)
+                        }} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#47556B] disabled:opacity-50">Edit</button>
+                        {isLeader||task.created_by===userId?<button type="button" disabled={busy} onClick={()=>void deleteTask(task.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Delete</button>:null}
+                      </div>
+                    </article>
+                  }) : <div className="rounded-xl border border-dashed border-[#DCE3EF] bg-white/55 px-3 py-5 text-center text-xs text-[#8995A9]">Nothing in this stage.</div>}
+                </div>
+              </section>
+            })}
+          </div>
+        )}
       </div>
       <aside className="space-y-5">
         <section className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Team members</h2><div className="mt-4 space-y-3">{members.map(({member,profile})=><div key={member.user_id} className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.display_name??'Student'} {member.user_id===userId?'(you)':''}</p><p className="text-xs text-[#8995A9]">{profile?.branch??'Branch not shared'}</p></div><div className="flex items-center gap-2"><span className="rounded-lg bg-[#F2F5FA] px-2 py-1 text-[10px] font-semibold uppercase text-[#65738B]">{member.member_role}</span>{isLeader&&member.user_id!==userId?<><button disabled={busy} onClick={()=>void updateMemberRole(member.user_id,member.member_role==='leader'?'member':'leader')} className="rounded-lg border border-[#DCE3EF] px-2 py-1.5 text-[10px] font-semibold text-[#47556B] disabled:opacity-50">{member.member_role==='leader'?'Demote':'Make leader'}</button>{member.member_role==='member'?<button disabled={busy} onClick={()=>void removeMember(member.user_id)} className="rounded-lg border border-rose-200 px-2 py-1.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50">Remove</button>:null}</>:null}</div></div>)}</div></section>
