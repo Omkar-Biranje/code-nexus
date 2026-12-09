@@ -18,6 +18,7 @@ function SkillGapAnalysisPage() {
   const [gaps, setGaps] = useState<ReturnType<typeof analyseSkillGaps>>([])
   const [memberCount, setMemberCount] = useState(0)
   const [privateMemberCount, setPrivateMemberCount] = useState(0)
+  const [coverageFilter, setCoverageFilter] = useState<'all' | 'gaps' | 'covered' | 'unknown'>('all')
   const [loadingTeams, setLoadingTeams] = useState(true)
   const [loadingAnalysis, setLoadingAnalysis] = useState(false)
   const [error, setError] = useState('')
@@ -125,9 +126,18 @@ function SkillGapAnalysisPage() {
     return () => { active = false }
   }, [supabase, selectedTeamId, userId])
 
-  const requiredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'required' && !gap.covered), [gaps])
+  // Unknown coverage is kept separate from a confirmed skill gap. A private or
+  // undisclosed profile is not evidence that the team lacks that capability.
+  const requiredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'required' && gap.bestTeamProficiency !== null && !gap.covered), [gaps])
   const coveredCount = useMemo(() => gaps.filter(gap => gap.covered).length, [gaps])
-  const preferredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'preferred' && !gap.covered), [gaps])
+  const preferredGaps = useMemo(() => gaps.filter(gap => gap.importance === 'preferred' && gap.bestTeamProficiency !== null && !gap.covered), [gaps])
+  const unknownGaps = useMemo(() => gaps.filter(gap => gap.bestTeamProficiency === null), [gaps])
+  const visibleGaps = useMemo(() => gaps.filter(gap => {
+    if (coverageFilter === 'gaps') return gap.bestTeamProficiency !== null && !gap.covered
+    if (coverageFilter === 'covered') return gap.covered
+    if (coverageFilter === 'unknown') return gap.bestTeamProficiency === null
+    return true
+  }), [gaps, coverageFilter])
   const selectedTeam = teams.find(team => team.id === selectedTeamId)
 
   return (
@@ -183,16 +193,23 @@ function SkillGapAnalysisPage() {
                 <div className="cnx-metric-tile p-5"><p className="text-xs font-semibold uppercase tracking-wider text-[#65738B]">Active teammates</p><p className="mt-2 text-3xl font-semibold text-[#465DE5]">{memberCount}</p></div>
               </div>
 
-              {privateMemberCount > 0 ? <div className="mt-5 flex gap-3 rounded-2xl border border-[#D8DDF4] bg-white/80 p-4 text-sm text-[#59627C]"><ShieldCheck className="h-5 w-5 flex-none text-[#6670D8]" /><p>{privateMemberCount} teammate profile(s) are not discoverable. Their private skill lists are excluded, so some coverage may be unknown rather than a true gap.</p></div> : null}
+              {privateMemberCount > 0 ? <div className="mt-5 flex gap-3 rounded-2xl border border-[#D8DDF4] bg-white/80 p-4 text-sm text-[#59627C]"><ShieldCheck className="h-5 w-5 flex-none text-[#6670D8]" /><p>{privateMemberCount} teammate profile(s) are not discoverable. Their private skill lists are excluded, so some coverage may be unknown rather than a confirmed gap.</p></div> : null}
+              {unknownGaps.length > 0 ? <div className="mt-4 rounded-2xl border border-sky-100 bg-sky-50/80 p-4 text-sm leading-6 text-sky-900">{unknownGaps.length} skill requirement(s) have unknown coverage because no visible teammate has shared that skill. These are kept separate from confirmed recruitment gaps.</div> : null}
 
               {gaps.length === 0 ? (
                 <div className="cnx-glass-card mt-6 rounded-3xl p-7"><CircleHelp className="h-7 w-7 text-[#6670D8]" /><h2 className="mt-3 text-lg font-semibold">No requirements added yet</h2><p className="mt-2 text-sm leading-6 text-[#65738B]">Add skill requirements and minimum proficiency levels in your workspace to activate this analysis.</p><Link to={`/workspace/${selectedTeamId}`} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#555ED3]">Manage team requirements <ArrowRight className="h-4 w-4" /></Link></div>
               ) : (
                 <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,.75fr)]">
                   <div className="cnx-glass-card rounded-3xl p-5 sm:p-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="cnx-kicker">Capability map</p><h2 className="mt-2 text-xl font-semibold text-[#172033]">Team skill coverage</h2></div><span className="rounded-full bg-[#EEF0FF] px-3 py-1 text-xs font-semibold text-[#555ED3]">{gaps.length} requirements</span></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="cnx-kicker">Capability map</p><h2 className="mt-2 text-xl font-semibold text-[#172033]">Team skill coverage</h2></div><div className="flex flex-wrap items-center gap-2">
+                      <label className="sr-only" htmlFor="coverage-filter">Filter skill coverage</label>
+                      <select id="coverage-filter" value={coverageFilter} onChange={event => setCoverageFilter(event.target.value as 'all' | 'gaps' | 'covered' | 'unknown')} className="rounded-xl border border-[#D9DDF4] bg-white px-3 py-2 text-xs font-semibold text-[#47556B]">
+                        <option value="all">All skills</option><option value="gaps">Confirmed gaps</option><option value="covered">Covered</option><option value="unknown">Not shared</option>
+                      </select>
+                      <span className="rounded-full bg-[#EEF0FF] px-3 py-1 text-xs font-semibold text-[#555ED3]">{visibleGaps.length} shown</span>
+                    </div></div>
                     <div className="mt-6 space-y-5">
-                      {gaps.map(gap => {
+                      {visibleGaps.map(gap => {
                         const level = gap.bestTeamProficiency ?? 0
                         const progress = Math.min(100, (level / Math.max(gap.minimumProficiency, 1)) * 100)
                         return <div key={gap.skillName}>
@@ -200,6 +217,7 @@ function SkillGapAnalysisPage() {
                           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E8ECF7]"><div className={`h-full rounded-full transition-all duration-500 ${gap.covered ? 'bg-gradient-to-r from-[#22B88A] to-[#5BD6C1]' : 'bg-gradient-to-r from-[#6672E8] to-[#36C5D0]'}`} style={{ width: `${progress}%` }} /></div>
                         </div>
                       })}
+                      {visibleGaps.length === 0 ? <p className="rounded-xl border border-dashed border-[#D9DDF4] p-4 text-sm text-[#65738B]">No skills match this filter.</p> : null}
                     </div>
                   </div>
                   <aside className="space-y-4">
