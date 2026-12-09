@@ -20,6 +20,9 @@ function ProfilePage() {
   const [skills, setSkills] = useState<StudentSkill[]>([])
   const [notificationPreference, setNotificationPreference] = useState<NotificationPreference | null>(null)
   const [whatsappPhone, setWhatsappPhone] = useState('')
+  const [interestsInput, setInterestsInput] = useState('')
+  const [preferredRolesInput, setPreferredRolesInput] = useState('')
+  const [availabilityInput, setAvailabilityInput] = useState('')
   const [whatsappConsent, setWhatsappConsent] = useState(false)
   const [whatsappCode, setWhatsappCode] = useState('')
   const [whatsappBusinessNumber, setWhatsappBusinessNumber] = useState('')
@@ -139,6 +142,9 @@ function ProfilePage() {
     }
 
     setProfile(currentProfile)
+    setInterestsInput(currentProfile.interests.join(', '))
+    setPreferredRolesInput(currentProfile.preferred_roles.join(', '))
+    setAvailabilityInput(availabilitySlots(currentProfile.availability).join(', '))
     setLoading(false)
   }, [supabase])
 
@@ -157,12 +163,12 @@ function ProfilePage() {
       Boolean(profile.semester),
       Boolean(profile.bio?.trim()),
       skills.length > 0,
-      profile.interests.length > 0,
-      profile.preferred_roles.length > 0,
-      availabilitySlots(profile.availability).length > 0,
+      splitList(interestsInput).length > 0,
+      splitList(preferredRolesInput).length > 0,
+      splitList(availabilityInput).length > 0,
     ]
     return Math.round((fields.filter(Boolean).length / fields.length) * 100)
-  }, [profile, skills.length])
+  }, [profile, skills.length, interestsInput, preferredRolesInput, availabilityInput])
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -170,6 +176,9 @@ function ProfilePage() {
     setSaving(true)
     setError('')
     setNotice('')
+    const interests = splitList(interestsInput)
+    const preferredRoles = splitList(preferredRolesInput)
+    const availability = { slots: splitList(availabilityInput) }
     const { error: saveError } = await supabase
       .from('student_profiles')
       .update({
@@ -180,9 +189,9 @@ function ProfilePage() {
         country: profile.country?.trim() || null,
         timezone: profile.timezone?.trim() || null,
         bio: profile.bio?.trim() || null,
-        interests: profile.interests,
-        preferred_roles: profile.preferred_roles,
-        availability: profile.availability,
+        interests,
+        preferred_roles: preferredRoles,
+        availability,
         experience_level: profile.experience_level,
         discoverable: profile.discoverable,
         github_url: profile.github_url?.trim() || null,
@@ -191,7 +200,10 @@ function ProfilePage() {
       .eq('user_id', userId)
 
     if (saveError) setError(saveError.message)
-    else setNotice('Profile saved. Your visibility preference has been updated.')
+    else {
+      setProfile(current => current ? { ...current, interests, preferred_roles: preferredRoles, availability } : current)
+      setNotice('Profile saved. Your visibility preference has been updated.')
+    }
     setSaving(false)
   }
 
@@ -358,9 +370,9 @@ function ProfilePage() {
               <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
               <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={profile.interests.join(', ')} onChange={e => updateProfile('interests', splitList(e.target.value))} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={profile.preferred_roles.join(', ')} onChange={e => updateProfile('preferred_roles', splitList(e.target.value))} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilitySlots(profile.availability).join(', ')} onChange={e => updateProfile('availability', { slots: splitList(e.target.value) })} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
+              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={interestsInput} onChange={e => setInterestsInput(e.target.value)} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={preferredRolesInput} onChange={e => setPreferredRolesInput(e.target.value)} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilityInput} onChange={e => setAvailabilityInput(e.target.value)} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
             </div>
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
             <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
