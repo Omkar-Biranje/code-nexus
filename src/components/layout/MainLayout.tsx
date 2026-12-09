@@ -4,9 +4,14 @@ import SiteHeader from './SiteHeader'
 
 function MainLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F9FC] text-[#172033]">
+    <div className="cnx-layout flex min-h-screen flex-col text-[#172033]">
+      <div className="cnx-atmosphere" aria-hidden="true">
+        <span className="cnx-orb cnx-orb-one" />
+        <span className="cnx-orb cnx-orb-two" />
+        <span className="cnx-orb cnx-orb-three" />
+      </div>
       <SiteHeader />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="relative z-10 flex-1">
         <Outlet />
       </main>
       <SiteFooter />
