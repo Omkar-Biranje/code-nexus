@@ -175,3 +175,56 @@ main input:focus, main textarea:focus, main select:focus {
   .cnx-card-3d, .cnx-card-3d::before { transition: none; }
   .cnx-card-3d:hover { transform: none; }
 }
+
+
+/* Cursor spotlight: visual enhancement only; native pointer and hit-testing remain intact. */
+.cnx-cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  width: 380px;
+  height: 380px;
+  border-radius: 9999px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background: radial-gradient(circle, rgba(101, 111, 238, .105) 0%, rgba(62, 197, 215, .055) 34%, transparent 72%);
+  filter: blur(2px);
+  transition: opacity 180ms ease;
+}
+.cnx-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 46;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(77, 91, 211, .58);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, .78);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 140ms ease;
+}
+.cnx-workspace-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgba(195, 205, 236, .76);
+  border-radius: 28px;
+  background: linear-gradient(132deg, rgba(255,255,255,.97), rgba(240,243,255,.88) 55%, rgba(235,250,251,.90));
+  box-shadow: 0 26px 66px -46px rgba(50, 64, 143, .48), inset 0 1px 0 white;
+}
+.cnx-task-board-column {
+  background: linear-gradient(155deg, rgba(242,245,251,.92), rgba(233,238,248,.88));
+  border: 1px solid rgba(209, 217, 235, .86);
+}
+.cnx-task-empty {
+  border: 1px dashed rgba(177, 188, 215, .9);
+  background: rgba(255,255,255,.58);
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .cnx-cursor-glow, .cnx-cursor-dot { display: none; }
+}
