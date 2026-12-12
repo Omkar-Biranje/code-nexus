@@ -5,8 +5,8 @@ import { getSupabaseClient } from '../lib/supabase'
 import type { Database as DatabaseSchema } from '../types/database'
 
 type AccessState = 'checking' | 'authorized' | 'signed_out' | 'forbidden' | 'unavailable'
-type Source = DatabaseSchema['public']['Tables']['ingestion_sources']['Row']
-type Run = DatabaseSchema['public']['Tables']['ingestion_runs']['Row']
+type Source = Pick<DatabaseSchema['public']['Tables']['ingestion_sources']['Row'], 'id' | 'name' | 'source_type' | 'base_url' | 'is_enabled'>
+type Run = Pick<DatabaseSchema['public']['Tables']['ingestion_runs']['Row'], 'id' | 'source_id' | 'status' | 'started_at' | 'finished_at' | 'records_discovered' | 'records_created' | 'records_updated' | 'records_skipped' | 'error_message' | 'created_at'>
 
 type RefreshSummary = {
   ok: boolean
@@ -56,11 +56,11 @@ function AdminDashboardPage() {
     const [sourceResult, runResult] = await Promise.all([
       supabase
         .from('ingestion_sources')
-        .select('id,name,source_type,base_url,is_enabled,config,notes,created_at,updated_at')
+        .select('id,name,source_type,base_url,is_enabled')
         .order('name', { ascending: true }),
       supabase
         .from('ingestion_runs')
-        .select('id,source_id,status,started_at,finished_at,records_discovered,records_created,records_updated,records_skipped,error_message,metadata,created_at,lease_expires_at')
+        .select('id,source_id,status,started_at,finished_at,records_discovered,records_created,records_updated,records_skipped,error_message,created_at')
         .order('created_at', { ascending: false })
         .limit(30),
     ])
