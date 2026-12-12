@@ -1,0 +1,235 @@
+begin;
+select no_plan();
+
+create temporary table cnx_workflow_test_users (
+  role_name text primary key,
+  user_id uuid not null unique,
+  email text not null unique
+) on commit drop;
+
+insert into cnx_workflow_test_users(role_name,user_id,email)
+values
+  ('leader',gen_random_uuid(),'cnx-flow-leader@example.invalid'),
+  ('invitee',gen_random_uuid(),'cnx-flow-invitee@example.invalid'),
+  ('applicant',gen_random_uuid(),'cnx-flow-applicant@example.invalid'),
+  ('outsider',gen_random_uuid(),'cnx-flow-outsider@example.invalid');
+
+-- Create disposable Auth identities. The real signup trigger provisions the
+-- matching student profile and notification preferences. The test transaction
+-- rolls back all four Auth users and every workflow record at the end.
+select lives_ok($$
+  insert into auth.users(id,email,raw_user_meta_data)
+  select user_id,email,jsonb_build_object('full_name',role_name,'college','CI College','branch','CSE')
+  from cnx_workflow_test_users
+$$,'disposable authenticated test users can be provisioned');
+
+select is(
+  (select count(*) from public.student_profiles sp join cnx_workflow_test_users u on u.user_id=sp.user_id),
+  4::bigint,
+  'signup trigger creates a private student profile for each disposable test account'
+);
+select is(
+  (select count(*) from public.notification_preferences np join cnx_workflow_test_users u on u.user_id=np.user_id),
+  4::bigint,
+  'signup trigger creates notification preferences for each test account'
+);
+
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claims','{"role":"authenticated"}',true);
+set local role authenticated;
+
+-- Leader creates a team with a real skill requirement through the production RPC.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
+);
+select set_config(
+  'test.workflow_team_id',
+  public.create_team_with_requirements(
+    'CI Workflow Team',
+    'Disposable team for end-to-end workflow checks.',
+    'Verify invitations, approvals, tasks and notifications.',
+    null,
+    5,
+    '[{"skill_name":"Python","min_proficiency":3,"importance":"required","role_name":"Backend"}]'::jsonb
+  )::text,
+  true
+);
+select is(
+  (select count(*) from public.team_required_skills where team_id=current_setting('test.workflow_team_id')::uuid and skill_name='Python' and min_proficiency=3),
+  1::bigint,
+  'team creation persists the required skill and proficiency through its RPC'
+);
+select is(
+  (select count(*) from public.team_members where team_id=current_setting('test.workflow_team_id')::uuid and user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and member_role='leader' and status='active'),
+  1::bigint,
+  'team creator becomes the active team leader'
+);
+
+-- Leader sends an invitation; the member receives an in-app notification.
+insert into public.team_members(team_id,user_id,member_role,status)
+select current_setting('test.workflow_team_id')::uuid,user_id,'member','invited'
+from cnx_workflow_test_users where role_name='invitee';
+
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='invitee') and notification_type='team_invite' and payload->>'team_id'=current_setting('test.workflow_team_id')),
+  1::bigint,
+  'inviting a member creates one invitation notification'
+);
+
+-- Invitee accepts through the production RPC.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='invitee'),
+  true
+);
+select lives_ok(
+  $$select public.respond_to_team_invite(current_setting('test.workflow_team_id')::uuid,true)$$,
+  'invitee can accept their own team invitation'
+);
+select is(
+  (select status from public.team_members where team_id=current_setting('test.workflow_team_id')::uuid and user_id=(select user_id from cnx_workflow_test_users where role_name='invitee')),
+  'active',
+  'accepted invitation activates team membership'
+);
+
+-- A third account requests to join; leader approves through the production RPC.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='applicant'),
+  true
+);
+insert into public.team_join_requests(team_id,applicant_id,message)
+select current_setting('test.workflow_team_id')::uuid,user_id,'CI test join request'
+from cnx_workflow_test_users where role_name='applicant';
+select set_config(
+  'test.workflow_request_id',
+  (select id::text from public.team_join_requests where team_id=current_setting('test.workflow_team_id')::uuid and applicant_id=(select user_id from cnx_workflow_test_users where role_name='applicant')),
+  true
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='join_request' and payload->>'request_id'=current_setting('test.workflow_request_id')),
+  1::bigint,
+  'new join request creates a leader notification'
+);
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
+);
+select lives_ok(
+  $$select public.respond_to_team_join_request(current_setting('test.workflow_request_id')::uuid,true)$$,
+  'team leader can approve a pending join request'
+);
+select is(
+  (select status from public.team_join_requests where id=current_setting('test.workflow_request_id')::uuid),
+  'accepted',
+  'join request history records accepted status'
+);
+select is(
+  (select count(*) from public.team_members where team_id=current_setting('test.workflow_team_id')::uuid and user_id=(select user_id from cnx_workflow_test_users where role_name='applicant') and status='active'),
+  1::bigint,
+  'approved applicant becomes an active team member'
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='applicant') and notification_type='join_accepted' and payload->>'team_id'=current_setting('test.workflow_team_id')),
+  1::bigint,
+  'approved applicant receives an acceptance notification'
+);
+
+-- Leader creates a task and assigns it to the invited/accepted member.
+select set_config(
+  'test.workflow_task_id',
+  (with created as (
+    insert into public.project_tasks(team_id,title,description,owner_user_id,created_by,priority)
+    values (
+      current_setting('test.workflow_team_id')::uuid,
+      'CI workflow task',
+      'Check task creation, assignment, status and comment notifications.',
+      (select user_id from cnx_workflow_test_users where role_name='invitee'),
+      (select user_id from cnx_workflow_test_users where role_name='leader'),
+      'high'
+    )
+    returning id
+  ) select id::text from created),
+  true
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='invitee') and notification_type='task_assigned' and payload->>'task_id'=current_setting('test.workflow_task_id')),
+  1::bigint,
+  'assigning a task sends one notification to the assignee'
+);
+
+-- The assignee updates status and posts a comment. Other task stakeholders
+-- receive notifications, while the comment author does not notify themselves.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='invitee'),
+  true
+);
+select lives_ok(
+  $$update public.project_tasks set status='in_progress' where id=current_setting('test.workflow_task_id')::uuid$$,
+  'active assignee can update task status'
+);
+select lives_ok(
+  $$insert into public.task_comments(task_id,author_id,body) values (current_setting('test.workflow_task_id')::uuid,auth.uid(),'CI workflow comment')$$,
+  'active team member can comment on a task'
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='task_updated' and payload->>'task_id'=current_setting('test.workflow_task_id')),
+  1::bigint,
+  'task status change notifies other active team members'
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='task_comment' and payload->>'task_id'=current_setting('test.workflow_task_id')),
+  1::bigint,
+  'task comment notifies the task creator'
+);
+select is(
+  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='invitee') and notification_type='task_comment' and payload->>'task_id'=current_setting('test.workflow_task_id')),
+  0::bigint,
+  'task comment author is not notified about their own comment'
+);
+
+-- An unrelated signed-in account cannot read or update this private task,
+-- its comments, or other users' notifications.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='outsider'),
+  true
+);
+select is(
+  (select count(*) from public.project_tasks where id=current_setting('test.workflow_task_id')::uuid),
+  0::bigint,
+  'unrelated account cannot read another team task'
+);
+select is(
+  (select count(*) from public.task_comments where task_id=current_setting('test.workflow_task_id')::uuid),
+  0::bigint,
+  'unrelated account cannot read another team task comments'
+);
+select is(
+  (select count(*) from public.user_notifications where user_id<>(select user_id from cnx_workflow_test_users where role_name='outsider')),
+  0::bigint,
+  'unrelated account cannot read another users notifications'
+);
+select is(
+  (with changed as (
+    update public.project_tasks set status='done' where id=current_setting('test.workflow_task_id')::uuid returning id
+  ) select count(*) from changed),
+  0::bigint,
+  'unrelated account cannot update another team task'
+);
+
+-- WhatsApp remains opt-in only: disposable users have WhatsApp disabled, so
+-- workflow notifications do not enqueue outbound messages.
+select is(
+  (select count(*) from public.whatsapp_notification_outbox o join public.user_notifications n on n.id=o.notification_id where n.payload->>'team_id'=current_setting('test.workflow_team_id')),
+  0::bigint,
+  'in-app workflow notifications do not send WhatsApp without verified opt-in'
+);
+
+select * from finish();
+rollback;
