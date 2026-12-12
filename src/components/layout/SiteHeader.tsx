@@ -50,10 +50,7 @@ function SiteHeader() {
 
   useEffect(() => {
     const supabase = getSupabaseClient()
-    if (!supabase || !user) {
-      setIsAdmin(false)
-      return
-    }
+    if (!supabase || !user) return
     let active = true
     void supabase.rpc('is_admin', { uid: user.id }).then(({ data, error }) => {
       if (active) setIsAdmin(!error && data === true)
