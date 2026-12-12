@@ -14,6 +14,18 @@ type RefreshSummary = {
   sourceRunsWithSummary: number
   runsWithoutSummary: number
   sourcesSkipped: number
+  sourcesAlreadyRunning: number
+  sourceResults: Array<{
+    sourceId: string
+    sourceName: string
+    status: 'succeeded' | 'failed' | 'already_running'
+    reason?: string
+    discovered: number
+    created: number
+    updated: number
+    review: number
+    failed: number
+  }>
   failedRuns: number
   counts: {
     discovered: number
@@ -231,7 +243,7 @@ function AdminDashboardPage() {
       {syncSummary ? (
         <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Source sync completed {syncSummary.ok ? 'successfully' : 'with issues'}</div>
-          <p className="mt-1 text-xs text-emerald-800">{syncSummary.sourcesAttempted} source(s) attempted · {syncSummary.sourceRunsWithSummary} run summaries received · {syncSummary.failedRuns} failures</p>
+          <p className="mt-1 text-xs text-emerald-800">{syncSummary.sourcesAttempted} source(s) attempted · {syncSummary.sourceRunsWithSummary} run summaries received · {syncSummary.sourcesAlreadyRunning} already syncing · {syncSummary.failedRuns} failures</p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {[
               ['Discovered', syncSummary.counts.discovered],
@@ -243,6 +255,16 @@ function AdminDashboardPage() {
               ['Failed', syncSummary.counts.failed],
             ].map(([label, value]) => <div key={label} className="rounded-xl bg-white/80 p-3"><p className="text-xs text-[#65738B]">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#172033]">{value}</p></div>)}
           </div>
+          {syncSummary.sourceResults.length ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {syncSummary.sourceResults.map((source) => (
+                <span key={source.sourceId} className={`rounded-lg px-3 py-2 text-xs font-semibold ${source.status === 'succeeded' ? 'bg-white text-emerald-700' : source.status === 'already_running' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+                  {source.sourceName}: {source.status === 'already_running' ? 'already syncing' : source.status}
+                  {source.status === 'failed' && source.reason ? ' · ' + source.reason : ''}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
