@@ -16,7 +16,15 @@ type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
 const PAGE_SIZE = 9
 
-type SourceSyncSummary = { ok: boolean; sourcesAttempted: number; failedRuns: number; counts: { discovered: number; created: number; updated: number; published: number; review: number; duplicate: number; skipped: number; failed: number } }
+type SourceSyncSummary = {
+  ok: boolean
+  sourcesAttempted: number
+  failedRuns: number
+  sourcesSkipped: number
+  sourcesAlreadyRunning: number
+  sourceResults: Array<{ sourceName: string; status: 'succeeded' | 'failed' | 'already_running'; reason?: string }>
+  counts: { discovered: number; created: number; updated: number; published: number; review: number; duplicate: number; skipped: number; failed: number }
+}
 
 function ExplorePage() {
   const [draftFilters, setDraftFilters] = useState<HackathonFilters>(() => ({
@@ -73,14 +81,34 @@ function ExplorePage() {
     try {
       const { data, error: invokeError } = await supabase.functions.invoke<SourceSyncSummary>('refresh-events', { body: {} })
       if (invokeError) {
-        setRefreshNotice('Source sync failed: ' + invokeError.message + '. Your existing listings will still be reloaded.')
+        let detail = invokeError.message
+        const context = 'context' in invokeError ? invokeError.context : undefined
+        if (context instanceof Response) {
+          try {
+            const payload = await context.clone().json() as { error?: string; message?: string }
+            detail = payload.error ?? payload.message ?? detail
+          } catch {
+            // Preserve the SDK error when the response is not JSON.
+          }
+        }
+        setRefreshNotice('The source sync could not complete: ' + detail + '. Your existing listings have been reloaded; the scheduled sync remains active.')
       } else if (!data) {
-        setRefreshNotice('The source sync returned no summary. Check Discovery Operations for details.')
+        setRefreshNotice('The source sync returned no summary. Your existing listings have been reloaded; check Discovery Operations for the latest run.')
       } else {
         const counts = data.counts
-        setRefreshNotice('Source check complete: ' + counts.discovered + ' records checked, ' +
+        const alreadyRunning = data.sourcesAlreadyRunning
+          ? ' ' + data.sourcesAlreadyRunning + ' source(s) were already syncing and were left alone.'
+          : ''
+        const failures = data.sourceResults
+          .filter((source) => source.status === 'failed')
+          .map((source) => source.sourceName + ': ' + (source.reason ?? 'source failed'))
+        const failureText = failures.length
+          ? ' Needs attention — ' + failures.join('; ') + '.'
+          : ''
+        setRefreshNotice('Source check finished: ' + counts.discovered + ' records checked, ' +
           counts.created + ' new, ' + counts.updated + ' updated, ' + counts.duplicate +
-          ' unchanged duplicates, ' + counts.review + ' sent to review, ' + data.failedRuns + ' failures.')
+          ' unchanged duplicates, ' + counts.review + ' sent to review, ' + data.failedRuns +
+          ' failures.' + alreadyRunning + failureText)
       }
     } catch (syncError) {
       setRefreshNotice(syncError instanceof Error ? syncError.message : 'Source sync could not be completed.')
