@@ -112,11 +112,14 @@ jobs:
       - name: Run Edge Function unit tests
         run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
 
-      - name: Start an isolated local PostgreSQL database
-        run: npx supabase start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Start an isolated Supabase Auth and Data API stack
+        run: npx supabase start --exclude studio,functions,storage,realtime,mail,analytics,pooler
 
       - name: Apply migrations and run pgTAP tests from a fresh database
         run: npx supabase test db
+
+      - name: Run disposable 25-user collaboration and isolation test
+        run: node scripts/ci-social-workflow-load.mjs
 
       - name: Stop the isolated database
         if: always()
