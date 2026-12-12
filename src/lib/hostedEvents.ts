@@ -156,10 +156,12 @@ export async function getEventRegistrations(hackathonId: string): Promise<EventR
   const registrations = (data ?? []) as unknown as EventRegistration[]
   const ids = [...new Set(registrations.map((row) => row.participant_user_id))]
   if (ids.length === 0) return registrations
-  const { data: profiles, error: profileError } = await client.from('student_profiles')
-    .select('user_id,display_name,college,branch').in('user_id', ids)
+  const { data: profiles, error: profileError } = await client.rpc(
+    'get_event_participant_profiles',
+    { p_hackathon_id: hackathonId },
+  )
   if (profileError) throw profileError
-  const byUser = new Map((profiles ?? []).map((profile) => [profile.user_id, profile]))
+  const byUser = new Map((profiles ?? []).map((profile) => [profile.participant_user_id, profile]))
   return registrations.map((row) => {
     const profile = byUser.get(row.participant_user_id)
     return {
