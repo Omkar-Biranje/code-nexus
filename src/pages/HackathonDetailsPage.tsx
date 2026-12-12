@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, Calendar, ExternalLink, Globe2, MapPin, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calendar, ExternalLink, Globe2, MapPin, Users } from 'lucide-react'
 import { HackathonConfigState, HackathonErrorState, HackathonLoadingState, HackathonNotFoundState } from '../components/hackathons/HackathonStates'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
@@ -175,7 +175,12 @@ function HackathonDetailsPage() {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
-            {registrationLink ? (
+            {record.event_origin === 'hosted' ? (
+              <Link to={'/hackathons/' + (record.slug ?? record.id) + '/register'} className={getButtonClassName('primary')}>
+                Register on Code Nexus
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : registrationLink ? (
               <a href={registrationLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('primary')}>
                 {registrationLinkLabel}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
