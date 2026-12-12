@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, MapPin, Shield } from 'lucide-react'
+import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, MapPin } from 'lucide-react'
 import type { HackathonRecord } from '../../types/hackathon'
 import {
   displayList,
@@ -29,32 +29,13 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
     : null
   const registrationLink = isSafeExternalHttpUrl(hackathon.registration_url) ? hackathon.registration_url : null
   const eventAndRegistrationSame = Boolean(eventInfoLink && registrationLink && eventInfoLink === registrationLink)
-  const registrationLinkLabel = eventAndRegistrationSame
-    ? 'Event page / registration'
-    : hackathon.registration_url_verified_at
-      ? 'Registration link'
-      : 'Registration destination (unverified)'
+  const registrationLinkLabel = eventAndRegistrationSame ? 'Event page / registration' : 'Register'
 
   return (
     <article className="cnx-glass-card cnx-card-3d flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
-              <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
-              {hackathon.verification_status === 'verified' ? 'Event details verified' : 'Event details not verified'}
-            </span>
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
-              hackathon.registration_url_verified_at
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-amber-200 bg-amber-50 text-amber-800'
-            }`}>
-              {hackathon.registration_url_verified_at
-                ? 'Registration link verified'
-                : registrationLink
-                  ? 'Registration link not verified'
-                  : 'No registration link'}
-            </span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
                 registrationClosed
