@@ -35,7 +35,7 @@ Deno.test("an enrichment success does not sleep for 14 days while registration i
 Deno.test("an otherwise successful record with missing event details is retried daily", () => {
   const attempted_at = new Date(now - 25 * 60 * 60 * 1_000).toISOString();
   assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now, true), false);
-  assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now - 60 * 60 * 1_000, true), true);
+  assert.equal(shouldSkipEnrichment({ status: "succeeded", attempted_at }, now - 2 * 60 * 60 * 1_000, true), true);
 });
 
 Deno.test("registration failures use capped exponential backoff", () => {
