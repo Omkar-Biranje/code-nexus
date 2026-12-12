@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { BellRing, CalendarPlus, CheckCircle2, ClipboardList, Megaphone, PlusCircle, RefreshCw, ShieldCheck, Users } from 'lucide-react'
 import {
   createHostedEvent, getErrorText, getEventAnnouncements, getEventRegistrations,
