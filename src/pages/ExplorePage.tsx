@@ -276,7 +276,7 @@ function ExplorePage() {
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
-            Find opportunities with checked event pages and registration destinations. A closed registration is removed even when the event itself takes place later. Details that organisers have not published remain unavailable rather than guessed.
+            Find opportunities with checked event pages and registration destinations. Sources sync automatically every 30 minutes, the feed updates live, and a 60-second safety refresh catches missed changes. Closed registrations are removed even when the event itself takes place later. Details organisers have not published remain unavailable rather than guessed.
           </p>
           <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
             {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
@@ -297,7 +297,7 @@ function ExplorePage() {
             {syncing ? 'Syncing sources…' : isAdmin ? 'Sync & refresh' : 'Refresh listings'}
           </Button>
           <div className="max-w-60">
-            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Reloads the current database feed. Source discovery runs on schedule.'}</p>
+            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Automatic source sync runs every 30 minutes. This admin action starts an extra check now, then reloads the verified public feed.' : 'Reloads the current database feed. Source discovery runs on schedule.'}</p>
             {refreshNotice ? <p role="status" aria-live="polite" className="mt-2 max-w-72 text-xs leading-5 text-[#4263EB]">{refreshNotice}</p> : null}
           </div>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
