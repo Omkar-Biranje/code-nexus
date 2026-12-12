@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Filter, RefreshCw, Search } from 'lucide-react'
 import HackathonListCard from '../components/hackathons/HackathonListCard'
 import {
@@ -29,11 +29,14 @@ function ExplorePage() {
   const [total, setTotal] = useState(0)
   const [error, setError] = useState<string | undefined>()
   const [reloadKey, setReloadKey] = useState(0)
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null)
+  const filterDebounceRef = useRef<number | null>(null)
 
   const load = useCallback(async (filters: HackathonFilters) => {
     setState('loading')
     setError(undefined)
     const result = await fetchPublishedHackathons(filters)
+    setLastRefreshedAt(new Date())
 
     if (result.status === 'not_configured') {
       setRecords([])
@@ -74,6 +77,10 @@ function ExplorePage() {
     return () => window.clearTimeout(timeoutId)
   }, [appliedFilters, load, reloadKey])
 
+  useEffect(() => () => {
+    if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
+  }, [])
+
   const totalPages = Math.max(1, Math.ceil(total / appliedFilters.pageSize))
   const canPrev = appliedFilters.page > 1
   const canNext = appliedFilters.page < totalPages
@@ -99,14 +106,24 @@ function ExplorePage() {
   }, [appliedFilters])
 
   function updateDraft<K extends keyof HackathonFilters>(key: K, value: HackathonFilters[K]) {
-    setDraftFilters((prev) => ({ ...prev, [key]: value }))
+    const nextDraft = { ...draftFilters, [key]: value }
+    setDraftFilters(nextDraft)
+    if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
+    filterDebounceRef.current = window.setTimeout(() => {
+      setAppliedFilters({ ...nextDraft, page: 1 })
+      filterDebounceRef.current = null
+    }, 350)
   }
 
   function applyFilters() {
+    if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
+    filterDebounceRef.current = null
     setAppliedFilters({ ...draftFilters, page: 1 })
   }
 
   function resetFilters() {
+    if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
+    filterDebounceRef.current = null
     const defaults = { ...getDefaultHackathonFilters(), pageSize: PAGE_SIZE }
     setDraftFilters(defaults)
     setAppliedFilters(defaults)
@@ -117,8 +134,11 @@ function ExplorePage() {
   }
 
   function setSort(sort: HackathonFilters['sort']) {
-    setDraftFilters((prev) => ({ ...prev, sort }))
-    setAppliedFilters((prev) => ({ ...prev, sort, page: 1 }))
+    if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
+    filterDebounceRef.current = null
+    const nextDraft = { ...draftFilters, sort }
+    setDraftFilters(nextDraft)
+    setAppliedFilters({ ...nextDraft, page: 1 })
   }
 
   return (
@@ -128,10 +148,17 @@ function ExplorePage() {
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
-            Search and filter live hackathon records stored in Supabase. Event verification and registration-link verification are tracked separately; imported listings stay pending until their details are reviewed.
+            Search and filter live hackathon records stored in Supabase. Filters update automatically as you change them. Event verification and registration-link verification are tracked separately; imported listings stay pending until their details are reviewed.
+          </p>
+          <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
+            {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={state === 'loading'}>
+            <RefreshCw className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
+            Refresh listings
+          </Button>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
             Sort
           </label>
