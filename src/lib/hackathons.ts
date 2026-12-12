@@ -86,12 +86,14 @@ function applyCommonFilters(query: any, filters: HackathonFilters) {
   if (filters.prize === 'has_prize') q = q.or('prize_amount.gt.0,prize_description.neq.')
   if (filters.prize === 'not_specified') q = q.is('prize_amount', null).is('prize_description', null)
 
-  if (filters.teamSize) {
+  if (filters.teamSize === '5+') {
+    // A 5+ selection must support teams larger than five, not just teams of exactly five.
+    // Unknown maximum team sizes are excluded from this specific filter.
+    q = q.gte('team_size_max', 5)
+  } else if (filters.teamSize) {
     const size = Number.parseInt(filters.teamSize, 10)
     if (Number.isFinite(size) && size > 0) {
       q = q.lte('team_size_min', size).gte('team_size_max', size)
-    } else if (filters.teamSize === '5+') {
-      q = q.or('team_size_max.gte.5,team_size_max.is.null')
     }
   }
 

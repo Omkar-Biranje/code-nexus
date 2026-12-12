@@ -27,6 +27,7 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
@@ -46,6 +47,16 @@ function SiteHeader() {
       subscription.unsubscribe()
     }
   }, [])
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase || !user) return
+    let active = true
+    void supabase.rpc('is_admin', { uid: user.id }).then(({ data, error }) => {
+      if (active) setIsAdmin(!error && data === true)
+    })
+    return () => { active = false }
+  }, [user])
 
   useEffect(() => {
     const supabase = getSupabaseClient()
@@ -88,6 +99,7 @@ function SiteHeader() {
           <Bell className="h-4 w-4" aria-hidden="true" /> Notifications
           {unreadCount > 0 ? <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
         </Link>
+        {isAdmin ? <Link to="/admin" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Admin operations</Link> : null}
         <button type="button" onClick={() => void signOut()} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#172033]'}>
           Sign out
         </button>
