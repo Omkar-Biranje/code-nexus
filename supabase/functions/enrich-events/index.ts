@@ -30,7 +30,7 @@ import {
   validateSourceUrl,
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
-import { shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
+import { hasRegistrationUrlGap, shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
