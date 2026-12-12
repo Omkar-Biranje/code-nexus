@@ -62,7 +62,6 @@ function OrganizerDashboardPage() {
   const waitingCount = registrations.filter((row) => row.status === 'waitlisted').length
 
   const loadWorkspace = useCallback(async () => {
-    setLoading(true); setError('')
     try {
       const result = await getOrganizerMemberships()
       setMemberships(result)
@@ -100,6 +99,7 @@ function OrganizerDashboardPage() {
         displayName: orgName, type: orgType, website: orgWebsite, description: orgDescription,
       })
       setNotice('Organiser profile submitted. It will remain pending until Code Nexus verifies the organiser identity.')
+      setLoading(true)
       setOrgName(''); setOrgWebsite(''); setOrgDescription('')
       setReload((value) => value + 1)
     } catch (caught) { setError(getErrorText(caught)) }
@@ -133,6 +133,7 @@ function OrganizerDashboardPage() {
         eventStart, eventEnd, capacity: capacityValue, waitlistEnabled,
       }, selectedOrganizer)
       setNotice('Event created. It is visible to the public only after organiser verification and event checks are complete.')
+      setLoading(true)
       setEventTitle(''); setEventDescription(''); setEventLocation('')
       setReload((value) => value + 1)
       setSelectedEventId(id)
@@ -183,7 +184,7 @@ function OrganizerDashboardPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Organizer portal</h1>
           <p className="mt-3 text-sm leading-7 text-[#65738B]">Publish events, manage individual registrations, control your participant list and send important announcements from one workspace.</p>
         </div>
-        <button type="button" onClick={() => setReload((v) => v + 1)} className={getButtonClassName('outline')}><RefreshCw className="h-4 w-4" /> Refresh data</button>
+        <button type="button" onClick={() => { setLoading(true); setReload((v) => v + 1) }} className={getButtonClassName('outline')}><RefreshCw className="h-4 w-4" /> Refresh data</button>
       </div>
       {error ? <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {notice ? <p role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
