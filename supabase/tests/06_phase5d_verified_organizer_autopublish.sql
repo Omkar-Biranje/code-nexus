@@ -9,6 +9,10 @@ select ok(
   'hosted event publication completeness helper exists'
 );
 select ok(
+  has_function_privilege('anon', 'public.hosted_event_ready_for_auto_publish(text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone)', 'execute'),
+  'anonymous role can evaluate the safe hosted-event predicate required by public RLS'
+);
+select ok(
   exists (
     select 1 from pg_trigger
     where tgname = 'hackathons_auto_publish_verified_organizer'
