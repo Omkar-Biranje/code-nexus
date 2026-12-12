@@ -1,11 +1,323 @@
-import PagePlaceholder from '../components/ui/PagePlaceholder'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap } from 'lucide-react'
+import Button from '../components/ui/Button'
+import { getSupabaseClient } from '../lib/supabase'
+import type { Database as DatabaseSchema } from '../types/database'
+
+type AccessState = 'checking' | 'authorized' | 'signed_out' | 'forbidden' | 'unavailable'
+type Source = DatabaseSchema['public']['Tables']['ingestion_sources']['Row']
+type Run = DatabaseSchema['public']['Tables']['ingestion_runs']['Row']
+
+type RefreshSummary = {
+  ok: boolean
+  sourcesAttempted: number
+  sourceRunsWithSummary: number
+  runsWithoutSummary: number
+  sourcesSkipped: number
+  failedRuns: number
+  counts: {
+    discovered: number
+    created: number
+    updated: number
+    published: number
+    review: number
+    duplicate: number
+    skipped: number
+    failed: number
+  }
+}
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return 'Not yet recorded'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Unknown' : date.toLocaleString()
+}
+
+function statusClass(status: string | null | undefined): string {
+  if (status === 'succeeded') return 'bg-emerald-50 text-emerald-700'
+  if (status === 'failed') return 'bg-rose-50 text-rose-700'
+  if (status === 'running') return 'bg-amber-50 text-amber-700'
+  return 'bg-slate-100 text-slate-600'
+}
 
 function AdminDashboardPage() {
+  const supabase = getSupabaseClient()
+  const [access, setAccess] = useState<AccessState>('checking')
+  const [sources, setSources] = useState<Source[]>([])
+  const [runs, setRuns] = useState<Run[]>([])
+  const [loading, setLoading] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [error, setError] = useState('')
+  const [syncSummary, setSyncSummary] = useState<RefreshSummary | null>(null)
+
+  const loadStatus = useCallback(async () => {
+    if (!supabase) return
+    setLoading(true)
+    const [sourceResult, runResult] = await Promise.all([
+      supabase
+        .from('ingestion_sources')
+        .select('id,name,source_type,base_url,is_enabled,config,notes,created_at,updated_at')
+        .order('name', { ascending: true }),
+      supabase
+        .from('ingestion_runs')
+        .select('id,source_id,status,started_at,finished_at,records_discovered,records_created,records_updated,records_skipped,error_message,metadata,created_at,lease_expires_at')
+        .order('started_at', { ascending: false })
+        .limit(30),
+    ])
+
+    if (sourceResult.error || runResult.error) {
+      setError(sourceResult.error?.message ?? runResult.error?.message ?? 'Could not load ingestion status.')
+    } else {
+      setSources(sourceResult.data ?? [])
+      setRuns(runResult.data ?? [])
+      setError('')
+    }
+    setLoading(false)
+  }, [supabase])
+
+  useEffect(() => {
+    let active = true
+    const authorize = async () => {
+      if (!supabase) {
+        if (active) setAccess('unavailable')
+        return
+      }
+
+      const { data: userData, error: authError } = await supabase.auth.getUser()
+      if (!active) return
+      if (authError || !userData.user) {
+        setAccess('signed_out')
+        return
+      }
+
+      const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin', { uid: userData.user.id })
+      if (!active) return
+      if (adminError) {
+        setError(adminError.message)
+        setAccess('forbidden')
+        return
+      }
+      if (isAdmin !== true) {
+        setAccess('forbidden')
+        return
+      }
+
+      setAccess('authorized')
+      await loadStatus()
+    }
+
+    void authorize()
+    return () => {
+      active = false
+    }
+  }, [supabase, loadStatus])
+
+  const latestRunsBySource = useMemo(() => {
+    const latest = new Map<string, Run>()
+    for (const run of runs) {
+      if (!latest.has(run.source_id)) latest.set(run.source_id, run)
+    }
+    return [...latest.values()]
+  }, [runs])
+
+  const totals = useMemo(() => latestRunsBySource.reduce(
+    (sum, run) => ({
+      discovered: sum.discovered + run.records_discovered,
+      created: sum.created + run.records_created,
+      updated: sum.updated + run.records_updated,
+      skipped: sum.skipped + run.records_skipped,
+    }),
+    { discovered: 0, created: 0, updated: 0, skipped: 0 },
+  ), [latestRunsBySource])
+
+  const lastSuccessfulRun = runs.find((run) => run.status === 'succeeded')
+
+  async function syncSources() {
+    if (!supabase || syncing) return
+    setSyncing(true)
+    setError('')
+    setSyncSummary(null)
+
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke<RefreshSummary>('refresh-events', {
+        body: {},
+      })
+
+      if (invokeError) {
+        let detail = invokeError.message
+        const context = 'context' in invokeError ? invokeError.context : undefined
+        if (context instanceof Response) {
+          try {
+            const payload = await context.clone().json() as { error?: string }
+            if (payload.error) detail = payload.error
+          } catch {
+            // Keep the SDK error when the response body is not JSON.
+          }
+        }
+        setError(`Source sync failed: ${detail}`)
+        await loadStatus()
+        return
+      }
+
+      if (!data) {
+        setError('The refresh function returned an empty response. Check the latest source run details below.')
+        await loadStatus()
+        return
+      }
+
+      setSyncSummary(data)
+      if (!data.ok || data.failedRuns > 0) {
+        setError(`${data.failedRuns} source run(s) failed or did not return a summary. Review the source status below.`)
+      }
+      await loadStatus()
+    } catch (syncError) {
+      setError(syncError instanceof Error ? syncError.message : 'An unexpected source-sync error occurred.')
+      await loadStatus()
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  if (access === 'checking') {
+    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><p role="status" className="text-sm text-[#65738B]">Checking administrator access…</p></section>
+  }
+
+  if (access === 'unavailable') {
+    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><h1 className="text-2xl font-semibold text-[#172033]">Admin dashboard unavailable</h1><p className="mt-2 text-sm text-[#65738B]">Supabase is not configured for this deployment.</p></section>
+  }
+
+  if (access === 'signed_out') {
+    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><h1 className="text-2xl font-semibold text-[#172033]">Sign in required</h1><p className="mt-2 text-sm text-[#65738B]">Sign in with an authorized Code Nexus administrator account.</p></section>
+  }
+
+  if (access === 'forbidden') {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-7">
+          <ShieldCheck className="h-8 w-8 text-amber-700" aria-hidden="true" />
+          <h1 className="mt-4 text-2xl font-semibold text-[#172033]">Administrator access required</h1>
+          <p className="mt-2 text-sm leading-6 text-[#65738B]">
+            This account is not registered in the protected admin user list. Source syncing and ingestion records remain restricted to authorized administrators.
+          </p>
+          {error ? <p role="alert" className="mt-4 text-sm text-rose-700">{error}</p> : null}
+        </div>
+      </section>
+    )
+  }
+
   return (
-    <PagePlaceholder
-      title="Admin Dashboard — restricted preview"
-      description="Platform governance tools are not available in this MVP. Protected administration actions remain available only through the audited backend and authorized operator workflows."
-    />
+    <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="cnx-hero-panel flex flex-col gap-5 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-3xl">
+          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Protected operations</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Discovery Operations</h1>
+          <p className="mt-3 text-sm leading-7 text-[#65738B]">
+            Run the connected discovery sources and inspect real ingestion results. Scheduled refresh continues independently; this manual action is available only to authorized administrators.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => void loadStatus()} disabled={loading || syncing}>
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            Refresh status
+          </Button>
+          <Button onClick={() => void syncSources()} disabled={syncing || loading}>
+            <Zap className={`h-4 w-4 ${syncing ? 'animate-pulse' : ''}`} aria-hidden="true" />
+            {syncing ? 'Syncing sources…' : 'Sync sources now'}
+          </Button>
+        </div>
+      </div>
+
+      {error ? <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /><p>{error}</p></div> : null}
+
+      {syncSummary ? (
+        <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Source sync completed {syncSummary.ok ? 'successfully' : 'with issues'}</div>
+          <p className="mt-1 text-xs text-emerald-800">{syncSummary.sourcesAttempted} source(s) attempted · {syncSummary.sourceRunsWithSummary} run summaries received · {syncSummary.failedRuns} failures</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+            {[
+              ['Discovered', syncSummary.counts.discovered],
+              ['Created', syncSummary.counts.created],
+              ['Updated', syncSummary.counts.updated],
+              ['Published', syncSummary.counts.published],
+              ['Sent to review', syncSummary.counts.review],
+              ['Duplicates', syncSummary.counts.duplicate],
+              ['Failed', syncSummary.counts.failed],
+            ].map(([label, value]) => <div key={label} className="rounded-xl bg-white/80 p-3"><p className="text-xs text-[#65738B]">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#172033]">{value}</p></div>)}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={<Database className="h-5 w-5" />} label="Enabled sources" value={sources.filter((source) => source.is_enabled).length} />
+        <Metric icon={<Activity className="h-5 w-5" />} label="Latest discovered" value={totals.discovered} />
+        <Metric icon={<Zap className="h-5 w-5" />} label="Latest updates" value={totals.updated} />
+        <Metric icon={<Clock3 className="h-5 w-5" />} label="Last successful run" value={formatDate(lastSuccessfulRun?.finished_at)} />
+      </div>
+
+      <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5">
+          <h2 className="text-base font-semibold text-[#172033]">Connected sources</h2>
+          <p className="mt-1 text-sm text-[#65738B]">Source configuration and latest result, read directly from protected database tables.</p>
+          <div className="mt-4 space-y-3">
+            {sources.map((source) => {
+              const latest = latestRunsBySource.find((run) => run.source_id === source.id)
+              return (
+                <article key={source.id} className="rounded-2xl border border-[#E9EDF4] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold text-[#172033]">{source.name}</h3>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${source.is_enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{source.is_enabled ? 'Enabled' : 'Disabled'}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#8995A9]">{source.source_type} · {source.base_url ?? 'No source URL'}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span className={`rounded-full px-2.5 py-1 font-semibold ${statusClass(latest?.status)}`}>{latest?.status ?? 'No run yet'}</span>
+                    <span className="text-[#8995A9]">{formatDate(latest?.finished_at ?? latest?.started_at)}</span>
+                  </div>
+                  {latest?.error_message ? <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-2 text-xs leading-5 text-rose-700">{latest.error_message}</p> : null}
+                </article>
+              )
+            })}
+            {!sources.length && !loading ? <p className="text-sm text-[#65738B]">No source configurations are available.</p> : null}
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5">
+          <h2 className="text-base font-semibold text-[#172033]">Recent ingestion runs</h2>
+          <p className="mt-1 text-sm text-[#65738B]">Latest run history with source-level counts and failure details.</p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-xs">
+              <thead><tr className="border-b border-[#E9EDF4] text-[#65738B]"><th className="py-3 pr-3 font-semibold">Source</th><th className="py-3 pr-3 font-semibold">Status</th><th className="py-3 pr-3 font-semibold">Found</th><th className="py-3 pr-3 font-semibold">Created</th><th className="py-3 pr-3 font-semibold">Updated</th><th className="py-3 font-semibold">Started</th></tr></thead>
+              <tbody>
+                {runs.map((run) => {
+                  const source = sources.find((item) => item.id === run.source_id)
+                  return <tr key={run.id} className="border-b border-[#F0F2F6] align-top last:border-0">
+                    <td className="py-3 pr-3 font-medium text-[#172033]">{source?.name ?? 'Unknown source'}{run.error_message ? <p className="mt-1 max-w-44 text-rose-700">{run.error_message}</p> : null}</td>
+                    <td className="py-3 pr-3"><span className={`rounded-full px-2 py-1 font-semibold ${statusClass(run.status)}`}>{run.status}</span></td>
+                    <td className="py-3 pr-3 tabular-nums">{run.records_discovered}</td>
+                    <td className="py-3 pr-3 tabular-nums">{run.records_created}</td>
+                    <td className="py-3 pr-3 tabular-nums">{run.records_updated}</td>
+                    <td className="py-3 text-[#65738B]">{formatDate(run.started_at)}</td>
+                  </tr>
+                })}
+              </tbody>
+            </table>
+            {!runs.length && !loading ? <p className="py-6 text-sm text-[#65738B]">No ingestion runs recorded yet.</p> : null}
+          </div>
+        </section>
+      </div>
+
+      <p className="mt-6 text-xs leading-5 text-[#8995A9]">
+        Manual sync uses the signed-in session and the backend administrator check. The cron secret and service-role key are never sent to the browser.
+      </p>
+    </section>
+  )
+}
+
+function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+  return (
+    <article className="rounded-2xl border border-[#E5EAF2] bg-white p-4 shadow-sm shadow-[#172033]/5">
+      <div className="flex items-center gap-2 text-[#4263EB]">{icon}<span className="text-xs font-semibold text-[#65738B]">{label}</span></div>
+      <p className="mt-3 break-words text-2xl font-semibold tracking-tight text-[#172033]">{value}</p>
+    </article>
   )
 }
 
