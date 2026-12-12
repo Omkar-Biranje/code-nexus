@@ -17,7 +17,7 @@ function parseEnvOutput(output) {
 }
 
 function readLocalSupabaseConfig() {
-  const output = execFileSync('npx', ['supabase', 'status', '--env', '--output-format', 'text'], {
+  const output = execFileSync('npx', ['supabase', 'status', '--output', 'env'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })
