@@ -10,6 +10,8 @@ import HomePage from '../pages/HomePage'
 import LoginPage from '../pages/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import OrganizerDashboardPage from '../pages/OrganizerDashboardPage'
+import HostedEventRegistrationPage from '../pages/HostedEventRegistrationPage'
+import MyRegistrationsPage from '../pages/MyRegistrationsPage'
 import ProfilePage from '../pages/ProfilePage'
 import NotificationsPage from '../pages/NotificationsPage'
 import ProjectWorkspacePage from '../pages/ProjectWorkspacePage'
@@ -39,6 +41,8 @@ function AppRoutes() {
           <Route path="tasks" element={<TaskManagerPage />} />
           <Route path="workspace/:projectId" element={<ProjectWorkspacePage />} />
           <Route path="organizer" element={<OrganizerDashboardPage />} />
+          <Route path="my-registrations" element={<MyRegistrationsPage />} />
+          <Route path="hackathons/:hackathonId/register" element={<HostedEventRegistrationPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
