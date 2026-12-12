@@ -158,7 +158,7 @@ Deno.serve(async (request: Request) => {
       return jsonResponse(request, allowedOrigins, { error: 'hackathonIds must contain up to 20 UUIDs' }, 400)
     }
     const force = body.force === true
-    if (force && caller !== 'admin' && hackathonIds === null) {
+    if (force && caller !== 'admin') {
       return jsonResponse(request, allowedOrigins, { error: 'Forced batch enrichment is restricted to admins' }, 403)
     }
     if (!fetchDependencies.pinnedFetch) {
