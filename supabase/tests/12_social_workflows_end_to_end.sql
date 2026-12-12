@@ -1,6 +1,28 @@
 begin;
 select no_plan();
 
+select has_function('public','notify_task_comment','task comment notification trigger function exists');
+select ok(
+  exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='task_comments'
+      and t.tgname='task_comments_notify_task_stakeholders'
+      and not t.tgisinternal
+  ),
+  'task comment notification trigger is installed'
+);
+select ok(
+  not has_function_privilege('anon','public.notify_task_comment()','execute')
+  and not has_function_privilege('authenticated','public.notify_task_comment()','execute'),
+  'task comment notification trigger function cannot be called directly by clients'
+);
+select ok(
+  pg_get_functiondef('public.enqueue_whatsapp_notification()'::regprocedure) like '%task_comment%',
+  'task comment notifications are eligible for the consent-gated WhatsApp outbox'
+);
+
 create temporary table cnx_workflow_test_users (
   role_name text primary key,
   user_id uuid not null unique,
