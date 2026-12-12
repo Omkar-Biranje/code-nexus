@@ -26,9 +26,19 @@ begin
 end
 $baseline$;
 
-drop trigger if exists hackathons_set_updated_at on public.hackathons;
-drop trigger if exists ingestion_sources_set_updated_at on public.ingestion_sources;
-drop trigger if exists discovered_events_set_updated_at on public.discovered_events;
+do $baseline_triggers$
+begin
+  if to_regclass('public.hackathons') is not null then
+    execute 'drop trigger if exists hackathons_set_updated_at on public.hackathons';
+  end if;
+  if to_regclass('public.ingestion_sources') is not null then
+    execute 'drop trigger if exists ingestion_sources_set_updated_at on public.ingestion_sources';
+  end if;
+  if to_regclass('public.discovered_events') is not null then
+    execute 'drop trigger if exists discovered_events_set_updated_at on public.discovered_events';
+  end if;
+end
+$baseline_triggers$;
 
 -- Updated-at trigger helper
 create or replace function public.set_updated_at()
