@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowUpRight, BellRing, CalendarPlus, CheckCircle2, ClipboardList, Megaphone, PlusCircle, RefreshCw, ShieldCheck, Users } from 'lucide-react'
+import { BellRing, CalendarPlus, CheckCircle2, ClipboardList, Megaphone, PlusCircle, RefreshCw, ShieldCheck, Users } from 'lucide-react'
 import {
   createHostedEvent, getErrorText, getEventAnnouncements, getEventRegistrations,
   getOrganizerEvents, getOrganizerMemberships, publishEventAnnouncement,
@@ -279,7 +279,7 @@ function OrganizerDashboardPage() {
   )
 }
 
-function Metric({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
+function Metric({ icon, label, value, hint }: { icon: ReactNode; label: string; value: string; hint?: string }) {
   return <div className="rounded-2xl border border-[#E5EAF2] bg-white p-5"><div className="flex items-center gap-2 text-[#4263EB]">{icon}<span className="text-xs font-medium text-[#8995A9]">{label}</span></div><p className="mt-3 text-2xl font-semibold capitalize text-[#172033]">{value}</p>{hint ? <p className="mt-1 text-xs text-[#8995A9]">{hint}</p> : null}</div>
 }
 function StatusPill({ value }: { value: string }) {
