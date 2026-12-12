@@ -5,6 +5,7 @@ import {
   listEnabledSources,
   type RunSummary,
 } from '../_shared/engine.ts'
+import { classifyRefreshSourceError } from '../_shared/refreshSummary.ts'
 import {
   authorizeAdminOrCron,
   corsHeaders,
@@ -75,9 +76,9 @@ Deno.serve(async (request: Request) => {
           ...(result.status === 'failed' ? { reason: result.errors[0] ?? 'source_run_failed' } : {}),
         })
       } catch (sourceError) {
-        const rawReason = sourceError instanceof Error ? sourceError.message : ''
-        const reason = /^[a-z0-9_]{1,80}$/i.test(rawReason) ? rawReason : 'source_run_failed'
-        if (reason === 'source_already_running') {
+        const classification = classifyRefreshSourceError(sourceError)
+        const reason = classification.reason
+        if (classification.status === 'already_running') {
           alreadyRunning += 1
           sourceResults.push({
             sourceId: source.id,
