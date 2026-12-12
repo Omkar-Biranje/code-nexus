@@ -96,7 +96,7 @@ select current_setting('test.workflow_team_id')::uuid,user_id,'member','invited'
 from cnx_workflow_test_users where role_name='invitee';
 
 select throws_ok(
-  $
+  $$
     insert into public.team_members(team_id,user_id,member_role,status)
     values (
       current_setting('test.workflow_team_id')::uuid,
@@ -104,7 +104,7 @@ select throws_ok(
       'member',
       'active'
     )
-  $,
+  $$,
   'P0001',
   'Only a team leader may invite a member',
   'team leaders cannot directly create active memberships outside the join-approval flow'
@@ -247,6 +247,11 @@ select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='task_comment' and payload->>'task_id'=current_setting('test.workflow_task_id')),
   1::bigint,
   'task comment notifies the task creator'
+);
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='invitee'),
+  true
 );
 select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='invitee') and notification_type='task_comment' and payload->>'task_id'=current_setting('test.workflow_task_id')),
