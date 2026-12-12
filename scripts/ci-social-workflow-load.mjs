@@ -17,7 +17,7 @@ function parseEnvOutput(output) {
 }
 
 function readLocalSupabaseConfig() {
-  const output = execFileSync('npx', ['supabase', 'status', '--output', 'env'], {
+  const output = execFileSync('npx', ['supabase', 'status', '--env', '--output-format', 'text'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -245,6 +245,17 @@ try {
     assert.ok(typesFor(ownTeam).includes('task_updated'), `User ${index + 1} is missing task status notification`)
     assert.ok(typesFor(ownTeam).includes('task_comment'), `User ${index + 1} is missing task comment notification`)
   }
+
+  const outboxRows = await request(
+    `${config.apiUrl}/rest/v1/whatsapp_notification_outbox?select=id&user_id=in.(${users.map(user => user.id).join(',')})`,
+    {
+      headers: {
+        apikey: config.serviceKey,
+        Authorization: `Bearer ${config.serviceKey}`,
+      },
+    },
+  )
+  assert.equal(outboxRows.length, 0, 'WhatsApp outbox received messages without a verified opt-in')
 
   // Cross-account isolation: user i+3 is not a member of team i and cannot
   // read or mutate its task, comment thread, or notification records.
