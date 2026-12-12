@@ -19,7 +19,7 @@ Organisers can view the participant list, accept/reject/cancel applications, and
 
 ## Notifications
 
-Registration receipt, waitlist status, organiser decisions, waitlist promotion, event cancellation/date/location/deadline changes, and organiser announcements create in-app notifications. The existing WhatsApp outbox queues the supported notification types only when the student's WhatsApp number is verified, WhatsApp notifications are enabled, the user has explicitly opted in, and the user has not opted out.
+Registration receipt, waitlist status, organiser decisions, waitlist promotion, event cancellation/date/location/deadline changes, organiser announcements, a 24-hour registration-deadline reminder, and a 24-hour event-start reminder create in-app notifications. Hosted-event reminders are scheduled every 30 minutes and deduplicated per registration/reminder type. The existing WhatsApp outbox queues the supported notification types only when the student's WhatsApp number is verified, WhatsApp notifications are enabled, the user has explicitly opted in, and the user has not opted out.
 
 The WhatsApp dispatcher remains paused until the Meta WhatsApp Business integration is configured. Follow [WHATSAPP_SETUP.md](./WHATSAPP_SETUP.md) to configure the Meta app, sender phone number, webhook, app secret, verification token, dispatch secret, and approved template. Store credentials only in Supabase Edge Function secrets and Vault as documented; never place them in source code or chat. Meta must approve the template before outbound notifications can be sent. STOP/UNSUBSCRIBE opt-out behavior remains enforced by the webhook.
 
