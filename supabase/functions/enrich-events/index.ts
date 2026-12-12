@@ -30,10 +30,7 @@ import {
   validateSourceUrl,
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
-import {
-  hasRegistrationUrlGap,
-  shouldSkipEnrichment,
-} from '../_shared/enrichmentPolicy.ts'
+import { shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
@@ -279,7 +276,7 @@ function shouldSkip(
   prior: { status: string; attempted_at: string | null; enriched_at: string | null; attempts?: number } | undefined,
   row: HackathonRow,
 ) {
-  return shouldSkipEnrichment(prior, Date.now(), hasRegistrationUrlGap(row))
+  return shouldSkipEnrichment(prior, Date.now(), hasEnrichmentGaps(row))
 }
 
 function hasEnrichmentGaps(row: HackathonRow): boolean {
