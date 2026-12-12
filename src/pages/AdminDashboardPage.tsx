@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap, Building2, XCircle } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap, Building2, XCircle, ExternalLink } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Database as DatabaseSchema } from '../types/database'
