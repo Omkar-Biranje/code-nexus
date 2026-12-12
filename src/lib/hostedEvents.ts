@@ -32,6 +32,13 @@ export interface EventRegistration {
   event?: HackathonRecord
 }
 
+interface ParticipantProfileRow {
+  participant_user_id: string
+  display_name: string | null
+  college: string | null
+  branch: string | null
+}
+
 export interface HostedEventDraft {
   title: string
   description: string
@@ -161,13 +168,14 @@ export async function getEventRegistrations(hackathonId: string): Promise<EventR
     { p_hackathon_id: hackathonId },
   )
   if (profileError) throw profileError
-  const byUser = new Map((profiles ?? []).map((profile) => [profile.participant_user_id, profile]))
+  const profileRows = (profiles ?? []) as ParticipantProfileRow[]
+  const byUser = new Map<string, ParticipantProfileRow>(profileRows.map((profile): [string, ParticipantProfileRow] => [profile.participant_user_id, profile]))
   return registrations.map((row) => {
     const profile = byUser.get(row.participant_user_id)
     return {
       ...row,
       participant: profile ? {
-        display_name: profile.display_name,
+        display_name: profile.display_name ?? 'Student',
         college: profile.college,
         branch: profile.branch,
       } : { display_name: 'Student', college: null, branch: null },
