@@ -1,5 +1,25 @@
 begin;
 
+-- Permit the dedicated task-comment notification type while preserving the
+-- complete existing notification taxonomy.
+alter table public.user_notifications
+  drop constraint if exists user_notifications_notification_type_check;
+
+alter table public.user_notifications
+  add constraint user_notifications_notification_type_check
+  check (notification_type = any (array[
+    'team_invite'::text,
+    'join_request'::text,
+    'join_accepted'::text,
+    'join_rejected'::text,
+    'task_assigned'::text,
+    'task_updated'::text,
+    'task_comment'::text,
+    'task_due'::text,
+    'hackathon_deadline'::text,
+    'system'::text
+  ]));
+
 -- Notify task creators and assignees when another teammate comments on their task.
 -- The comment author is excluded, duplicate recipients are collapsed, and the
 -- notification is idempotent for each user/comment pair.
