@@ -79,6 +79,14 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 - [ ] Only after staging tests pass, configure a separate production app/number or approved production sender and production secrets.
 
 
+## Which project to configure first
+
+The Vercel production frontend currently points to the **staging Supabase project** (`cdxrypnhpbklqxzjncso`). Therefore, to make WhatsApp notifications work for the currently deployed Code Nexus app, configure the Meta secrets in **staging** first and keep the Meta webhook callback set to:
+
+`https://cdxrypnhpbklqxzjncso.supabase.co/functions/v1/whatsapp-webhook`
+
+Do not point the single Meta app webhook at production while the frontend still writes registrations/notifications to staging; the production database does not yet contain those users or records. After the Auth/catalogue data migration and Vercel environment cutover are completed, switch the Meta webhook callback and WhatsApp secrets to production.
+
 ## Production rollout
 
 Production database project: `iwupkcprejgzqwgazgzf` (`https://iwupkcprejgzqwgazgzf.supabase.co`).
