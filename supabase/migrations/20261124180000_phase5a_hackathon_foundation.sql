@@ -6,6 +6,30 @@ begin;
 
 create extension if not exists pgcrypto;
 
+-- Production had the Phase 5A objects created before migration history was enabled.
+-- Rebuild only the original Phase 5A policies/triggers safely so this baseline can
+-- be adopted into the tracked migration sequence without dropping any tables/data.
+do $baseline$
+declare r record;
+begin
+  for r in
+    select tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = any (array[
+        'admin_users','hackathons','ingestion_sources','ingestion_runs',
+        'discovered_events','event_source_history','event_verification_logs','saved_hackathons'
+      ])
+  loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end
+$baseline$;
+
+drop trigger if exists hackathons_set_updated_at on public.hackathons;
+drop trigger if exists ingestion_sources_set_updated_at on public.ingestion_sources;
+drop trigger if exists discovered_events_set_updated_at on public.discovered_events;
+
 -- Updated-at trigger helper
 create or replace function public.set_updated_at()
 returns trigger
