@@ -367,7 +367,11 @@ function OrganizerVerificationQueue() {
     setLoading(false)
   }, [supabase])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => { if (active) return load() })
+    return () => { active = false }
+  }, [load])
 
   async function review(id: string, decision: 'verified' | 'rejected') {
     if (!supabase) return
