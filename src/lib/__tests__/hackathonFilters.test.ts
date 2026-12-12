@@ -100,6 +100,19 @@ describe('hackathon filtering', () => {
     expect(filterHackathonsClientSide(records, { ...baseFilters, entryFee: 'paid', prize: 'not_specified', teamSize: '1' }, now).map((r) => r.id)).toEqual(['2'])
   })
 
+  it('treats 5+ as any known team capacity of at least five', () => {
+    const records = [
+      makeRecord({ id: 'small', team_size_min: 2, team_size_max: 4 }),
+      makeRecord({ id: 'exact-five', team_size_min: 2, team_size_max: 5 }),
+      makeRecord({ id: 'larger-team', team_size_min: 6, team_size_max: 8 }),
+      makeRecord({ id: 'unknown-capacity', team_size_min: 1, team_size_max: null }),
+    ]
+
+    expect(
+      filterHackathonsClientSide(records, { ...baseFilters, teamSize: '5+' }, now).map((record) => record.id),
+    ).toEqual(['exact-five', 'larger-team'])
+  })
+
   it('excludes expired registrations from open registration filter', () => {
     const records = [
       makeRecord({ id: 'open', registration_deadline: '2026-07-01T00:00:00Z' }),
