@@ -70,11 +70,11 @@ select set_config(
 select set_config(
   'test.workflow_team_id',
   public.create_team_with_requirements(
-    'CI Workflow Team',
-    'Disposable team for end-to-end workflow checks.',
-    'Verify invitations, approvals, tasks and notifications.',
-    null,
-    5,
+    'CI Workflow Team'::text,
+    'Disposable team for end-to-end workflow checks.'::text,
+    'Verify invitations, approvals, tasks and notifications.'::text,
+    null::uuid,
+    5::smallint,
     '[{"skill_name":"Python","min_proficiency":3,"importance":"required","role_name":"Backend"}]'::jsonb
   )::text,
   true
