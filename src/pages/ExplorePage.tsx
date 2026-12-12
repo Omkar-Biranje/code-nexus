@@ -31,7 +31,9 @@ function ExplorePage() {
   const [error, setError] = useState<string | undefined>()
   const [reloadKey, setReloadKey] = useState(0)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null)
-  const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'polling' | 'offline'>('connecting')
+  const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'polling' | 'offline'>(() =>
+    getSupabaseClient() ? 'connecting' : 'offline',
+  )
   const filterDebounceRef = useRef<number | null>(null)
   const appliedFiltersRef = useRef(appliedFilters)
 
@@ -90,10 +92,7 @@ function ExplorePage() {
 
   useEffect(() => {
     const supabase = getSupabaseClient()
-    if (!supabase) {
-      setLiveStatus('offline')
-      return
-    }
+    if (!supabase) return
 
     let active = true
     let refreshTimeout: number | null = null
