@@ -173,6 +173,17 @@ export async function getEventRegistrations(hackathonId: string): Promise<EventR
   })
 }
 
+
+export async function hasActiveRegistration(userId: string, hackathonId: string): Promise<boolean> {
+  const client = db()
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.from('event_registrations').select('id')
+    .eq('participant_user_id', userId).eq('hackathon_id', hackathonId)
+    .in('status', ['registered','waitlisted','accepted']).maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
 export async function registerForHostedEvent(input: {
   hackathonId: string; teamName?: string; note?: string; shareProfile: boolean
 }): Promise<{ registration_id: string; status: 'registered' | 'waitlisted' }> {
