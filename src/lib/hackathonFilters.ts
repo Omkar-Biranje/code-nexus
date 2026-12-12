@@ -68,6 +68,9 @@ export function filterHackathonsClientSide(
       }
     }
 
+    // Registration closure is a hard stop, even when the event itself is scheduled later.
+    if (isRegistrationClosedForDisplay(record.registration_deadline, now)) return false
+
     // Expired events should not be treated as open/current records in filtered views.
     if (isEventExpired(record.event_end_at, now)) return false
 
