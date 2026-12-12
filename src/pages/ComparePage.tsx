@@ -190,7 +190,7 @@ function ComparePage() {
             </article>
             <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Strongest skill overlap</p>
-              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{bestFit?.skillFit !== null && bestFit?.skillFit !== undefined ? bestFit.skillFit + '%' : '—'}</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{bestFit && bestFit.skillFit !== null ? bestFit.skillFit + '%' : '—'}</p>
               <p className="mt-1 truncate text-xs text-[#65738B]">{bestFit ? bestFit.record.title : 'Add skills to your profile to see a fit signal'}</p>
             </article>
             <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
