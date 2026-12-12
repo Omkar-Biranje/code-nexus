@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { getSupabaseClient } from '../lib/supabase'
@@ -61,7 +61,7 @@ function AdminDashboardPage() {
       supabase
         .from('ingestion_runs')
         .select('id,source_id,status,started_at,finished_at,records_discovered,records_created,records_updated,records_skipped,error_message,metadata,created_at,lease_expires_at')
-        .order('started_at', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(30),
     ])
 
@@ -312,7 +312,7 @@ function AdminDashboardPage() {
   )
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) {
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string | number }) {
   return (
     <article className="rounded-2xl border border-[#E5EAF2] bg-white p-4 shadow-sm shadow-[#172033]/5">
       <div className="flex items-center gap-2 text-[#4263EB]">{icon}<span className="text-xs font-semibold text-[#65738B]">{label}</span></div>
