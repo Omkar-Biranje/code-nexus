@@ -6,6 +6,7 @@ create temporary table cnx_workflow_test_users (
   user_id uuid not null unique,
   email text not null unique
 ) on commit drop;
+grant select on cnx_workflow_test_users to authenticated;
 
 insert into cnx_workflow_test_users(role_name,user_id,email)
 values
@@ -225,6 +226,7 @@ select is(
 
 -- WhatsApp remains opt-in only: disposable users have WhatsApp disabled, so
 -- workflow notifications do not enqueue outbound messages.
+reset role;
 select is(
   (select count(*) from public.whatsapp_notification_outbox o join public.user_notifications n on n.id=o.notification_id where n.payload->>'team_id'=current_setting('test.workflow_team_id')),
   0::bigint,
