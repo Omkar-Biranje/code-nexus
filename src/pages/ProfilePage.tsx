@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
