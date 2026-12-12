@@ -10,6 +10,7 @@ import {
 import Button from '../components/ui/Button'
 import type { HackathonFilters, HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathons, getDefaultHackathonFilters } from '../lib/hackathons'
+import { getSupabaseClient } from '../lib/supabase'
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
@@ -30,10 +31,12 @@ function ExplorePage() {
   const [error, setError] = useState<string | undefined>()
   const [reloadKey, setReloadKey] = useState(0)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null)
+  const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'polling' | 'offline'>('connecting')
   const filterDebounceRef = useRef<number | null>(null)
+  const appliedFiltersRef = useRef(appliedFilters)
 
-  const load = useCallback(async (filters: HackathonFilters) => {
-    setState('loading')
+  const load = useCallback(async (filters: HackathonFilters, quiet = false) => {
+    if (!quiet) setState('loading')
     setError(undefined)
     const result = await fetchPublishedHackathons(filters)
     setLastRefreshedAt(new Date())
@@ -80,6 +83,51 @@ function ExplorePage() {
   useEffect(() => () => {
     if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
   }, [])
+
+  useEffect(() => {
+    appliedFiltersRef.current = appliedFilters
+  }, [appliedFilters])
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setLiveStatus('offline')
+      return
+    }
+
+    let active = true
+    let refreshTimeout: number | null = null
+    const scheduleRefresh = () => {
+      if (refreshTimeout !== null) window.clearTimeout(refreshTimeout)
+      refreshTimeout = window.setTimeout(() => {
+        refreshTimeout = null
+        void load(appliedFiltersRef.current, true)
+      }, 800)
+    }
+
+    const channel = supabase
+      .channel('explore-hackathons-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hackathons' }, scheduleRefresh)
+      .subscribe((status) => {
+        if (!active) return
+        if (status === 'SUBSCRIBED') setLiveStatus('connected')
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setLiveStatus('polling')
+        }
+      })
+
+    // A 60-second database check remains active as a fallback if Realtime disconnects.
+    const pollingId = window.setInterval(() => {
+      void load(appliedFiltersRef.current, true)
+    }, 60_000)
+
+    return () => {
+      active = false
+      if (refreshTimeout !== null) window.clearTimeout(refreshTimeout)
+      window.clearInterval(pollingId)
+      void supabase.removeChannel(channel)
+    }
+  }, [load])
 
   const totalPages = Math.max(1, Math.ceil(total / appliedFilters.pageSize))
   const canPrev = appliedFilters.page > 1
@@ -153,12 +201,22 @@ function ExplorePage() {
           <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
             {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
           </p>
+          <p className="mt-1 text-xs text-[#8995A9]" aria-live="polite">
+            {liveStatus === 'connected'
+              ? 'Live updates connected · automatic 60-second safety refresh active.'
+              : liveStatus === 'polling'
+                ? 'Live connection unavailable · automatically checking the database every 60 seconds.'
+                : liveStatus === 'offline'
+                  ? 'Live updates unavailable because Supabase is not configured.'
+                  : 'Connecting to live updates · automatic 60-second safety refresh active.'}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={state === 'loading'}>
             <RefreshCw className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
-            Refresh listings
+            Refresh database
           </Button>
+          <p className="max-w-52 text-xs leading-5 text-[#8995A9]">Reloads current records from the database. It does not start an external-source sync.</p>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
             Sort
           </label>
