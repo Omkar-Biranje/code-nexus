@@ -1,6 +1,6 @@
 begin;
 
-select plan(3);
+select plan(4);
 
 select ok(
   exists (select 1 from pg_extension where extname = 'pg_cron'),
@@ -17,12 +17,18 @@ select is(
     select count(*)::integer
     from cron.job
     where jobname in (
-      'code-nexus-refresh-events-hourly',
+      'code-nexus-refresh-events-every-30m',
       'code-nexus-expire-events-daily'
     )
   ),
   2,
-  'hourly refresh and daily expiry schedules are registered'
+  '30-minute refresh and daily expiry schedules are registered'
+);
+
+select is(
+  (select schedule from cron.job where jobname = 'code-nexus-refresh-events-every-30m'),
+  '*/30 * * * *',
+  'source discovery automatically runs every thirty minutes'
 );
 
 select * from finish();

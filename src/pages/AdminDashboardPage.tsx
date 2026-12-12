@@ -14,6 +14,18 @@ type RefreshSummary = {
   sourceRunsWithSummary: number
   runsWithoutSummary: number
   sourcesSkipped: number
+  sourcesAlreadyRunning: number
+  sourceResults: Array<{
+    sourceId: string
+    sourceName: string
+    status: 'succeeded' | 'failed' | 'already_running'
+    reason?: string
+    discovered: number
+    created: number
+    updated: number
+    review: number
+    failed: number
+  }>
   failedRuns: number
   counts: {
     discovered: number
@@ -25,26 +37,6 @@ type RefreshSummary = {
     skipped: number
     failed: number
   }
-}
-
-type EnrichmentAuditResponse = {
-  ok: boolean
-  candidateCount: number
-  counts: {
-    processed: number
-    succeeded: number
-    partial: number
-    needsReview: number
-    blocked: number
-    failed: number
-    skipped: number
-  }
-  results: Array<{ id: string; title?: string; status: string; updatedFields?: string[]; issues?: string[] }>
-}
-
-type EnrichmentAuditTotals = EnrichmentAuditResponse['counts']
-const emptyAuditTotals: EnrichmentAuditTotals = {
-  processed: 0, succeeded: 0, partial: 0, needsReview: 0, blocked: 0, failed: 0, skipped: 0,
 }
 
 function formatDate(value: string | null | undefined): string {
@@ -69,14 +61,6 @@ function AdminDashboardPage() {
   const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState('')
   const [syncSummary, setSyncSummary] = useState<RefreshSummary | null>(null)
-
-  const [auditIds, setAuditIds] = useState<string[]>([])
-  const [auditOffset, setAuditOffset] = useState(0)
-  const [auditPrepared, setAuditPrepared] = useState(false)
-  const [auditBusy, setAuditBusy] = useState(false)
-  const [auditMessage, setAuditMessage] = useState('')
-  const [auditTotals, setAuditTotals] = useState<EnrichmentAuditTotals>(emptyAuditTotals)
-  const [auditResults, setAuditResults] = useState<EnrichmentAuditResponse['results']>([])
 
   const loadStatus = useCallback(async () => {
     if (!supabase) return
@@ -159,78 +143,6 @@ function AdminDashboardPage() {
 
   const lastSuccessfulRun = runs.find((run) => run.status === 'succeeded')
 
-  async function prepareDetailAudit() {
-    if (!supabase || auditBusy) return
-    setAuditBusy(true)
-    setAuditMessage('')
-    const { data, error: queryError } = await supabase
-      .from('hackathons')
-      .select('id')
-      .eq('event_origin', 'external')
-      .eq('publication_status', 'published')
-      .or('is_cancelled.is.null,is_cancelled.eq.false')
-      .order('title', { ascending: true })
-      .limit(500)
-    if (queryError) {
-      setAuditMessage('Could not load published listings: ' + queryError.message)
-      setAuditBusy(false)
-      return
-    }
-    const ids = (data ?? []).map((row) => row.id)
-    setAuditIds(ids)
-    setAuditOffset(0)
-    setAuditPrepared(true)
-    setAuditTotals(emptyAuditTotals)
-    setAuditResults([])
-    setAuditMessage(ids.length
-      ? ids.length + ' published external listing(s) queued. Recheck them in batches of 10.'
-      : 'No published external listings are available for a re-audit.')
-    setAuditBusy(false)
-  }
-
-  async function runNextAuditBatch() {
-    if (!supabase || auditBusy || !auditPrepared) return
-    const batch = auditIds.slice(auditOffset, auditOffset + 10)
-    if (batch.length === 0) {
-      setAuditMessage('The prepared listing audit is complete.')
-      return
-    }
-    setAuditBusy(true)
-    setAuditMessage('Checking source event pages and separate registration destinations…')
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke<EnrichmentAuditResponse>('enrich-events', {
-        body: { hackathonIds: batch, limit: batch.length, force: true },
-      })
-      if (invokeError || !data) {
-        setAuditMessage('Audit batch failed: ' + (invokeError?.message ?? 'No response returned.'))
-        return
-      }
-      setAuditTotals((current) => ({
-        processed: current.processed + data.counts.processed,
-        succeeded: current.succeeded + data.counts.succeeded,
-        partial: current.partial + data.counts.partial,
-        needsReview: current.needsReview + data.counts.needsReview,
-        blocked: current.blocked + data.counts.blocked,
-        failed: current.failed + data.counts.failed,
-        skipped: current.skipped + data.counts.skipped,
-      }))
-      setAuditResults((current) => [...current, ...(data.results ?? [])].slice(-30))
-      const nextOffset = auditOffset + batch.length
-      setAuditOffset(nextOffset)
-      setAuditMessage(
-        'Checked ' + Math.min(nextOffset, auditIds.length) + ' of ' + auditIds.length +
-        '. This batch: ' + data.counts.succeeded + ' complete, ' + data.counts.partial +
-        ' partial, ' + data.counts.needsReview + ' needing review, ' + data.counts.failed +
-        ' failed. Missing source facts are left blank, not invented.',
-      )
-      await loadStatus()
-    } catch (auditError) {
-      setAuditMessage(auditError instanceof Error ? auditError.message : 'The audit batch could not be completed.')
-    } finally {
-      setAuditBusy(false)
-    }
-  }
-
   async function syncSources() {
     if (!supabase || syncing) return
     setSyncing(true)
@@ -311,7 +223,7 @@ function AdminDashboardPage() {
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Protected operations</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Discovery Operations</h1>
           <p className="mt-3 text-sm leading-7 text-[#65738B]">
-            Run the connected discovery sources and inspect real ingestion results. Scheduled refresh continues independently; this manual action is available only to authorized administrators.
+            Discovery runs automatically on a schedule. This protected page monitors source health and offers an optional immediate sync; the platform does not depend on manual review to keep verified listings current.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -331,7 +243,7 @@ function AdminDashboardPage() {
       {syncSummary ? (
         <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Source sync completed {syncSummary.ok ? 'successfully' : 'with issues'}</div>
-          <p className="mt-1 text-xs text-emerald-800">{syncSummary.sourcesAttempted} source(s) attempted · {syncSummary.sourceRunsWithSummary} run summaries received · {syncSummary.failedRuns} failures</p>
+          <p className="mt-1 text-xs text-emerald-800">{syncSummary.sourcesAttempted} source(s) attempted · {syncSummary.sourceRunsWithSummary} run summaries received · {syncSummary.sourcesAlreadyRunning} already syncing · {syncSummary.failedRuns} failures</p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {[
               ['Discovered', syncSummary.counts.discovered],
@@ -343,55 +255,29 @@ function AdminDashboardPage() {
               ['Failed', syncSummary.counts.failed],
             ].map(([label, value]) => <div key={label} className="rounded-xl bg-white/80 p-3"><p className="text-xs text-[#65738B]">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums text-[#172033]">{value}</p></div>)}
           </div>
+          {syncSummary.sourceResults.length ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {syncSummary.sourceResults.map((source) => (
+                <span key={source.sourceId} className={`rounded-lg px-3 py-2 text-xs font-semibold ${source.status === 'succeeded' ? 'bg-white text-emerald-700' : source.status === 'already_running' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+                  {source.sourceName}: {source.status === 'already_running' ? 'already syncing' : source.status}
+                  {source.status === 'failed' && source.reason ? ' · ' + source.reason : ''}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       <section className="mt-7 rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-3xl">
-            <div className="flex items-center gap-2 text-[#4263EB]"><ShieldCheck className="h-5 w-5" /><p className="text-xs font-semibold uppercase tracking-[0.14em]">Quality control</p></div>
-            <h2 className="mt-2 text-xl font-semibold text-[#172033]">Re-audit published event details</h2>
-            <p className="mt-2 text-sm leading-6 text-[#65738B]">Fetch the source event page and verify its separate registration destination again. This bypasses enrichment cooldowns for the selected batch. The audit only fills fields supported by the source; unavailable dates, location or skills remain unspecified.</p>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => void prepareDetailAudit()} disabled={auditBusy || syncing}>
-              {auditPrepared ? 'Prepare again' : 'Prepare audit'}
-            </Button>
-            <Button onClick={() => void runNextAuditBatch()} disabled={!auditPrepared || auditBusy || auditOffset >= auditIds.length || auditIds.length === 0}>
-              {auditBusy ? 'Auditing…' : 'Recheck next 10'}
-            </Button>
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><ShieldCheck className="h-5 w-5" /></div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4263EB]">Automatic quality control</p>
+            <h2 className="mt-1 text-xl font-semibold text-[#172033]">Event details are rechecked automatically</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-[#65738B]">The scheduled enrichment worker checks up to 20 incomplete public listings every five minutes. It verifies the event page and registration destination separately, retries unresolved source fields daily, and archives closed registrations through the scheduled expiry job. No manual audit or approval is needed for records that meet the automated verification rules.</p>
+            <p className="mt-3 text-xs leading-5 text-[#8995A9]">A source may not publish an event date, venue, skills or prize details. Those fields stay marked as unavailable rather than being guessed. Listings that fail identity or registration checks remain out of public discovery.</p>
           </div>
         </div>
-        {auditPrepared ? (
-          <>
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#65738B]">
-              <span>{Math.min(auditOffset, auditIds.length)} / {auditIds.length} listings checked</span>
-              <span>{auditIds.length ? Math.round(Math.min(auditOffset, auditIds.length) / auditIds.length * 100) : 0}% complete</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E9EDF5]"><div className="h-full rounded-full bg-[#4263EB] transition-all" style={{ width: (auditIds.length ? Math.min(100, auditOffset / auditIds.length * 100) : 0) + '%' }} /></div>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {([
-                ['Processed', auditTotals.processed],
-                ['Complete', auditTotals.succeeded],
-                ['Partial', auditTotals.partial],
-                ['Review', auditTotals.needsReview],
-                ['Blocked', auditTotals.blocked],
-                ['Failed', auditTotals.failed],
-                ['Skipped', auditTotals.skipped],
-              ] as const).map(([label, value]) => <div key={label} className="rounded-xl bg-[#F7F8FC] p-3"><p className="text-xs text-[#65738B]">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-[#172033]">{value}</p></div>)}
-            </div>
-          </>
-        ) : null}
-        {auditMessage ? <p role="status" aria-live="polite" className="mt-4 rounded-xl bg-[#F4F6FF] px-3 py-2.5 text-sm leading-6 text-[#344A9A]">{auditMessage}</p> : null}
-        {auditResults.length ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-xs">
-              <thead><tr className="border-b border-[#E9EDF4] text-[#65738B]"><th className="py-2 pr-3">Event</th><th className="py-2 pr-3">Result</th><th className="py-2 pr-3">Updated fields</th><th className="py-2">Issues</th></tr></thead>
-              <tbody>{auditResults.slice(-10).map((result) => <tr key={result.id} className="border-b border-[#F0F2F6] align-top last:border-0"><td className="max-w-56 py-3 pr-3 font-medium text-[#172033]">{result.title ?? result.id}</td><td className="py-3 pr-3 text-[#46546D]">{result.status}</td><td className="py-3 pr-3 text-[#65738B]">{result.updatedFields?.length ? result.updatedFields.join(', ') : 'No source-confirmed changes'}</td><td className="py-3 text-[#65738B]">{result.issues?.length ? result.issues.join(', ') : 'None reported'}</td></tr>)}</tbody>
-            </table>
-          </div>
-        ) : null}
-        {auditPrepared && auditOffset >= auditIds.length && auditIds.length > 0 ? <p className="mt-3 text-sm font-semibold text-emerald-700">All prepared listings have been re-audited.</p> : null}
       </section>
 
       <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

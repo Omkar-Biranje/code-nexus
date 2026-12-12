@@ -5,6 +5,7 @@ import {
   listEnabledSources,
   type RunSummary,
 } from '../_shared/engine.ts'
+import { classifyRefreshSourceError } from '../_shared/refreshSummary.ts'
 import {
   authorizeAdminOrCron,
   corsHeaders,
@@ -46,12 +47,64 @@ Deno.serve(async (request: Request) => {
 
     const { sources, skippedSourceCount } = await listEnabledSources(client)
     const results: RunSummary[] = []
+    const sourceResults: Array<{
+      sourceId: string
+      sourceName: string
+      status: 'succeeded' | 'failed' | 'already_running'
+      reason?: string
+      discovered: number
+      created: number
+      updated: number
+      review: number
+      failed: number
+    }> = []
     let runsWithoutSummary = 0
+    let alreadyRunning = 0
     for (const source of sources) {
       try {
-        results.push(await ingestConfiguredSource(client, source, runtime, request.signal))
-      } catch {
+        const result = await ingestConfiguredSource(client, source, runtime, request.signal)
+        results.push(result)
+        sourceResults.push({
+          sourceId: source.id,
+          sourceName: source.name,
+          status: result.status,
+          discovered: result.discovered,
+          created: result.created,
+          updated: result.updated,
+          review: result.review,
+          failed: result.failed,
+          ...(result.status === 'failed' ? { reason: result.errors[0] ?? 'source_run_failed' } : {}),
+        })
+      } catch (sourceError) {
+        const classification = classifyRefreshSourceError(sourceError)
+        const reason = classification.reason
+        if (classification.status === 'already_running') {
+          alreadyRunning += 1
+          sourceResults.push({
+            sourceId: source.id,
+            sourceName: source.name,
+            status: 'already_running',
+            reason,
+            discovered: 0,
+            created: 0,
+            updated: 0,
+            review: 0,
+            failed: 0,
+          })
+          continue
+        }
         runsWithoutSummary += 1
+        sourceResults.push({
+          sourceId: source.id,
+          sourceName: source.name,
+          status: 'failed',
+          reason,
+          discovered: 0,
+          created: 0,
+          updated: 0,
+          review: 0,
+          failed: 1,
+        })
       }
     }
 
@@ -79,11 +132,17 @@ Deno.serve(async (request: Request) => {
         sourcesAttempted: sources.length,
         sourceRunsWithSummary: results.length,
         runsWithoutSummary,
-        sourcesSkipped: skippedSourceCount,
+        sourcesSkipped: skippedSourceCount + alreadyRunning,
+        sourcesAlreadyRunning: alreadyRunning,
         failedRuns: failed,
+        sourceResults,
         counts,
       },
-      failed === 0 ? 200 : 502,
+      // A completed sync with a source-level failure is still a successful HTTP
+      // invocation. Clients receive the per-source report instead of a generic
+      // "Edge Function returned non-2xx" error; only request/runtime failures
+      // should use non-2xx responses.
+      200,
     )
   } catch {
     return jsonResponse(request, allowedOrigins, { error: 'Refresh request failed' }, 500)
