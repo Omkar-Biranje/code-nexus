@@ -70,7 +70,6 @@ function AdminDashboardPage() {
     } else {
       setSources(sourceResult.data ?? [])
       setRuns(runResult.data ?? [])
-      setError('')
     }
     setLoading(false)
   }, [supabase])
@@ -216,7 +215,7 @@ function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => void loadStatus()} disabled={loading || syncing}>
+          <Button variant="secondary" onClick={() => { setError(''); void loadStatus() }} disabled={loading || syncing}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             Refresh status
           </Button>
