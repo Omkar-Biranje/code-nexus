@@ -78,6 +78,35 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 - [ ] Confirm an unverified, opted-out or disconnected number never receives an outbox message.
 - [ ] Only after staging tests pass, configure a separate production app/number or approved production sender and production secrets.
 
+
+## Production rollout
+
+Production database project: `iwupkcprejgzqwgazgzf` (`https://iwupkcprejgzqwgazgzf.supabase.co`).
+
+The WhatsApp functions are deployed in production:
+- `whatsapp-link-code` — JWT required.
+- `whatsapp-webhook` — Meta webhook signature verification; JWT disabled so Meta can reach it.
+- `whatsapp-dispatch` — cron-secret verification; JWT disabled because the scheduled server job authenticates with its secret.
+
+Production webhook callback URL:
+
+`https://iwupkcprejgzqwgazgzf.supabase.co/functions/v1/whatsapp-webhook`
+
+Before enabling production sends, complete the Meta Business setup and add the same required WhatsApp secrets listed above to **production** → Project Settings → Edge Functions → Secrets. Do not copy staging values automatically; use the registered production sender and the token/app secret that belong to the Meta app/WABA selected for production.
+
+Also add the two production scheduler values to Supabase Vault:
+- `CODE_NEXUS_PROJECT_URL` = `https://iwupkcprejgzqwgazgzf.supabase.co`
+- `CODE_NEXUS_CRON_SECRET` = a newly generated high-entropy secret.
+
+Set the matching `PHASE5B_CRON_SECRET` Edge Function secret on production to the same random value. Do not reuse staging's cron secret. Only after these values exist should production refresh, expiry, enrichment and WhatsApp dispatch schedules be installed/enabled.
+
+The Graph API version in the current code is `v27.0`; confirm the supported version for the Meta app before changing `WHATSAPP_API_VERSION`. Meta's current developer references document Cloud API messaging, phone-number IDs and message templates:
+- [WhatsApp Business Platform / Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+- [WABA phone numbers](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/phone_numbers/)
+- [WABA message templates](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
+
+**Current production status:** the three Edge Functions and database schema are deployed, but the provider integration is not messaging-live. Production Vault and Edge Function secrets contain no WhatsApp credentials yet; the outbox is empty and no messages have been sent. Do not switch the Vercel app from staging to production until the production data/auth migration is planned and verified.
+
 ## Not enabled yet
 
 The WhatsApp database and Edge Function foundation are live on staging, but the integration is not messaging-live until the required Meta secrets, webhook subscription, approved template and real phone-verification test are completed. No outbound WhatsApp notification has been sent or verified yet.
