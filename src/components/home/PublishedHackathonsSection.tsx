@@ -60,7 +60,7 @@ function PublishedHackathonsSection() {
               Find Opportunities That Fit.
             </h2>
             <p className="mt-3 text-base leading-7 text-[#65738B]">
-              Explore published hackathon records retrieved from the CODE NEXUS database. Details, verification status, and sources are shown only when available.
+              Explore opportunities with checked event pages, verified registration destinations, and the latest available details.
             </p>
           </div>
           <Link to="/explore" className={getButtonClassName('secondary', 'self-start')}>

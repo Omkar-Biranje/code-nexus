@@ -8,11 +8,19 @@ insert into public.ingestion_sources (id, name, source_type)
 values ('b5b50000-0000-4000-8000-000000000001', 'pgtap permissions fixture', 'test');
 
 insert into public.hackathons (
-  id, title, verification_status, publication_status, event_start_at
+  id, title, event_origin, verification_status, publication_status,
+  official_event_url, registration_url, registration_url_verified_at,
+  registration_host_type, registration_deadline, event_start_at
 )
 values
-  ('b5b50000-0000-4000-8000-000000000002', 'pgtap draft fixture', 'pending', 'draft', now() + interval '30 days'),
-  ('b5b50000-0000-4000-8000-000000000003', 'pgtap published fixture', 'pending', 'published', now() + interval '30 days');
+  ('b5b50000-0000-4000-8000-000000000002', 'pgtap draft fixture', 'external', 'pending', 'draft',
+   null, null, null, null, null, now() + interval '30 days'),
+  ('b5b50000-0000-4000-8000-000000000003', 'pgtap published verified fixture', 'external', 'verified', 'published',
+   'https://pgtap.example.invalid/event', 'https://pgtap.example.invalid/register', now(),
+   'official_event_platform', now() + interval '21 days', now() + interval '30 days'),
+  ('b5b50000-0000-4000-8000-000000000007', 'pgtap published pending fixture', 'external', 'pending', 'published',
+   'https://pgtap.example.invalid/pending-event', 'https://pgtap.example.invalid/pending-register', null,
+   'official_event_platform', now() + interval '21 days', now() + interval '30 days');
 
 insert into auth.users (id, aud, role, email)
 values
@@ -66,9 +74,24 @@ select is(
   'security-invoker review view cannot reveal a draft hidden by hackathon RLS'
 );
 select is(
-  (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000003'),
+  (select count(*) from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000003'),
   1::bigint,
-  'security-invoker review view returns a published row allowed by hackathon RLS'
+  'a published external event with verified event and registration pages is publicly readable'
+);
+select is(
+  (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000003'),
+  0::bigint,
+  'security-invoker review view excludes an event after it passes verification'
+);
+select is(
+  (select count(*) from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000007'),
+  0::bigint,
+  'public readers cannot see a pending external event even when it is marked published'
+);
+select is(
+  (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000007'),
+  0::bigint,
+  'security-invoker review view also obeys the public RLS gate for pending external events'
 );
 
 reset role;

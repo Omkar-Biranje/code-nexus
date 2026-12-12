@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, Calendar, ExternalLink, Globe2, MapPin, Shield, Users } from 'lucide-react'
+import { ArrowLeft, Calendar, ExternalLink, Globe2, MapPin, Users } from 'lucide-react'
 import { HackathonConfigState, HackathonErrorState, HackathonLoadingState, HackathonNotFoundState } from '../components/hackathons/HackathonStates'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
@@ -94,11 +94,7 @@ function HackathonDetailsPage() {
       (!officialEventLink && legacyEventLink === registrationLink)
     ),
   )
-  const registrationLinkLabel = eventAndRegistrationSame
-    ? 'Event page / registration'
-    : record?.registration_url_verified_at
-      ? 'Registration link'
-      : 'Registration destination (unverified)'
+  const registrationLinkLabel = eventAndRegistrationSame ? 'Event page / registration' : 'Register'
 
   const discoverySourceLink = useMemo(
     () => (record && isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : null),
@@ -169,21 +165,6 @@ function HackathonDetailsPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
-                <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
-                Verification: {formatVerificationStatus(record.verification_status)}
-              </span>
-              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
-                record.registration_url_verified_at
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}>
-                {record.registration_url_verified_at
-                  ? 'Registration destination verified'
-                  : registrationLink
-                    ? 'Registration destination unverified'
-                    : 'Registration destination not provided'}
-              </span>
               <span className="inline-flex items-center rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
                 {getRegistrationStateLabel(record.registration_deadline)}
               </span>
@@ -305,7 +286,7 @@ function HackathonDetailsPage() {
                 record.registration_url
                   ? record.registration_url_verified_at
                     ? formatDateTime(record.registration_url_verified_at)
-                    : 'Not independently verified'
+                    : NOT_SPECIFIED
                   : NOT_SPECIFIED
               }
             />

@@ -9,6 +9,10 @@ select ok(
   'hosted event publication completeness helper exists'
 );
 select ok(
+  has_function_privilege('anon', 'public.hosted_event_ready_for_auto_publish(text,text,text,text,text,text,text,timestamp with time zone,timestamp with time zone,timestamp with time zone)', 'execute'),
+  'anonymous role can evaluate the safe hosted-event predicate required by public RLS'
+);
+select ok(
   exists (
     select 1 from pg_trigger
     where tgname = 'hackathons_auto_publish_verified_organizer'
@@ -175,6 +179,17 @@ select is(
   'Auto Publish Test Club',
   'organizer name is filled from the verified organizer profile when omitted'
 );
+
+reset role;
+set local role anon;
+select is(
+  (select count(*) from public.hackathons where id = 'c5d50000-0000-4000-8000-000000000011'),
+  1::bigint,
+  'public readers can see complete events from verified organizers'
+);
+reset role;
+select set_config('request.jwt.claim.sub', 'c5d50000-0000-4000-8000-000000000001', true);
+set local role authenticated;
 
 -- A missing registration destination is not publishable, even for a verified organizer.
 insert into public.hackathons (

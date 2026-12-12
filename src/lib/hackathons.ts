@@ -150,6 +150,10 @@ export async function fetchPublishedHackathons(
     .from('hackathons')
     .select(HACKATHON_SELECT, { count: 'exact' })
     .eq('publication_status', 'published')
+    .eq('verification_status', 'verified')
+    .not('registration_url', 'is', null)
+    .not('registration_url_verified_at', 'is', null)
+    .not('official_event_url', 'is', null)
     .or('is_cancelled.is.null,is_cancelled.eq.false')
 
   // Respect "non-expired event records" visibility and do not show expired registrations as open
@@ -205,6 +209,10 @@ export async function fetchPublishedHackathonById(
     .from('hackathons')
     .select(HACKATHON_SELECT)
     .eq('publication_status', 'published')
+    .eq('verification_status', 'verified')
+    .not('registration_url', 'is', null)
+    .not('registration_url_verified_at', 'is', null)
+    .not('official_event_url', 'is', null)
     .or('is_cancelled.is.null,is_cancelled.eq.false')
     .or(nonExpiredOrCondition(nowIso))
 
@@ -248,6 +256,10 @@ export async function fetchHomepageHackathons(
     .from('hackathons')
     .select(HACKATHON_SELECT)
     .eq('publication_status', 'published')
+    .eq('verification_status', 'verified')
+    .not('registration_url', 'is', null)
+    .not('registration_url_verified_at', 'is', null)
+    .not('official_event_url', 'is', null)
     .or('is_cancelled.is.null,is_cancelled.eq.false')
     .or(nonExpiredOrCondition(nowIso))
     .order('registration_deadline', { ascending: true, nullsFirst: false })
@@ -319,6 +331,10 @@ export async function fetchSavedHackathons(
     .select(HACKATHON_SELECT)
     .in('id', saved.map((item) => item.hackathon_id))
     .eq('publication_status', 'published')
+    .eq('verification_status', 'verified')
+    .not('registration_url', 'is', null)
+    .not('registration_url_verified_at', 'is', null)
+    .not('official_event_url', 'is', null)
     .or('is_cancelled.is.null,is_cancelled.eq.false')
     .or(nonExpiredOrCondition(nowIso))
 

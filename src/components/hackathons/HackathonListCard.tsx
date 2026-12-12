@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, MapPin, Shield } from 'lucide-react'
+import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, MapPin } from 'lucide-react'
 import type { HackathonRecord } from '../../types/hackathon'
 import {
   displayList,
@@ -29,32 +29,15 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
     : null
   const registrationLink = isSafeExternalHttpUrl(hackathon.registration_url) ? hackathon.registration_url : null
   const eventAndRegistrationSame = Boolean(eventInfoLink && registrationLink && eventInfoLink === registrationLink)
-  const registrationLinkLabel = eventAndRegistrationSame
-    ? 'Event page / registration'
-    : hackathon.registration_url_verified_at
-      ? 'Registration link'
-      : 'Registration destination (unverified)'
+  const registrationLinkLabel = eventAndRegistrationSame ? 'Event page / registration' : 'Register'
+  const locationText = [hackathon.location, hackathon.country].filter(Boolean).join(', ')
+  const themeSkillValues = [...(hackathon.themes ?? []), ...(hackathon.skills ?? [])].filter(Boolean).slice(0, 6)
 
   return (
     <article className="cnx-glass-card cnx-card-3d flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
-              <Shield className="h-3.5 w-3.5 text-[#6C63D9]" aria-hidden="true" />
-              {hackathon.verification_status === 'verified' ? 'Event details verified' : 'Event details not verified'}
-            </span>
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${
-              hackathon.registration_url_verified_at
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-amber-200 bg-amber-50 text-amber-800'
-            }`}>
-              {hackathon.registration_url_verified_at
-                ? 'Registration link verified'
-                : registrationLink
-                  ? 'Registration link not verified'
-                  : 'No registration link'}
-            </span>
             <span
               className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${
                 registrationClosed
@@ -81,52 +64,57 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
       </div>
 
       <dl className="mt-5 grid flex-1 gap-3 text-sm">
-        <div className="flex gap-3">
-          <Globe2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
-          <div>
-            <dt className="font-medium text-[#172033]">Mode / location</dt>
-            <dd className="text-[#65738B]">
-              {formatMode(hackathon.mode)}
-              {hackathon.location || hackathon.country
-                ? ` · ${[hackathon.location, hackathon.country].filter(Boolean).join(', ')}`
-                : ''}
-            </dd>
+        {hackathon.mode || locationText ? (
+          <div className="flex gap-3">
+            <Globe2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+            <div>
+              <dt className="font-medium text-[#172033]">Mode / location</dt>
+              <dd className="text-[#65738B]">
+                {[hackathon.mode ? formatMode(hackathon.mode) : null, locationText].filter(Boolean).join(' · ')}
+              </dd>
+            </div>
           </div>
-        </div>
-        <div className="flex gap-3">
-          <Calendar className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
-          <div>
-            <dt className="font-medium text-[#172033]">Registration deadline</dt>
-            <dd className="text-[#65738B]">{formatDateTime(hackathon.registration_deadline)}</dd>
+        ) : null}
+        {hackathon.registration_deadline ? (
+          <div className="flex gap-3">
+            <Calendar className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+            <div>
+              <dt className="font-medium text-[#172033]">Registration deadline</dt>
+              <dd className="text-[#65738B]">{formatDateTime(hackathon.registration_deadline)}</dd>
+            </div>
           </div>
-        </div>
-        <div className="flex gap-3">
-          <Clock3 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
-          <div>
-            <dt className="font-medium text-[#172033]">Event dates</dt>
-            <dd className="text-[#65738B]">
-              {formatDate(hackathon.event_start_at)} – {formatDate(hackathon.event_end_at)}
-            </dd>
+        ) : null}
+        {hackathon.event_start_at || hackathon.event_end_at ? (
+          <div className="flex gap-3">
+            <Clock3 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+            <div>
+              <dt className="font-medium text-[#172033]">Event dates</dt>
+              <dd className="text-[#65738B]">
+                {hackathon.event_start_at ? formatDate(hackathon.event_start_at) : 'Start date not provided'}
+                {' – '}
+                {hackathon.event_end_at ? formatDate(hackathon.event_end_at) : 'End date not provided'}
+              </dd>
+            </div>
           </div>
-        </div>
-        <div className="flex gap-3">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
-          <div>
-            <dt className="font-medium text-[#172033]">Source & last checked</dt>
-            <dd className="text-[#65738B]">
-              {displayText(hackathon.source_name)}
-            </dd>
+        ) : null}
+        {hackathon.source_name ? (
+          <div className="flex gap-3">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+            <div>
+              <dt className="font-medium text-[#172033]">Source</dt>
+              <dd className="text-[#65738B]">{displayText(hackathon.source_name)}</dd>
+            </div>
           </div>
-        </div>
-        <div className="flex gap-3">
-          <MapPin className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
-          <div>
-            <dt className="font-medium text-[#172033]">Themes / skills</dt>
-            <dd className="text-[#65738B]">
-              {displayList([...(hackathon.themes ?? []), ...(hackathon.skills ?? [])].slice(0, 6))}
-            </dd>
+        ) : null}
+        {themeSkillValues.length > 0 ? (
+          <div className="flex gap-3">
+            <MapPin className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+            <div>
+              <dt className="font-medium text-[#172033]">Themes / skills</dt>
+              <dd className="text-[#65738B]">{displayList(themeSkillValues)}</dd>
+            </div>
           </div>
-        </div>
+        ) : null}
       </dl>
 
       <div className="mt-5 border-t border-[#E5EAF2] pt-4">
