@@ -176,6 +176,17 @@ select is(
   'organizer name is filled from the verified organizer profile when omitted'
 );
 
+reset role;
+set local role anon;
+select is(
+  (select count(*) from public.hackathons where id = 'c5d50000-0000-4000-8000-000000000011'),
+  1::bigint,
+  'public readers can see complete events from verified organizers'
+);
+reset role;
+select set_config('request.jwt.claim.sub', 'c5d50000-0000-4000-8000-000000000001', true);
+set local role authenticated;
+
 -- A missing registration destination is not publishable, even for a verified organizer.
 insert into public.hackathons (
   id, title, description, event_origin, organizer_profile_id, created_by,
