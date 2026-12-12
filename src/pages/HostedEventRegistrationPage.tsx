@@ -117,8 +117,7 @@ function HostedEventRegistrationPage() {
     return <section className="mx-auto max-w-3xl px-4 py-14"><p className="text-sm text-rose-700">{error || 'Registration is unavailable.'}</p><Link to="/explore" className="mt-4 inline-flex text-sm font-semibold text-[#4263EB]">Back to Explore</Link></section>
   }
 
-  const now = Date.now()
-  const deadlinePassed = event.registration_deadline ? new Date(event.registration_deadline).getTime() < now : true
+  const deadlineUnset = !event.registration_deadline
 
   return (
     <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
@@ -136,7 +135,7 @@ function HostedEventRegistrationPage() {
             <div className="mt-7 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
               You already have an active registration for this event. Visit <Link to="/my-registrations" className="font-semibold underline">My Registrations</Link> to check its status.
             </div>
-          ) : deadlinePassed ? (
+          ) : deadlineUnset ? (
             <div className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Registration is closed for this event.</div>
           ) : (
             <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
