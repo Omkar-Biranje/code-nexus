@@ -358,8 +358,7 @@ function OrganizerVerificationQueue() {
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
-    if (!supabase) { setLoading(false); return }
-    setLoading(true); setError('')
+    if (!supabase) return
     const { data, error: queryError } = await supabase.from('organizer_profiles')
       .select('id,display_name,organizer_type,website_url,description,created_at,created_by')
       .eq('verification_status','pending').order('created_at',{ascending:true})
@@ -381,7 +380,7 @@ function OrganizerVerificationQueue() {
       verified_at: decision === 'verified' ? new Date().toISOString() : null,
     }).eq('id', id)
     if (updateError) setError(updateError.message)
-    else await load()
+    else { setLoading(true); await load() }
     setBusy('')
   }
 
@@ -392,7 +391,7 @@ function OrganizerVerificationQueue() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Building2 className="h-5 w-5" /></div>
           <div><h2 className="text-base font-semibold text-[#172033]">Organiser verification</h2><p className="mt-1 text-sm text-[#65738B]">Review organiser identity before enabling hosted-event publication.</p></div>
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading || Boolean(busy)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+        <Button variant="secondary" onClick={() => { setLoading(true); void load() }} disabled={loading || Boolean(busy)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
       </div>
       {error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {loading ? <p className="mt-5 text-sm text-[#65738B]">Loading pending applications…</p> : profiles.length === 0 ? <p className="mt-5 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No organiser applications are awaiting review.</p> : (
