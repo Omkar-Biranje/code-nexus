@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
@@ -417,11 +417,11 @@ function ProfilePage() {
               <Field label="Country"><input maxLength={80} value={profile.country ?? ''} onChange={e => updateProfile('country', e.target.value)} placeholder="India" className={inputClass} /></Field>
               <Field label="Timezone"><input maxLength={80} value={profile.timezone ?? ''} onChange={e => updateProfile('timezone', e.target.value)} placeholder="Asia/Kolkata" className={inputClass} /></Field>
               <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
-              <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
+              <Field label="LinkedIn URL (optional)"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={interestsInput} onChange={e => setInterestsInput(e.target.value)} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={preferredRolesInput} onChange={e => setPreferredRolesInput(e.target.value)} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilityInput} onChange={e => setAvailabilityInput(e.target.value)} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
+              <div className="sm:col-span-2"><TagInput label="Interests" value={interestsInput} onChange={setInterestsInput} placeholder="Add an interest, e.g. AI" helper="Press Enter or comma to turn each interest into a tag. Add up to 20." /></div>
+              <div className="sm:col-span-2"><TagInput label="Preferred team roles" value={preferredRolesInput} onChange={setPreferredRolesInput} placeholder="Add a role, e.g. Frontend" helper="Choose the roles you would enjoy contributing to. Press Enter or comma after each one." /></div>
+              <div className="sm:col-span-2"><TagInput label="Availability" value={availabilityInput} onChange={setAvailabilityInput} placeholder="Add a time, e.g. Weekends" helper="Add days or time windows. Only the tags you enter are used in matching; leave blank if unsure." /></div>
             </div>
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
             <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
@@ -489,6 +489,62 @@ const inputClass = 'w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0"><span className="mb-2 block text-sm font-semibold text-[#172033]">{label}</span>{children}</label>
+}
+
+
+function TagInput({ label, value, onChange, placeholder, helper }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  helper: string
+}) {
+  const [draft, setDraft] = useState('')
+  const tags = splitList(value)
+
+  function addTags(raw: string) {
+    const additions = raw.split(',').map(item => item.trim()).filter(Boolean)
+    if (!additions.length) return
+    const next = [...tags]
+    for (const item of additions) {
+      if (next.length >= 20) break
+      if (!next.some(existing => existing.toLowerCase() === item.toLowerCase())) next.push(item)
+    }
+    onChange(next.join(', '))
+    setDraft('')
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault()
+      addTags(draft)
+    } else if (event.key === 'Backspace' && !draft && tags.length) {
+      onChange(tags.slice(0, -1).join(', '))
+    }
+  }
+
+  function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData('text')
+    if (!pasted.includes(',')) return
+    event.preventDefault()
+    addTags(pasted)
+  }
+
+  return (
+    <div>
+      <label className="block text-sm font-semibold text-[#172033]">{label}</label>
+      <div className="mt-2 rounded-xl border border-[#DCE3EF] bg-white p-3 transition focus-within:border-[#4263EB] focus-within:ring-4 focus-within:ring-[#4263EB]/10">
+        {tags.length ? <div className="mb-2 flex flex-wrap gap-2">
+          {tags.map(tag => <span key={tag.toLowerCase()} className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FF] px-3 py-1.5 text-xs font-medium text-[#3556D8]">
+            {tag}
+            <button type="button" onClick={() => onChange(tags.filter(item => item.toLowerCase() !== tag.toLowerCase()).join(', '))} aria-label={`Remove ${tag}`} className="rounded-full p-0.5 hover:bg-[#DCE4FF] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4263EB]">×</button>
+          </span>)}
+        </div> : null}
+        <input value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={tags.length ? 'Add another…' : placeholder} className="w-full bg-transparent px-1 py-1 text-sm text-[#172033] outline-none placeholder:text-[#9AA5B5]" aria-label={`Add ${label.toLowerCase()}`} />
+      </div>
+      <p className="mt-1 text-xs leading-5 text-[#8995A9]">{helper}</p>
+    </div>
+  )
 }
 
 function splitList(value: string): string[] {
