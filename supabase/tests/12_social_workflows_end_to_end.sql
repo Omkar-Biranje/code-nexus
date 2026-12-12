@@ -95,6 +95,27 @@ insert into public.team_members(team_id,user_id,member_role,status)
 select current_setting('test.workflow_team_id')::uuid,user_id,'member','invited'
 from cnx_workflow_test_users where role_name='invitee';
 
+select throws_ok(
+  $
+    insert into public.team_members(team_id,user_id,member_role,status)
+    values (
+      current_setting('test.workflow_team_id')::uuid,
+      (select user_id from cnx_workflow_test_users where role_name='outsider'),
+      'member',
+      'active'
+    )
+  $,
+  'P0001',
+  'Only a team leader may invite a member',
+  'team leaders cannot directly create active memberships outside the join-approval flow'
+);
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='invitee'),
+  true
+);
+
 select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='invitee') and notification_type='team_invite' and payload->>'team_id'=current_setting('test.workflow_team_id')),
   1::bigint,
@@ -131,17 +152,18 @@ select set_config(
   (select id::text from public.team_join_requests where team_id=current_setting('test.workflow_team_id')::uuid and applicant_id=(select user_id from cnx_workflow_test_users where role_name='applicant')),
   true
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
+);
+
 select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='join_request' and payload->>'request_id'=current_setting('test.workflow_request_id')),
   1::bigint,
   'new join request creates a leader notification'
 );
 
-select set_config(
-  'request.jwt.claim.sub',
-  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
-  true
-);
 select lives_ok(
   $$select public.respond_to_team_join_request(current_setting('test.workflow_request_id')::uuid,true)$$,
   'team leader can approve a pending join request'
@@ -156,6 +178,11 @@ select is(
   1::bigint,
   'approved applicant becomes an active team member'
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='applicant'),
+  true
+);
 select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='applicant') and notification_type='join_accepted' and payload->>'team_id'=current_setting('test.workflow_team_id')),
   1::bigint,
@@ -164,19 +191,25 @@ select is(
 
 -- Leader creates a task and assigns it to the invited/accepted member.
 select set_config(
-  'test.workflow_task_id',
-  (with created as (
-    insert into public.project_tasks(team_id,title,description,owner_user_id,created_by,priority)
-    values (
-      current_setting('test.workflow_team_id')::uuid,
-      'CI workflow task',
-      'Check task creation, assignment, status and comment notifications.',
-      (select user_id from cnx_workflow_test_users where role_name='invitee'),
-      (select user_id from cnx_workflow_test_users where role_name='leader'),
-      'high'
-    )
-    returning id
-  ) select id::text from created),
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
+);
+select set_config('test.workflow_task_id', gen_random_uuid()::text, true);
+insert into public.project_tasks(id,team_id,title,description,owner_user_id,created_by,priority)
+values (
+  current_setting('test.workflow_task_id')::uuid,
+  current_setting('test.workflow_team_id')::uuid,
+  'CI workflow task',
+  'Check task creation, assignment, status and comment notifications.',
+  (select user_id from cnx_workflow_test_users where role_name='invitee'),
+  (select user_id from cnx_workflow_test_users where role_name='leader'),
+  'high'
+);
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='invitee'),
   true
 );
 select is(
@@ -199,6 +232,11 @@ select lives_ok(
 select lives_ok(
   $$insert into public.task_comments(task_id,author_id,body) values (current_setting('test.workflow_task_id')::uuid,auth.uid(),'CI workflow comment')$$,
   'active team member can comment on a task'
+);
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
 );
 select is(
   (select count(*) from public.user_notifications where user_id=(select user_id from cnx_workflow_test_users where role_name='leader') and notification_type='task_updated' and payload->>'task_id'=current_setting('test.workflow_task_id')),
