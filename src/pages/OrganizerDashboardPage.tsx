@@ -90,7 +90,11 @@ function OrganizerDashboardPage() {
     } finally { setLoading(false) }
   }, [selectedProfileId, selectedEventId])
 
-  useEffect(() => { void loadWorkspace() }, [loadWorkspace, reload])
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => { if (active) return loadWorkspace() })
+    return () => { active = false }
+  }, [loadWorkspace, reload])
 
   async function applyAsOrganizer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setSaving(true); setError(''); setNotice('')
