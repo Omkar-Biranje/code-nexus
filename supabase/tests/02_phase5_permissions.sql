@@ -20,7 +20,10 @@ values
    'official_event_platform', now() + interval '21 days', now() + interval '30 days'),
   ('b5b50000-0000-4000-8000-000000000007', 'pgtap published pending fixture', 'external', 'pending', 'published',
    'https://pgtap.example.invalid/pending-event', 'https://pgtap.example.invalid/pending-register', null,
-   'official_event_platform', now() + interval '21 days', now() + interval '30 days');
+   'official_event_platform', now() + interval '21 days', now() + interval '30 days'),
+  ('b5b50000-0000-4000-8000-000000000008', 'pgtap closed registration with future event end', 'external', 'verified', 'published',
+   'https://pgtap.example.invalid/closed-event', 'https://pgtap.example.invalid/closed-register', now(),
+   'official_event_platform', now() - interval '1 day', now() + interval '30 days');
 
 insert into auth.users (id, aud, role, email)
 values
@@ -92,6 +95,11 @@ select is(
   (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000007'),
   0::bigint,
   'security-invoker review view also obeys the public RLS gate for pending external events'
+);
+select is(
+  (select count(*) from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000008'),
+  0::bigint,
+  'public readers cannot see an event whose registration deadline passed even when its event end is in the future'
 );
 
 reset role;

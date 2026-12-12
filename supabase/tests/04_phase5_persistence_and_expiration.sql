@@ -28,6 +28,8 @@ insert into public.hackathons (id, title, verification_status, publication_statu
 values ('b5b50000-0000-4000-8000-000000000025', 'pgtap future registration', 'verified', 'published', now() + interval '30 days');
 insert into public.hackathons (id, title, verification_status, publication_status)
 values ('b5b50000-0000-4000-8000-000000000026', 'pgtap unknown deadline', 'verified', 'published');
+insert into public.hackathons (id, title, verification_status, publication_status, registration_deadline, event_end_at)
+values ('b5b50000-0000-4000-8000-000000000028', 'pgtap expired registration before future event', 'verified', 'published', now() - interval '1 day', now() + interval '30 days');
 
 savepoint rollback_probe;
 insert into public.hackathons (id, title, verification_status, publication_status)
@@ -301,7 +303,7 @@ select set_config(
   public.expire_stale_hackathons()::text,
   true
 );
-select is(current_setting('test.expiration_count')::integer, 2, 'expiration archives only the two events with elapsed known dates');
+select is(current_setting('test.expiration_count')::integer, 3, 'expiration archives events with elapsed registration or event dates');
 select is(
   (select publication_status from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000023'),
   'archived',
@@ -311,6 +313,11 @@ select is(
   (select publication_status from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000024'),
   'archived',
   'event with an elapsed registration deadline and no event end is archived'
+);
+select is(
+  (select publication_status from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000028'),
+  'archived',
+  'expired registration is archived even when the event end is in the future'
 );
 select is(
   (select publication_status from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000025'),

@@ -36,7 +36,7 @@ export function hasRegistrationUrlGap(row: RegistrationUrlState): boolean {
 export function shouldSkipEnrichment(
   prior: EnrichmentRetryState | undefined,
   now = Date.now(),
-  registrationUrlGap = false,
+  hasUnresolvedFields = false,
 ): boolean {
   if (!prior?.attempted_at) return false;
   const attemptedAt = Date.parse(prior.attempted_at);
@@ -53,10 +53,10 @@ export function shouldSkipEnrichment(
     return now - attemptedAt < 5 * 60 * 1_000;
   }
 
-  // A page parse must not put a missing registration destination to sleep for
-  // two weeks. Unresolved destinations retry daily; blocked/failed pages use
+  // A page parse must not put any missing source-backed fields to sleep for two weeks.
+  // Incomplete records retry daily; blocked/failed pages use
   // bounded exponential backoff to respect upstream rate limits.
-  if (registrationUrlGap) {
+  if (hasUnresolvedFields) {
     if (prior.status === "succeeded" || prior.status === "needs_review") {
       return now - attemptedAt < DAY;
     }

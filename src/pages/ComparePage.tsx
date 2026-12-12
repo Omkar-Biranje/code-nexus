@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, ExternalLink, GitCompareArrows, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, GitCompareArrows, Lightbulb, Sparkles, Trash2 } from 'lucide-react'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
@@ -17,15 +17,33 @@ import { getSupabaseClient } from '../lib/supabase'
 
 type CompareState = 'loading' | 'ready' | 'empty' | 'error'
 type ProfileSkill = { skill_name: string; proficiency: number }
+type Comparison = {
+  record: HackathonRecord
+  eventSkills: string[]
+  sharedSkills: string[]
+  uncoveredSkills: string[]
+  skillFit: number | null
+}
 
-const detailRows: Array<{ label: string; value: (record: HackathonRecord) => string }> = [
-  { label: 'Organizer', value: record => displayText(record.organizer_name) },
-  { label: 'Location', value: record => [record.location, record.country].filter(Boolean).join(', ') || 'Not specified' },
-  { label: 'Eligibility', value: record => displayText(record.eligibility) },
-  { label: 'Entry fee', value: record => formatEntryFee(record.entry_fee, record.currency) },
-  { label: 'Event start', value: record => formatDateTime(record.event_start_at) },
-  { label: 'Event end', value: record => formatDateTime(record.event_end_at) },
-]
+function normalizeSkill(value: string) {
+  return value.trim().toLocaleLowerCase().replace(/[^a-z0-9+#.]+/g, ' ')
+}
+
+function daysUntil(value: string | null) {
+  if (!value) return null
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return null
+  return Math.ceil((timestamp - Date.now()) / 86_400_000)
+}
+
+function deadlineLabel(value: string | null) {
+  const days = daysUntil(value)
+  if (days === null) return 'Not specified'
+  if (days < 0) return 'Registration closed'
+  if (days === 0) return 'Closes today'
+  if (days === 1) return '1 day left'
+  return days + ' days left'
+}
 
 function ComparePage() {
   const [state, setState] = useState<CompareState>('loading')
@@ -33,6 +51,7 @@ function ComparePage() {
   const [profileSkills, setProfileSkills] = useState<ProfileSkill[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const [error, setError] = useState<string | undefined>()
+  const [differencesOnly, setDifferencesOnly] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -57,7 +76,6 @@ function ComparePage() {
 
       const next = results.flatMap(result => result.status === 'ready' && result.data ? [result.data] : [])
       setRecords(next)
-
       const supabase = getSupabaseClient()
       if (supabase) {
         const { data: auth } = await supabase.auth.getUser()
@@ -75,6 +93,51 @@ function ComparePage() {
     return () => { active = false }
   }, [reloadKey])
 
+  const comparisons = useMemo<Comparison[]>(() => {
+    const profile = new Map(profileSkills.map(skill => [normalizeSkill(skill.skill_name), skill.proficiency]))
+    return records.map(record => {
+      const eventSkills = [...new Set([...(record.skills ?? []), ...(record.technologies ?? [])].map(skill => skill.trim()).filter(Boolean))]
+      const sharedSkills = eventSkills.filter(skill => profile.has(normalizeSkill(skill)))
+      const uncoveredSkills = eventSkills.filter(skill => !profile.has(normalizeSkill(skill)))
+      return {
+        record,
+        eventSkills,
+        sharedSkills,
+        uncoveredSkills,
+        skillFit: eventSkills.length && profile.size ? Math.round(sharedSkills.length / eventSkills.length * 100) : null,
+      }
+    })
+  }, [records, profileSkills])
+
+  const bestFit = useMemo(() => comparisons
+    .filter(item => item.skillFit !== null)
+    .sort((a, b) => (b.skillFit ?? -1) - (a.skillFit ?? -1))[0], [comparisons])
+
+  const soonestDeadline = useMemo(() => comparisons
+    .filter(item => item.record.registration_deadline && (daysUntil(item.record.registration_deadline) ?? -1) >= 0)
+    .sort((a, b) => Date.parse(a.record.registration_deadline!) - Date.parse(b.record.registration_deadline!))[0], [comparisons])
+
+  const matrixRows = useMemo(() => {
+    const rows: Array<{ label: string; value: (item: Comparison) => string }> = [
+      { label: 'Skill overlap', value: item => item.skillFit === null ? 'Not enough shared data' : item.skillFit + '% profile overlap' },
+      { label: 'Registration', value: item => deadlineLabel(item.record.registration_deadline) },
+      { label: 'Deadline date', value: item => formatDateTime(item.record.registration_deadline) },
+      { label: 'Format', value: item => formatMode(item.record.mode) },
+      { label: 'Team size', value: item => formatTeamSize(item.record.team_size_min, item.record.team_size_max) },
+      { label: 'Entry fee', value: item => formatEntryFee(item.record.entry_fee, item.record.currency) },
+      { label: 'Prize', value: item => formatPrize(item.record) },
+      { label: 'Location', value: item => [item.record.location, item.record.country].filter(Boolean).join(', ') || 'Not specified' },
+      { label: 'Eligibility', value: item => displayText(item.record.eligibility) },
+      { label: 'Event dates', value: item => [formatDateTime(item.record.event_start_at), formatDateTime(item.record.event_end_at)].filter(value => value !== 'Not specified').join(' – ') || 'Not specified' },
+      { label: 'Event skill tags', value: item => item.eventSkills.length ? item.eventSkills.join(', ') : 'Not supplied' },
+      { label: 'Official event page', value: item => isSafeExternalHttpUrl(item.record.official_event_url) ? 'Available' : 'Not available' },
+      { label: 'Registration destination', value: item => isSafeExternalHttpUrl(item.record.registration_url) && item.record.registration_url_verified_at ? 'Checked destination' : 'Not available' },
+    ]
+    return differencesOnly
+      ? rows.filter(row => new Set(comparisons.map(item => row.value(item))).size > 1)
+      : rows
+  }, [comparisons, differencesOnly])
+
   function remove(id: string) {
     removeCompareSelection(id)
     setReloadKey(value => value + 1)
@@ -88,135 +151,155 @@ function ComparePage() {
 
   return (
     <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-9 sm:px-6 lg:px-8 lg:py-12">
-      <div className="relative overflow-hidden rounded-[2rem] border border-white/80 bg-white/75 p-6 shadow-[0_24px_70px_rgba(48,65,118,0.10)] backdrop-blur-xl sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#8B83F5]/15 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E9FA] bg-white/80 px-3 py-1 text-xs font-semibold text-[#6265C8]">
-              <GitCompareArrows className="h-3.5 w-3.5" /> Decision space
+      <div className="cnx-hero-panel relative overflow-hidden p-6 sm:p-8 lg:p-9">
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE4F2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4263EB]">
+              <GitCompareArrows className="h-4 w-4" /> Opportunity decision board
             </div>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Compare opportunities</h1>
-            <p className="mt-2 text-sm text-[#65738B]">A clear side-by-side view of your shortlist.</p>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Choose your next build</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-[#65738B]">Compare the details that shape your decision, see where your current skills overlap, and spot the facts you still need to confirm.</p>
           </div>
-          <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DFE5F2] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <ArrowLeft className="h-4 w-4" /> Back to explore
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DDE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] transition hover:border-[#AEBBFA]">
+              <ArrowLeft className="h-4 w-4" /> Explore more
+            </Link>
+            {records.length > 0 ? <button type="button" onClick={clear} className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A8498] transition hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /> Clear board</button> : null}
+          </div>
         </div>
       </div>
 
-      {state === 'loading' ? <p role="status" className="mt-8 text-sm text-[#65738B]">Loading your shortlist…</p> : null}
+      {state === 'loading' ? <p role="status" className="mt-8 text-sm text-[#65738B]">Loading your comparison board…</p> : null}
       {state === 'error' ? <p role="alert" className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error}</p> : null}
       {state === 'empty' ? (
-        <div className="mt-8 rounded-[2rem] border border-dashed border-[#CCD5EA] bg-white/70 px-6 py-14 text-center shadow-sm backdrop-blur">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E9ECFF] to-[#F5EFFF] text-[#6064D8] shadow-inner">
-            <GitCompareArrows className="h-7 w-7" />
-          </div>
-          <h2 className="mt-5 text-xl font-semibold text-[#172033]">Your comparison is ready for a shortlist</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Add events from Explore. Compare up to three at a time.</p>
-          <Link to="/explore" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(66,99,235,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(66,99,235,0.28)]">
-            Explore hackathons <Sparkles className="h-4 w-4" />
-          </Link>
+        <div className="mt-8 rounded-3xl border border-dashed border-[#CCD5EA] bg-white px-6 py-14 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4263EB]"><GitCompareArrows className="h-7 w-7" /></div>
+          <h2 className="mt-5 text-xl font-semibold text-[#172033]">Your decision board is empty</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Save up to three opportunities from Explore, then compare deadline, format, team size, prizes, eligibility and skill overlap here.</p>
+          <Link to="/explore" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556D8]">Build your shortlist <ArrowRight className="h-4 w-4" /></Link>
         </div>
       ) : null}
 
       {state === 'ready' ? (
-        <div className="mt-7">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold text-[#65738B]">{records.length} of 3 opportunities selected</p>
-            <button type="button" onClick={clear} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#7A8498] transition hover:bg-rose-50 hover:text-rose-700">
-              <Trash2 className="h-4 w-4" /> Clear shortlist
-            </button>
+        <>
+          <div className="mt-7 grid gap-4 md:grid-cols-3">
+            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Shortlist</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{records.length}<span className="ml-1 text-base font-medium text-[#98A2B3]">/ 3</span></p>
+              <p className="mt-1 text-xs text-[#65738B]">Opportunities on your board</p>
+            </article>
+            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Strongest skill overlap</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{bestFit && bestFit.skillFit !== null ? bestFit.skillFit + '%' : '—'}</p>
+              <p className="mt-1 truncate text-xs text-[#65738B]">{bestFit ? bestFit.record.title : 'Add skills to your profile to see a fit signal'}</p>
+            </article>
+            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Nearest deadline</p>
+              <p className="mt-2 text-xl font-semibold tracking-tight text-[#172033]">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'No date supplied'}</p>
+              <p className="mt-1 truncate text-xs text-[#65738B]">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</p>
+            </article>
           </div>
 
-          <div className="grid items-stretch gap-5 lg:grid-cols-2 xl:grid-cols-3">
-            {records.map((record, index) => {
-              const eventPage = isSafeExternalHttpUrl(record.official_event_url)
-                ? record.official_event_url
-                : isSafeExternalHttpUrl(record.official_url) ? record.official_url : null
-              const registrationPage = isSafeExternalHttpUrl(record.registration_url) ? record.registration_url : null
-              const eventSkills = [...new Set([...(record.skills ?? []), ...(record.technologies ?? [])])]
-              const profileSkillMap = new Map(profileSkills.map(skill => [skill.skill_name.trim().toLowerCase(), skill.proficiency]))
-              const sharedSkills = eventSkills.filter(skill => profileSkillMap.has(skill.trim().toLowerCase()))
-              const otherSkills = eventSkills.filter(skill => !profileSkillMap.has(skill.trim().toLowerCase()))
-              const verifiedEvent = record.verification_status === 'verified'
-              const registrationVerified = Boolean(record.registration_url_verified_at)
+          {bestFit ? (
+            <section className="mt-6 rounded-3xl border border-[#D5E0F8] bg-[#F5F7FF] p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[#4263EB]"><Sparkles className="h-5 w-5" /></div>
+                  <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#5968BD]">Your strongest skill fit</p><h2 className="mt-1 text-lg font-semibold text-[#172033]">{bestFit.record.title}</h2><p className="mt-1 text-sm leading-6 text-[#65738B]">{bestFit.sharedSkills.length} of {bestFit.eventSkills.length} listed event skills overlap with your profile. This is a skill-tag comparison, not an eligibility decision.</p></div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full" style={{ background: 'conic-gradient(#4263EB ' + (bestFit.skillFit ?? 0) * 3.6 + 'deg, #DDE4F2 0deg)' }}>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F7FF] text-sm font-bold text-[#253A9B]">{bestFit.skillFit}%</div>
+                  </div>
+                  <Link to={'/hackathons/' + encodeURIComponent(bestFit.record.slug ?? bestFit.record.id)} className="inline-flex items-center gap-2 rounded-xl bg-[#243B91] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1B2F78]">View event <ArrowRight className="h-4 w-4" /></Link>
+                </div>
+              </div>
+            </section>
+          ) : profileSkills.length === 0 ? (
+            <section className="mt-6 flex flex-col gap-3 rounded-3xl border border-[#DCE4F1] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div><p className="font-semibold text-[#172033]">Want a personal skill-fit signal?</p><p className="mt-1 text-sm text-[#65738B]">Add your skills to your profile. The comparison only scores overlaps when both sides provide skill tags.</p></div>
+              <Link to="/profile" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#4263EB]">Update profile <ArrowRight className="h-4 w-4" /></Link>
+            </section>
+          ) : null}
 
+          <section className="mt-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="text-xl font-semibold text-[#172033]">Side-by-side decision matrix</h2><p className="mt-1 text-sm text-[#65738B]">Values come from the current verified listing data. Missing facts are shown as not specified.</p></div>
+              <label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]">
+                <input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" />
+                Show differences only
+              </label>
+            </div>
+            <div className="overflow-hidden rounded-3xl border border-[#DCE4F1] bg-white shadow-[0_12px_35px_rgba(30,48,90,0.05)]">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#F7F8FC]">
+                      <th className="sticky left-0 z-10 min-w-40 border-b border-[#E8ECF3] bg-[#F7F8FC] px-4 py-4 text-xs font-semibold uppercase tracking-wide text-[#7B8799]">Compare by</th>
+                      {comparisons.map((item, index) => (
+                        <th key={item.record.id} className="min-w-56 border-b border-l border-[#E8ECF3] px-4 py-4 align-top">
+                          <div className="flex items-start justify-between gap-3">
+                            <span className="rounded-lg bg-[#EAF0FF] px-2 py-1 text-[10px] font-bold text-[#4263EB]">OPTION 0{index + 1}</span>
+                            <button type="button" onClick={() => remove(item.record.id)} aria-label={'Remove ' + item.record.title} className="rounded-lg p-1.5 text-[#8A94A8] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                          <Link to={'/hackathons/' + encodeURIComponent(item.record.slug ?? item.record.id)} className="mt-3 block text-sm font-semibold leading-5 text-[#172033] hover:text-[#4263EB]">{item.record.title}</Link>
+                          <p className="mt-1 text-xs font-medium text-[#7A8498]">{displayText(item.record.organizer_name)}</p>
+                          {bestFit?.record.id === item.record.id ? <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9F8F1] px-2.5 py-1 text-[10px] font-semibold text-[#16744D]"><Check className="h-3 w-3" /> Best skill fit</span> : null}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrixRows.map((row, index) => {
+                      const values = comparisons.map(item => row.value(item))
+                      const allSame = new Set(values).size === 1
+                      return (
+                        <tr key={row.label} className={index % 2 === 0 ? 'bg-white' : 'bg-[#FAFBFD]'}>
+                          <th className="sticky left-0 z-[1] border-b border-[#EDF0F5] bg-inherit px-4 py-3 text-xs font-semibold text-[#65738B]">{row.label}</th>
+                          {comparisons.map((item, columnIndex) => (
+                            <td key={item.record.id} className={'border-b border-l border-[#EDF0F5] px-4 py-3 text-xs leading-5 ' + (row.label === 'Skill overlap' && bestFit?.record.id === item.record.id ? 'bg-[#F3F6FF] font-semibold text-[#2947B0]' : 'text-[#344158]') + (allSame && differencesOnly ? ' opacity-70' : '')}>
+                              {values[columnIndex]}
+                            </td>
+                          ))}
+                        </tr>
+                      )
+                    })}
+                    {matrixRows.length === 0 ? <tr><td colSpan={comparisons.length + 1} className="px-4 py-8 text-center text-sm text-[#65738B]">All available values are the same across this shortlist.</td></tr> : null}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {comparisons.map(item => {
+              const eventPage = isSafeExternalHttpUrl(item.record.official_event_url)
+                ? item.record.official_event_url
+                : isSafeExternalHttpUrl(item.record.official_url) ? item.record.official_url : null
+              const registrationPage = isSafeExternalHttpUrl(item.record.registration_url) ? item.record.registration_url : null
+              const openDateDays = daysUntil(item.record.registration_deadline)
               return (
-                <article key={record.id} className="cnx-glass-card cnx-card-3d relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-white/90 bg-white/85 p-5 shadow-[0_18px_48px_rgba(39,55,93,0.08)] backdrop-blur-xl sm:p-6">
-                  <div className="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full bg-gradient-to-br from-[#7587FF]/15 to-[#B69BFA]/10 blur-2xl" />
-                  <div className="relative flex items-start justify-between gap-3">
-                    <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-xl bg-[#EEF0FF] px-2 text-xs font-bold text-[#555ED2]">0{index + 1}</span>
-                    <button type="button" onClick={() => remove(record.id)} aria-label={`Remove ${record.title} from comparison`} className="rounded-lg p-2 text-[#8791A4] transition hover:bg-rose-50 hover:text-rose-700">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                <article key={item.record.id} className="cnx-glass-card rounded-3xl p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Next steps</p><h3 className="mt-1 text-lg font-semibold text-[#172033]">{item.record.title}</h3></div>
+                    {item.skillFit !== null ? <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{item.skillFit}% skill fit</span> : <span className="rounded-full bg-[#F1F3F6] px-3 py-1 text-xs font-semibold text-[#7A8498]">Fit unknown</span>}
                   </div>
-
-                  <h2 className="relative mt-4 text-xl font-semibold leading-snug tracking-tight text-[#172033]">
-                    <Link to={`/hackathons/${encodeURIComponent(record.slug ?? record.id)}`} className="hover:text-[#4263EB]">{record.title}</Link>
-                  </h2>
-                  <p className="mt-1 text-sm text-[#65738B]">{displayText(record.organizer_name)}</p>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700">Published</span>
-                    <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${verifiedEvent ? 'bg-emerald-50 text-emerald-800' : 'bg-violet-50 text-violet-800'}`}>
-                      {verifiedEvent ? 'Event verified' : 'Details pending verification'}
-                    </span>
-                    <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${registrationVerified ? 'bg-cyan-50 text-cyan-800' : 'bg-amber-50 text-amber-800'}`}>
-                      {registrationVerified ? 'Registration checked' : registrationPage ? 'Registration not checked' : 'No registration link'}
-                    </span>
+                  <div className="mt-4 space-y-2">
+                    <p className="flex items-start gap-2 text-sm text-[#46546D]"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#4263EB]" />{item.sharedSkills.length ? 'You already list ' + item.sharedSkills.join(', ') + '.' : 'No listed skill overlap is confirmed from the available tags.'}</p>
+                    {item.uncoveredSkills.length ? <p className="pl-6 text-xs leading-5 text-[#7A8498]">Explore or develop: {item.uncoveredSkills.slice(0, 6).join(', ')}</p> : null}
+                    <p className="flex items-start gap-2 text-sm text-[#46546D]"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#4263EB]" />{openDateDays !== null && openDateDays >= 0 ? deadlineLabel(item.record.registration_deadline) : 'Confirm current availability on the organiser page.'}</p>
                   </div>
-
-                  <div className="mt-5 grid grid-cols-2 gap-2">
-                    <QuickFact label="Mode" value={formatMode(record.mode)} />
-                    <QuickFact label="Team size" value={formatTeamSize(record.team_size_min, record.team_size_max)} />
-                    <QuickFact label="Deadline" value={formatDateTime(record.registration_deadline)} />
-                    <QuickFact label="Prize" value={formatPrize(record)} />
-                  </div>
-
-                  <div className="mt-5 space-y-3 border-t border-[#E8ECF5] pt-4">
-                    {detailRows.map(row => (
-                      <div key={row.label} className="flex items-start justify-between gap-4 text-sm">
-                        <span className="text-[#8A94A8]">{row.label}</span>
-                        <span className="max-w-[62%] text-right font-medium leading-5 text-[#344158]">{row.value(record)}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-5 rounded-2xl bg-gradient-to-br from-[#F4F5FF] to-[#FAF7FF] p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#6568C8]">Your skill overlap</h3>
-                    {profileSkills.length === 0 ? (
-                      <p className="mt-2 text-xs leading-5 text-[#65738B]">Add skills in your profile to compare your experience with event tags.</p>
-                    ) : eventSkills.length === 0 ? (
-                      <p className="mt-2 text-xs leading-5 text-[#65738B]">The organiser has not supplied event skill tags for this listing.</p>
-                    ) : (
-                      <>
-                        <p className="mt-2 text-xs leading-5 text-[#344158]">{sharedSkills.length} listed event skill{sharedSkills.length === 1 ? '' : 's'} match your profile.</p>
-                        {sharedSkills.length > 0 ? <div className="mt-2 flex flex-wrap gap-1.5">{sharedSkills.map(skill => <span key={skill} className="rounded-lg bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800">{skill} · {profileSkillMap.get(skill.trim().toLowerCase())}/5</span>)}</div> : null}
-                        {otherSkills.length > 0 ? <p className="mt-2 text-[11px] leading-5 text-[#7B8498]">Also listed: {otherSkills.slice(0, 5).join(' · ')}</p> : null}
-                      </>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex flex-col gap-2 border-t border-[#E8ECF5] pt-4">
-                    {eventPage ? <a href={eventPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDE3F2] bg-white px-3 py-2.5 text-xs font-semibold text-[#485670] transition hover:-translate-y-0.5 hover:border-[#AEBBFA] hover:shadow-md">Official event page <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Official event page not provided</span>}
-                    {registrationPage ? <a href={registrationPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-3 py-2.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(66,99,235,0.20)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_26px_rgba(66,99,235,0.26)]">Open registration <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Registration destination not available</span>}
+                  <div className="mt-5 flex flex-col gap-2 border-t border-[#E8ECF3] pt-4">
+                    {eventPage ? <a href={eventPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDE3F2] bg-white px-3 py-2.5 text-xs font-semibold text-[#485670] transition hover:border-[#AEBBFA]">Official event page <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Official event page not available</span>}
+                    {registrationPage ? <a href={registrationPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3556D8]">Open registration <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Registration destination not available</span>}
                   </div>
                 </article>
               )
             })}
-          </div>
-        </div>
+          </section>
+        </>
       ) : null}
     </section>
-  )
-}
-
-function QuickFact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-[#E9ECF6] bg-white/80 p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#929BB0]">{label}</p>
-      <p className="mt-1 break-words text-xs font-semibold leading-5 text-[#344158]">{value}</p>
-    </div>
   )
 }
 

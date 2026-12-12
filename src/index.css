@@ -227,3 +227,94 @@ main input:focus, main textarea:focus, main select:focus {
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
   .cnx-cursor-ring, .cnx-cursor-dot { display: none !important; }
 }
+
+
+/* Unified Code Nexus visual system: clear surfaces, restrained motion and readable contrast. */
+:root {
+  --cnx-ink: #152238;
+  --cnx-muted: #64748b;
+  --cnx-blue: #365de8;
+  --cnx-violet: #5968d9;
+  --cnx-border: #e2e8f0;
+  --cnx-shadow: 0 12px 32px rgba(21, 34, 56, 0.055);
+}
+
+html { background: #f7f9fc; }
+body {
+  color: var(--cnx-ink);
+  background:
+    radial-gradient(ellipse at 8% 0%, rgba(82, 112, 230, 0.06), transparent 34rem),
+    linear-gradient(180deg, #f8faff 0%, #f6f8fb 52%, #f8fafc 100%);
+  background-attachment: fixed;
+}
+body::before { opacity: 0.10; background-size: 28px 28px; }
+header.sticky,
+.cnx-header-glass {
+  background: rgba(250, 251, 254, 0.92) !important;
+  border-color: #e4e9f1 !important;
+  box-shadow: 0 6px 22px rgba(21, 34, 56, 0.045) !important;
+  backdrop-filter: blur(16px) saturate(1.15) !important;
+}
+.cnx-atmosphere {
+  background: linear-gradient(180deg, rgba(245, 248, 255, 0.5), rgba(248, 250, 252, 0.16));
+}
+.cnx-atmosphere::before { opacity: 0.08; }
+.cnx-orb { opacity: 0.10; filter: blur(58px); }
+.cnx-hero-panel {
+  border: 1px solid #e1e7f0;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #ffffff 0%, #fbfcff 72%, #f7fbff 100%);
+  box-shadow: 0 18px 46px rgba(34, 51, 84, 0.055), inset 0 1px 0 rgba(255,255,255,0.95);
+}
+.cnx-hero-panel::before { opacity: 0.30; filter: blur(18px); }
+.cnx-glass-card {
+  border: 1px solid #e3e9f1 !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 32px rgba(21, 34, 56, 0.045) !important;
+  backdrop-filter: none !important;
+}
+.cnx-card-3d {
+  transform: none;
+  transform-style: flat;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.cnx-card-3d::before { display: none; }
+.cnx-card-3d:hover {
+  transform: translateY(-2px);
+  border-color: #cbd7ee !important;
+  box-shadow: 0 16px 36px rgba(21, 34, 56, 0.075) !important;
+}
+.cnx-depth-panel {
+  border: 1px solid #e3e9f1;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(21, 34, 56, 0.045);
+  backdrop-filter: none;
+}
+.cnx-metric-tile {
+  border: 1px solid #e3e9f1;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(21, 34, 56, 0.04);
+}
+.cnx-kicker { color: #5266c9; letter-spacing: 0.14em; }
+.cnx-shine-button { box-shadow: 0 8px 18px rgba(54, 93, 232, 0.16); }
+main article:hover {
+  border-color: #d5deec;
+  box-shadow: 0 14px 34px rgba(21, 34, 56, 0.065);
+}
+main aside { box-shadow: 0 10px 28px rgba(21, 34, 56, 0.045); backdrop-filter: none; }
+main input, main textarea, main select {
+  border-color: #dce3ed;
+  border-radius: 12px;
+}
+button:not(:disabled) { transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+.cnx-cursor-ring, .cnx-cursor-dot { display: none !important; }
+html.cnx-custom-cursor, html.cnx-custom-cursor body, html.cnx-custom-cursor a,
+html.cnx-custom-cursor button, html.cnx-custom-cursor [role="button"] { cursor: auto !important; }
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cnx-card-3d:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnx-orb { animation: none; }
+}

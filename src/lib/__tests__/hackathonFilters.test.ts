@@ -143,6 +143,15 @@ describe('hackathon filtering', () => {
     expect(filterHackathonsClientSide(records, baseFilters, now).map((r) => r.id)).toEqual(['current'])
   })
 
+  it('removes closed registrations even when the event date is in the future', () => {
+    const records = [
+      makeRecord({ id: 'open-later', registration_deadline: '2026-06-10T00:00:00Z', event_end_at: '2026-07-01T00:00:00Z' }),
+      makeRecord({ id: 'registration-closed', registration_deadline: '2026-05-31T23:59:00Z', event_end_at: '2026-07-01T00:00:00Z' }),
+    ]
+
+    expect(filterHackathonsClientSide(records, baseFilters, now).map((r) => r.id)).toEqual(['open-later'])
+  })
+
   it('filters event verification and registration-link verification independently', () => {
     const records = [
       makeRecord({ id: 'both-verified', verification_status: 'verified', registration_url_verified_at: '2026-05-30T10:00:00Z' }),
