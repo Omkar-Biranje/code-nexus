@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Filter, RefreshCw, Search } from 'lucide-react'
+import { Filter, RefreshCw, Search, Zap } from 'lucide-react'
 import HackathonListCard from '../components/hackathons/HackathonListCard'
 import {
   HackathonConfigState,
@@ -16,6 +16,8 @@ type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
 const PAGE_SIZE = 9
 
+type SourceSyncSummary = { ok: boolean; sourcesAttempted: number; failedRuns: number; counts: { discovered: number; created: number; updated: number; published: number; review: number; duplicate: number; skipped: number; failed: number } }
+
 function ExplorePage() {
   const [draftFilters, setDraftFilters] = useState<HackathonFilters>(() => ({
     ...getDefaultHackathonFilters(),
@@ -31,11 +33,62 @@ function ExplorePage() {
   const [error, setError] = useState<string | undefined>()
   const [reloadKey, setReloadKey] = useState(0)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [refreshNotice, setRefreshNotice] = useState('')
   const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'polling' | 'offline'>(() =>
     getSupabaseClient() ? 'connecting' : 'offline',
   )
   const filterDebounceRef = useRef<number | null>(null)
   const appliedFiltersRef = useRef(appliedFilters)
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    if (!supabase) return
+    let active = true
+    const checkAdmin = async () => {
+      const { data: auth } = await supabase.auth.getUser()
+      if (!auth.user) return
+      const { data: authorized } = await supabase.rpc('is_admin', { uid: auth.user.id })
+      if (active) setIsAdmin(authorized === true)
+    }
+    void checkAdmin()
+    return () => { active = false }
+  }, [])
+
+  async function refreshListings() {
+    if (syncing) return
+    setRefreshNotice('')
+    if (!isAdmin) {
+      setReloadKey((key) => key + 1)
+      setRefreshNotice('Listings reloaded from the database. New source discoveries are handled by the scheduled sync or an administrator in Discovery Operations.')
+      return
+    }
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setRefreshNotice('Database connection is unavailable. Please try again.')
+      return
+    }
+    setSyncing(true)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke<SourceSyncSummary>('refresh-events', { body: {} })
+      if (invokeError) {
+        setRefreshNotice('Source sync failed: ' + invokeError.message + '. Your existing listings will still be reloaded.')
+      } else if (!data) {
+        setRefreshNotice('The source sync returned no summary. Check Discovery Operations for details.')
+      } else {
+        const counts = data.counts
+        setRefreshNotice('Source check complete: ' + counts.discovered + ' records checked, ' +
+          counts.created + ' new, ' + counts.updated + ' updated, ' + counts.duplicate +
+          ' unchanged duplicates, ' + counts.review + ' sent to review, ' + data.failedRuns + ' failures.')
+      }
+    } catch (syncError) {
+      setRefreshNotice(syncError instanceof Error ? syncError.message : 'Source sync could not be completed.')
+    } finally {
+      setSyncing(false)
+      setReloadKey((key) => key + 1)
+    }
+  }
 
   const load = useCallback(async (filters: HackathonFilters, quiet = false) => {
     if (!quiet) setState('loading')
@@ -195,7 +248,7 @@ function ExplorePage() {
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
-            Search and filter live hackathon records stored in Supabase. Filters update automatically as you change them. Event verification and registration-link verification are tracked separately; imported listings stay pending until their details are reviewed.
+            Find opportunities with checked event pages and registration destinations. A closed registration is removed even when the event itself takes place later. Details that organisers have not published remain unavailable rather than guessed.
           </p>
           <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
             {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
@@ -211,11 +264,14 @@ function ExplorePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={() => setReloadKey((key) => key + 1)} disabled={state === 'loading'}>
-            <RefreshCw className={`h-4 w-4 ${state === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
-            Refresh database
+          <Button type="button" variant="secondary" onClick={() => void refreshListings()} disabled={state === 'loading' || syncing}>
+            {isAdmin ? <Zap className={syncing ? 'h-4 w-4 animate-pulse' : 'h-4 w-4'} aria-hidden="true" /> : <RefreshCw className={state === 'loading' ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />}
+            {syncing ? 'Syncing sources…' : isAdmin ? 'Sync & refresh' : 'Refresh listings'}
           </Button>
-          <p className="max-w-52 text-xs leading-5 text-[#8995A9]">Reloads current records from the database. It does not start an external-source sync.</p>
+          <div className="max-w-60">
+            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Reloads the current database feed. Source discovery runs on schedule.'}</p>
+            {refreshNotice ? <p role="status" aria-live="polite" className="mt-2 max-w-72 text-xs leading-5 text-[#4263EB]">{refreshNotice}</p> : null}
+          </div>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
             Sort
           </label>
