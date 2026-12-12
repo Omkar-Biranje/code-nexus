@@ -281,11 +281,18 @@ select is(
   0::bigint,
   'unrelated account cannot read another users notifications'
 );
+update public.project_tasks
+set status='done'
+where id=current_setting('test.workflow_task_id')::uuid;
+
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='leader'),
+  true
+);
 select is(
-  (with changed as (
-    update public.project_tasks set status='done' where id=current_setting('test.workflow_task_id')::uuid returning id
-  ) select count(*) from changed),
-  0::bigint,
+  (select status from public.project_tasks where id=current_setting('test.workflow_task_id')::uuid),
+  'in_progress',
   'unrelated account cannot update another team task'
 );
 
