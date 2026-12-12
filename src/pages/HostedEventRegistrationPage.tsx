@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarDays, CheckCircle2, ShieldCheck, Users } from 'lucid
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { getSupabaseClient } from '../lib/supabase'
-import { getErrorText, registerForHostedEvent } from '../lib/hostedEvents'
+import { getErrorText, hasActiveRegistration, registerForHostedEvent } from '../lib/hostedEvents'
 import { displayText, formatDateTime, formatMode } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
 
@@ -41,13 +41,10 @@ function HostedEventRegistrationPage() {
       }
       if (!active) return
       setUserId(auth.user.id)
-      const [eventResult, profileResult, registrationResult] = await Promise.all([
+      const [eventResult, profileResult] = await Promise.all([
         fetchPublishedHackathonById(hackathonId),
         supabase.from('student_profiles').select('display_name,college,branch')
           .eq('user_id', auth.user.id).maybeSingle(),
-        (supabase as unknown as ReturnType<typeof getSupabaseClient> & { from: (name: string) => any })
-          .from('event_registrations').select('id,status').eq('hackathon_id', hackathonId)
-          .eq('participant_user_id', auth.user.id).in('status', ['registered','waitlisted','accepted']).maybeSingle(),
       ])
       if (!active) return
       if (eventResult.status !== 'ready' || !eventResult.data || eventResult.data.event_origin !== 'hosted') {
@@ -62,8 +59,10 @@ function HostedEventRegistrationPage() {
       } else {
         setError('Complete your student profile before registering. Open Profile to add your details.')
       }
-      if (registrationResult.data) setAlreadyRegistered(true)
-      if (registrationResult.error) setError(registrationResult.error.message)
+      if (eventResult.status === 'ready' && eventResult.data?.event_origin === 'hosted') {
+        try { setAlreadyRegistered(await hasActiveRegistration(auth.user.id, eventResult.data.id)) }
+        catch (caught) { setError(getErrorText(caught)) }
+      }
       setLoading(false)
     }
     void load()
