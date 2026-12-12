@@ -51,14 +51,14 @@ export function filterHackathonsClientSide(
     if (filters.prize === 'has_prize' && !hasPrize) return false
     if (filters.prize === 'not_specified' && hasPrize) return false
 
-    if (filters.teamSize) {
+    if (filters.teamSize === '5+') {
+      if (record.team_size_max == null || record.team_size_max < 5) return false
+    } else if (filters.teamSize) {
       const size = Number.parseInt(filters.teamSize, 10)
       if (Number.isFinite(size) && size > 0) {
         const min = record.team_size_min ?? 1
-        const max = record.team_size_max ?? Number.POSITIVE_INFINITY
-        if (!(size >= min && size <= max)) return false
-      } else if (filters.teamSize === '5+' && record.team_size_max != null && record.team_size_max < 5) {
-        return false
+        const max = record.team_size_max
+        if (max == null || !(size >= min && size <= max)) return false
       }
     }
 
