@@ -40,7 +40,9 @@ function isUuid(value: string): boolean {
 }
 
 function nonExpiredOrCondition(nowIso: string): string {
-  return `event_end_at.gte.${nowIso},and(event_end_at.is.null,registration_deadline.gte.${nowIso}),and(event_end_at.is.null,registration_deadline.is.null,event_start_at.gte.${nowIso}),and(event_end_at.is.null,registration_deadline.is.null,event_start_at.is.null)`
+  // A known registration deadline is decisive even when the event itself starts later.
+  // If an event end is known it must also be in the future.
+  return `and(event_end_at.gte.${nowIso},or(registration_deadline.is.null,registration_deadline.gte.${nowIso})),and(event_end_at.is.null,registration_deadline.gte.${nowIso}),and(event_end_at.is.null,registration_deadline.is.null,event_start_at.gte.${nowIso}),and(event_end_at.is.null,registration_deadline.is.null,event_start_at.is.null)`
 }
 
 function parseCsvFilter(value: string): string[] {
