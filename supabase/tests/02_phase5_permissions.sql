@@ -74,14 +74,24 @@ select is(
   'security-invoker review view cannot reveal a draft hidden by hackathon RLS'
 );
 select is(
-  (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000003'),
+  (select count(*) from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000003'),
   1::bigint,
-  'security-invoker review view returns a published row allowed by hackathon RLS'
+  'a published external event with verified event and registration pages is publicly readable'
+);
+select is(
+  (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000003'),
+  0::bigint,
+  'security-invoker review view excludes an event after it passes verification'
+);
+select is(
+  (select count(*) from public.hackathons where id = 'b5b50000-0000-4000-8000-000000000007'),
+  0::bigint,
+  'public readers cannot see a pending external event even when it is marked published'
 );
 select is(
   (select count(*) from public.admin_review_queue where hackathon_id = 'b5b50000-0000-4000-8000-000000000007'),
   0::bigint,
-  'security-invoker review view hides a pending external event from public readers'
+  'security-invoker review view also obeys the public RLS gate for pending external events'
 );
 
 reset role;
