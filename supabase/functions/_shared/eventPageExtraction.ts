@@ -197,6 +197,38 @@ export function titlesMatch(a: string, b: string): boolean {
  * Finds likely event-specific pages from an organiser homepage.
  * Results stay on the exact HTTPS organiser host; callers must also match the event title.
  */
+type ExtractedLink = { href: string; text: string; context: string }
+
+function extractLinks(html: string, pageUrl: string): ExtractedLink[] {
+  const links: ExtractedLink[] = []
+  const pattern = /<a\\b[^>]*>[\\s\\S]*?<\\/a>/gi
+  let match: RegExpExecArray | null
+
+  while ((match = pattern.exec(html)) !== null && links.length < 500) {
+    const tag = match[0]
+    const openingTag = tag.slice(0, tag.indexOf('>') + 1)
+    const hrefMatch = openingTag.match(/(?:^|\\s)href\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i)
+    const rawHref = hrefMatch ? decodeEntities(hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? '') : ''
+    if (!rawHref) continue
+
+    try {
+      const base = new URL(pageUrl)
+      const url = new URL(rawHref, base)
+      if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) continue
+      if ([...url.searchParams.keys()].some((key) =>
+        /(?:api[_-]?key|access[_-]?token|auth(?:orization)?(?:[_-]?token)?|client[_-]?secret|oauth[_-]?token|password|secret|signature|token)/i.test(key),
+      )) continue
+      url.hash = ''
+      const text = cleanHtmlText(tag.replace(/<[^>]*>/g, ''))
+      const context = cleanHtmlText(html.slice(Math.max(0, match.index - 120), match.index))
+      links.push({ href: url.toString(), text, context })
+    } catch {
+      // Ignore malformed or unsafe links; caller applies the organiser host check.
+    }
+  }
+  return links
+}
+
 export function discoverOrganizerEventLinks(
   html: string,
   organizerUrl: string,
