@@ -16,7 +16,7 @@ The following routes returned HTTP 200 from the Vercel preview's SPA entry point
 
 `/`, `/explore`, `/signup`, `/login`, `/dashboard`, `/profile`, `/teams`, `/skill-gaps`, `/tasks`, `/notifications`, `/compare`, `/organizer`, `/my-registrations`, `/project-guides`, `/admin`, `/hackathons/code-nexus-preview-qa-2026-dec`, `/hackathons/code-nexus-preview-qa-2026-dec/register`.
 
-This is an HTTP/SPA-route check, not proof of a successful interactive browser session, JavaScript hydration, sign-in, mobile layout, or form submission.
+This HTTP/SPA-route check is supplemented by the Playwright Chromium browser smoke job in CI, which exercises route navigation, Explore search interaction, signup validation, forgot-password/recovery views, protected-route redirects and the mobile navigation. It does not prove delivery to an external inbox or a successful authenticated Supabase session.
 
 ## Supabase Auth setup required before sending invitations
 
@@ -32,12 +32,11 @@ Configure **Authentication → URL Configuration**:
 
 The application sends signup confirmation links to `/login?confirmed=1` and password reset links to `/login?recovery=1` on the current browser origin. The allowed redirect patterns must cover those callback paths.
 
-**Custom SMTP is also required for external addresses.** Supabase's built-in hosted email service only sends to email addresses belonging to the Supabase organization's team; other addresses fail with `email_address_not_authorized`. Configure a custom SMTP sender before inviting external testers:
+**Custom SMTP is also required for external addresses.** Supabase's built-in hosted email service only sends to email addresses belonging to the Supabase organization's team; other addresses fail with `email_address_not_authorized`. Custom SMTP is supported on the Supabase Free plan; no Supabase plan upgrade is required just for SMTP. Follow [`docs/SMTP_SETUP_EXTERNAL_TESTERS_2026-12-13.md`](./SMTP_SETUP_EXTERNAL_TESTERS_2026-12-13.md) for exact Resend and temporary Gmail settings.
 
 - Dashboard: https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/smtp
-- Use an email provider account and sender address/domain that the project owner controls.
-- Add the SMTP host, port, username, password and sender details directly in the Supabase dashboard. Never put SMTP credentials in Vite variables, GitHub or chat.
 - Keep email confirmation enabled. Do not turn it off as a workaround.
+- Store SMTP credentials only in the Supabase dashboard. Never place them in Vite variables, GitHub, source code or chat.
 
 The built-in email sender is best-effort and rate-limited. The first confirmation and password-reset tests must use an inbox you control after custom SMTP is saved.
 
@@ -98,4 +97,4 @@ Do not ask testers to use the admin page. The existing admin account and organiz
 
 - **WhatsApp is not live.** Meta WABA/sender credentials, webhook verification/subscription, approved template and real opted-in recipient still need owner setup and a real delivery test. First user testing can proceed without WhatsApp when this limitation is disclosed.
 - **Production is not the test environment.** Production Supabase currently has the schema but no student accounts or hackathon catalogue. Keep the preview connected to staging; do not switch production environment variables or merge the feature PR as part of this test round.
-- **Live browser validation remains necessary.** HTTP 200 checks and rollback-only database tests cannot verify a human's email inbox, browser session, device-specific layout, or actual UI behaviour. Collect tester feedback before calling those checks complete.
+- **Real Auth/browser validation remains necessary.** Automated Chromium smoke checks cover application interactions, while real external inbox tests, a signed-in two-person walkthrough and actual mobile-device feedback remain owner/tester tasks. Do not mark signup/reset ready until confirmation and recovery emails are received and used successfully.
