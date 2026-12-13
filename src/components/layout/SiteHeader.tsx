@@ -6,14 +6,12 @@ import { getButtonClassName } from '../ui/buttonStyles'
 import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
-  { label: 'Home', to: '/' },
   { label: 'Explore', to: '/explore' },
   { label: 'Compare', to: '/compare' },
   { label: 'Teams', to: '/teams' },
-  { label: 'Tasks', to: '/tasks' },
+  { label: 'Build', to: '/tasks' },
   { label: 'Skill gaps', to: '/skill-gaps' },
   { label: 'Guides', to: '/project-guides' },
-  { label: 'How it works', to: '/#how-it-works' },
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }): string {
@@ -127,7 +125,7 @@ function SiteHeader() {
           onClick={closeMenu}
           aria-label="CODE NEXUS home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DBDFFC] bg-gradient-to-br from-white via-[#F3F1FF] to-[#E4FBFC] text-[#555FE0] shadow-[0_10px_24px_-12px_rgba(81,91,205,.48)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_28px_-12px_rgba(81,91,205,.52)] motion-reduce:transition-none">
+          <span className="cnx-header-brand-mark flex h-9 w-9 items-center justify-center rounded-xl border border-[#DBDFFC] bg-gradient-to-br from-white via-[#F3F1FF] to-[#E4FBFC] text-[#555FE0] shadow-[0_10px_24px_-12px_rgba(81,91,205,.48)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_28px_-12px_rgba(81,91,205,.52)] motion-reduce:transition-none">
             <Network className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
@@ -138,7 +136,7 @@ function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Primary">
           {primaryNavigation.map((item) =>
             item.to.includes('#') ? (
               <Link
@@ -152,7 +150,7 @@ function SiteHeader() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={navLinkClassName}
+                className={({ isActive }) => `cnx-nav-link ${navLinkClassName({ isActive })}`}
                 end={item.to === '/'}
               >
                 {item.label}
@@ -161,7 +159,7 @@ function SiteHeader() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-2 xl:flex">
           {accountActions()}
         </div>
 

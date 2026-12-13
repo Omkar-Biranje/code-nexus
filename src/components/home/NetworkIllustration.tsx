@@ -1,96 +1,47 @@
+import { ArrowUpRight, BadgeCheck, CalendarDays, Check, ClipboardList, Compass, Send, ShieldCheck, Sparkles, Users, Workflow } from 'lucide-react'
+
+const stages = [
+  { name: 'Discover', detail: 'Find an opportunity', icon: Compass },
+  { name: 'Match', detail: 'Build the right team', icon: Users },
+  { name: 'Plan', detail: 'Shape the project', icon: ClipboardList },
+  { name: 'Build', detail: 'Work together', icon: Workflow },
+  { name: 'Submit', detail: 'Share the outcome', icon: Send },
+]
+
 function NetworkIllustration() {
   return (
-    <div
-      className="relative mx-auto aspect-square w-full max-w-[34rem]"
-      aria-label="Illustration of students, ideas, technologies, and collaboration connected in a network"
-      role="img"
-    >
-      <div className="absolute inset-0 rounded-[2rem] bg-gradient-to-br from-white via-[#F7F9FC] to-[#EEF2FF] shadow-inner shadow-[#4263EB]/5" />
-      <svg
-        viewBox="0 0 420 420"
-        className="relative h-full w-full"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="nodeBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4263EB" />
-            <stop offset="100%" stopColor="#6C63D9" />
-          </linearGradient>
-        </defs>
-
-        <g stroke="#D7DEEA" strokeWidth="1.5">
-          <line x1="210" y1="210" x2="90" y2="110" />
-          <line x1="210" y1="210" x2="330" y2="95" />
-          <line x1="210" y1="210" x2="345" y2="230" />
-          <line x1="210" y1="210" x2="280" y2="330" />
-          <line x1="210" y1="210" x2="120" y2="320" />
-          <line x1="90" y1="110" x2="330" y2="95" />
-          <line x1="330" y1="95" x2="345" y2="230" />
-          <line x1="345" y1="230" x2="280" y2="330" />
-          <line x1="280" y1="330" x2="120" y2="320" />
-          <line x1="120" y1="320" x2="90" y2="110" />
-          <line x1="90" y1="110" x2="150" y2="200" />
-          <line x1="330" y1="95" x2="270" y2="170" />
-          <line x1="345" y1="230" x2="260" y2="235" />
-          <line x1="120" y1="320" x2="165" y2="255" />
-          <line x1="280" y1="330" x2="235" y2="270" />
-        </g>
-
-        <g>
-          <circle cx="210" cy="210" r="52" fill="url(#nodeBlue)" opacity="0.12" />
-          <circle cx="210" cy="210" r="34" fill="#FFFFFF" stroke="#4263EB" strokeWidth="2" />
-          <circle cx="210" cy="210" r="7" fill="#4263EB" />
-          <text x="210" y="205" textAnchor="middle" fontSize="10" fontWeight="600" fill="#172033">
-            COLLAB
-          </text>
-          <text x="210" y="219" textAnchor="middle" fontSize="9" fill="#65738B">
-            hub
-          </text>
-        </g>
-
-        <g>
-          <circle cx="90" cy="110" r="24" fill="#FFFFFF" stroke="#4263EB" strokeWidth="1.5" />
-          <text x="90" y="107" textAnchor="middle" fontSize="9" fontWeight="600" fill="#172033">Students</text>
-          <text x="90" y="119" textAnchor="middle" fontSize="8" fill="#65738B">profiles</text>
-
-          <circle cx="330" cy="95" r="24" fill="#FFFFFF" stroke="#6C63D9" strokeWidth="1.5" />
-          <text x="330" y="92" textAnchor="middle" fontSize="9" fontWeight="600" fill="#172033">Ideas</text>
-          <text x="330" y="104" textAnchor="middle" fontSize="8" fill="#65738B">concepts</text>
-
-          <circle cx="345" cy="230" r="24" fill="#FFFFFF" stroke="#4263EB" strokeWidth="1.5" />
-          <text x="345" y="227" textAnchor="middle" fontSize="9" fontWeight="600" fill="#172033">Teams</text>
-          <text x="345" y="239" textAnchor="middle" fontSize="8" fill="#65738B">roles</text>
-
-          <circle cx="280" cy="330" r="24" fill="#FFFFFF" stroke="#6C63D9" strokeWidth="1.5" />
-          <text x="280" y="327" textAnchor="middle" fontSize="9" fontWeight="600" fill="#172033">Tech</text>
-          <text x="280" y="339" textAnchor="middle" fontSize="8" fill="#65738B">skills</text>
-
-          <circle cx="120" cy="320" r="24" fill="#FFFFFF" stroke="#4263EB" strokeWidth="1.5" />
-          <text x="120" y="317" textAnchor="middle" fontSize="9" fontWeight="600" fill="#172033">Projects</text>
-          <text x="120" y="329" textAnchor="middle" fontSize="8" fill="#65738B">builds</text>
-        </g>
-
-        <g fill="#4263EB">
-          <circle cx="150" cy="200" r="5" opacity="0.9" />
-          <circle cx="270" cy="170" r="5" fill="#6C63D9" opacity="0.9" />
-          <circle cx="260" cy="235" r="5" opacity="0.9" />
-          <circle cx="235" cy="270" r="5" fill="#6C63D9" opacity="0.9" />
-          <circle cx="165" cy="255" r="5" opacity="0.9" />
-        </g>
-      </svg>
-
-      <div className="pointer-events-none absolute left-4 top-4 rounded-full border border-[#E5EAF2] bg-white/90 px-3 py-1 text-xs font-medium text-[#65738B] shadow-sm">
-        Students
+    <div className="cnx-hero-visual" role="img" aria-label="Illustrative Code Nexus workflow from hackathon discovery to team matching, project planning, building and submission">
+      <div className="cnx-visual-halo cnx-visual-halo-one" aria-hidden="true" />
+      <div className="cnx-visual-halo cnx-visual-halo-two" aria-hidden="true" />
+      <div className="cnx-visual-window">
+        <div className="cnx-visual-topbar">
+          <div className="cnx-window-dots" aria-hidden="true"><span /><span /><span /></div>
+          <span className="cnx-visual-topbar-label">CODE NEXUS <span>/ WORKSPACE</span></span>
+          <span className="cnx-visual-topbar-status"><span /> Connected journey</span>
+        </div>
+        <div className="cnx-visual-content">
+          <div className="cnx-visual-heading">
+            <div><p className="cnx-visual-overline">YOUR NEXT BUILD</p><h3>One connected journey</h3><p>Everything your team needs, in context.</p></div>
+            <span className="cnx-visual-heading-icon"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
+          </div>
+          <div className="cnx-visual-pipeline" aria-hidden="true">
+            {stages.map(({ name, detail, icon: Icon }, index) => (
+              <div className={index === 0 ? 'cnx-visual-stage is-active' : 'cnx-visual-stage'} key={name}>
+                <span className="cnx-visual-stage-icon"><Icon className="h-4 w-4" /></span>
+                <span className="cnx-visual-stage-number">0{index + 1}</span>
+                <strong>{name}</strong><small>{detail}</small>
+              </div>
+            ))}
+          </div>
+          <div className="cnx-visual-lower">
+            <div className="cnx-visual-info-card"><span className="cnx-visual-info-icon"><BadgeCheck className="h-4 w-4" aria-hidden="true" /></span><div><strong>Know why a match fits</strong><small>Skills · Interests · Availability · Roles</small></div><ArrowUpRight className="cnx-visual-info-arrow h-4 w-4" aria-hidden="true" /></div>
+            <div className="cnx-visual-info-card"><span className="cnx-visual-info-icon cnx-visual-info-icon--teal"><CalendarDays className="h-4 w-4" aria-hidden="true" /></span><div><strong>Keep work moving</strong><small>Shared tasks · Owners · Milestones</small></div><ArrowUpRight className="cnx-visual-info-arrow h-4 w-4" aria-hidden="true" /></div>
+          </div>
+          <div className="cnx-visual-footnote"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Product workflow preview · no sample event or member data</div>
+        </div>
       </div>
-      <div className="pointer-events-none absolute right-4 top-8 rounded-full border border-[#E5EAF2] bg-white/90 px-3 py-1 text-xs font-medium text-[#65738B] shadow-sm">
-        Ideas
-      </div>
-      <div className="pointer-events-none absolute bottom-10 right-6 rounded-full border border-[#E5EAF2] bg-white/90 px-3 py-1 text-xs font-medium text-[#65738B] shadow-sm">
-        Technologies
-      </div>
-      <div className="pointer-events-none absolute bottom-6 left-6 rounded-full border border-[#E5EAF2] bg-white/90 px-3 py-1 text-xs font-medium text-[#65738B] shadow-sm">
-        Collaboration
-      </div>
+      <div className="cnx-visual-float cnx-visual-float--top"><span className="cnx-visual-float-icon"><BadgeCheck className="h-4 w-4" aria-hidden="true" /></span><span><strong>Official event details</strong><small>Clear source and registration links</small></span><Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /></div>
+      <div className="cnx-visual-float cnx-visual-float--bottom"><span className="cnx-visual-float-icon cnx-visual-float-icon--teal"><Users className="h-4 w-4" aria-hidden="true" /></span><span><strong>Better team fit</strong><small>Complementary skills, explained</small></span></div>
     </div>
   )
 }
