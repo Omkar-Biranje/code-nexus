@@ -190,7 +190,7 @@ function AdminDashboardPage() {
   }
 
   if (access === 'checking') {
-    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><p role="status" className="text-sm text-[#65738B]">Checking administrator access…</p></section>
+    return <section className="cnx-page-shell mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><p role="status" className="text-sm text-[#65738B]">Checking administrator access…</p></section>
   }
 
   if (access === 'unavailable') {

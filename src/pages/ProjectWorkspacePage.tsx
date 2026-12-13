@@ -265,7 +265,7 @@ function ProjectWorkspacePage(){
 
   const selected=tasks.find(task=>task.id===selectedTask)??null
 
-  if(loading)return <section className="mx-auto max-w-7xl px-4 py-12"><div className="grid gap-4 md:grid-cols-4">{columns.map(item=><div key={item.status} className="h-72 animate-pulse rounded-3xl bg-[#E9EEF6]"/>)}</div></section>
+  if(loading)return <section className="cnx-page-shell mx-auto max-w-7xl px-4 py-12"><div className="grid gap-4 md:grid-cols-4">{columns.map(item=><div key={item.status} className="h-72 animate-pulse rounded-3xl bg-[#E9EEF6]"/>)}</div></section>
 
   if(error&&!team)return <section className="mx-auto max-w-3xl px-4 py-16"><div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800"><AlertCircle className="mb-3 h-5 w-5"/>{error}<Link to="/teams" className="mt-4 block text-sm font-semibold underline">Back to team finder</Link></div></section>
 

@@ -66,7 +66,7 @@ function SignupPage() {
 
   if (success) {
     return (
-      <section className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <section className="cnx-page-shell mx-auto w-full max-w-3xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
         <div className="rounded-3xl border border-[#E5EAF2] bg-white p-8 text-center shadow-xl shadow-[#172033]/5 sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
             <Mail className="h-7 w-7" aria-hidden="true" />
