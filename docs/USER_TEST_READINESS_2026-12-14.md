@@ -69,7 +69,7 @@ Manual facts have per-field provenance markers in `hackathon_enrichment.field_so
 - The staging `enrich-events` Edge Function is ACTIVE at version 31.
 - The scheduled ingestion/enrichment jobs remain staging-only.
 - New migration files protect manual fields from feed ingestion; the enrichment worker also preserves manual field provenance and does not reapply lower-quality page values over those fields.
-- Brabble.ai had 51 successful runs plus 2 failed runs in the last 24 hours (one timeout, one single-record processing failure); Hackalendar had 56 successful runs. The failed Brabble run's record-level cause was not identifiable from the stored run metadata. Monitor it rather than declaring the source fully healthy.
+- Brabble.ai had 51 successful runs and 3 failed runs in the last 24 hours; the two most recent failures were one timeout and one single-record processing failure. The third failure was not resolved to a record-level cause in the stored run metadata. Hackalendar had 56 successful runs. Monitor it rather than declaring the source fully healthy.
 
 ## Before external student testing
 
