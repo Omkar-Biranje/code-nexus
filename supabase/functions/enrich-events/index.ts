@@ -32,6 +32,7 @@ import {
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
 import { hasRegistrationUrlGap, shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
+import { isManualFieldOverride, mergeFieldSourcesPreservingManual } from '../_shared/enrichmentProvenance.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
@@ -218,10 +219,10 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
 }
 
 async function loadEnrichmentState(client: ServiceClient) {
-  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>()
+  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null; field_sources: unknown }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
-    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code')
+    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code,field_sources')
     .limit(2_000)
   if (error) throw new Error('enrichment_state_lookup_failed')
   for (const row of data ?? []) map.set(row.hackathon_id, row)
@@ -314,7 +315,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 async function enrichOne(
   client: ServiceClient,
   row: HackathonRow,
-  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null },
+  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null; field_sources: unknown },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrls = choosePageUrls(row)
@@ -732,6 +733,18 @@ async function enrichOne(
       })
     }
 
+    // A manual source marker is an explicit, field-level override. Keep those
+    // values even when an event page later exposes a conflicting or stale value.
+    for (const field of Object.keys(patch)) {
+      if (isManualFieldOverride(prior?.field_sources, field)) delete patch[field]
+    }
+    if (isManualFieldOverride(prior?.field_sources, 'description')) {
+      delete patch.description_source
+    }
+    if (isManualFieldOverride(prior?.field_sources, 'registration_url')) {
+      delete patch.registration_url_verified_at
+    }
+
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
       const { error } = await client.from('hackathons').update(patch as Database['public']['Tables']['hackathons']['Update']).eq('id', row.id)
@@ -905,6 +918,13 @@ async function finishEnrichment(
   },
 ) {
   const now = new Date().toISOString()
+  const { data: previous, error: previousError } = await client
+    .from('hackathon_enrichment')
+    .select('field_sources')
+    .eq('hackathon_id', hackathonId)
+    .maybeSingle()
+  if (previousError) throw new Error('enrichment_source_lookup_failed')
+  const fieldSources = mergeFieldSourcesPreservingManual(previous?.field_sources, input.fieldSources)
   const { error } = await client.from('hackathon_enrichment').upsert({
     hackathon_id: hackathonId,
     status: input.status,
@@ -914,7 +934,7 @@ async function finishEnrichment(
     page_url: input.pageUrl,
     page_title: input.pageTitle ?? null,
     extracted_fields: input.extracted as Exclude<Json, null>,
-    field_sources: input.fieldSources as Exclude<Json, null>,
+    field_sources: fieldSources as Exclude<Json, null>,
     issues: input.issues,
     error_code: input.errorCode,
     updated_at: now,
