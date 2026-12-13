@@ -201,13 +201,13 @@ type ExtractedLink = { href: string; text: string; context: string }
 
 function extractLinks(html: string, pageUrl: string): ExtractedLink[] {
   const links: ExtractedLink[] = []
-  const pattern = /<a\\b[^>]*>[\\s\\S]*?<\\/a>/gi
+  const pattern = /<a\b[^>]*>[\s\S]*?<\/a>/gi
   let match: RegExpExecArray | null
 
   while ((match = pattern.exec(html)) !== null && links.length < 500) {
     const tag = match[0]
     const openingTag = tag.slice(0, tag.indexOf('>') + 1)
-    const hrefMatch = openingTag.match(/(?:^|\\s)href\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i)
+    const hrefMatch = openingTag.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
     const rawHref = hrefMatch ? decodeEntities(hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? '') : ''
     if (!rawHref) continue
 
