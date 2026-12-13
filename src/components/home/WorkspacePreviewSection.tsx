@@ -7,7 +7,7 @@ const stages = [
   { number: '03', name: 'Plan', detail: 'Agree on scope and divide the work.', icon: ClipboardCheck },
   { number: '04', name: 'Build', detail: 'Turn tasks into progress with your team.', icon: Rocket },
   { number: '05', name: 'Track', detail: 'Review owners, deadlines and blockers.', icon: ListChecks },
-  { number: '06', name: 'Submit', detail: 'Use the organiser's official submission route.', icon: Send },
+  { number: '06', name: 'Submit', detail: 'Use the organiser’s official submission route.', icon: Send },
 ]
 
 function WorkspacePreviewSection() {
