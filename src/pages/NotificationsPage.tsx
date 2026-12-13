@@ -43,22 +43,40 @@ function NotificationsPage(){
   const unreadCount=items.filter(item=>!item.read_at).length
 
   async function markRead(item:Notification){
-    if(!supabase||item.read_at)return
+    if(!supabase||item.read_at||busyId)return
     setBusyId(item.id)
-    const {error:updateError}=await supabase.from('user_notifications').update({read_at:new Date().toISOString()}).eq('id',item.id).eq('user_id',userId).is('read_at',null)
-    if(updateError)setError(updateError.message)
-    else setItems(current=>current.map(row=>row.id===item.id?{...row,read_at:new Date().toISOString()}:row))
-    setBusyId('')
+    setError('')
+    const readAt=new Date().toISOString()
+    try{
+      const {data,error:updateError}=await supabase.from('user_notifications').update({read_at:readAt}).eq('id',item.id).eq('user_id',userId).is('read_at',null).select('id')
+      if(updateError)setError(updateError.message)
+      else if(!data?.length)await load()
+      else setItems(current=>current.map(row=>row.id===item.id?{...row,read_at:readAt}:row))
+    }catch(error){
+      setError(error instanceof Error?error.message:'Could not mark this notification as read.')
+    }finally{
+      setBusyId('')
+    }
   }
 
   async function markAllRead(){
-    if(!supabase||!unreadCount)return
+    if(!supabase||!unreadCount||busyId)return
     setBusyId('all')
-    const now=new Date().toISOString()
-    const {error:updateError}=await supabase.from('user_notifications').update({read_at:now}).eq('user_id',userId).is('read_at',null)
-    if(updateError)setError(updateError.message)
-    else setItems(current=>current.map(row=>row.read_at?row:{...row,read_at:now}))
-    setBusyId('')
+    setError('')
+    const readAt=new Date().toISOString()
+    try{
+      const {data,error:updateError}=await supabase.from('user_notifications').update({read_at:readAt}).eq('user_id',userId).is('read_at',null).select('id')
+      if(updateError)setError(updateError.message)
+      else if(!data?.length)await load()
+      else {
+        const changedIds=new Set(data.map(row=>row.id))
+        setItems(current=>current.map(row=>changedIds.has(row.id)?{...row,read_at:readAt}:row))
+      }
+    }catch(error){
+      setError(error instanceof Error?error.message:'Could not mark notifications as read.')
+    }finally{
+      setBusyId('')
+    }
   }
 
   return <section className="cnx-page-shell mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -67,7 +85,7 @@ function NotificationsPage(){
     <div className="mt-7 inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1"><button onClick={()=>setFilter('all')} className={filter==='all'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm text-[#65738B]'}>All</button><button onClick={()=>setFilter('unread')} className={filter==='unread'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm text-[#65738B]'}>Unread</button></div>
     <div className="mt-5 overflow-hidden rounded-3xl border border-[#E5EAF2] bg-white">
       {loading?<div className="space-y-4 p-6">{[1,2,3].map(n=><div key={n} className="h-16 animate-pulse rounded-xl bg-[#F2F5FA]"/>)}</div>:visible.length?visible.map(item=><article key={item.id} className={item.read_at?'border-b border-[#EEF1F6] p-5 last:border-b-0':'border-b border-[#EEF1F6] bg-[#F8FAFF] p-5 last:border-b-0'}>
-        <div className="flex items-start gap-3"><span className={item.read_at?'mt-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#65738B]':'mt-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]'}><Bell className="h-4 w-4"/></span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#172033]">{item.title}</h2><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#65738B]">{item.body}</p></div>{!item.read_at?<Circle className="mt-1 h-2.5 w-2.5 shrink-0 fill-[#4263EB] text-[#4263EB]"/>:null}</div><div className="mt-3 flex flex-wrap items-center gap-4"><span className="text-xs text-[#8995A9]">{new Date(item.created_at).toLocaleString()}</span>{item.target_path?<Link to={item.target_path} onClick={()=>void markRead(item)} className="text-xs font-semibold text-[#4263EB]">Open</Link>:null}{!item.read_at?<button disabled={busyId===item.id} onClick={()=>void markRead(item)} className="text-xs font-semibold text-[#65738B] hover:text-[#4263EB]">Mark read</button>:null}</div></div></div>
+        <div className="flex items-start gap-3"><span className={item.read_at?'mt-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#F2F5FA] text-[#65738B]':'mt-1 flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]'}><Bell className="h-4 w-4"/></span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><div><h2 className="text-sm font-semibold text-[#172033]">{item.title}</h2><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#65738B]">{item.body}</p></div>{!item.read_at?<Circle className="mt-1 h-2.5 w-2.5 shrink-0 fill-[#4263EB] text-[#4263EB]"/>:null}</div><div className="mt-3 flex flex-wrap items-center gap-4"><span className="text-xs text-[#8995A9]">{new Date(item.created_at).toLocaleString()}</span>{item.target_path?<Link to={item.target_path} onClick={()=>void markRead(item)} className="text-xs font-semibold text-[#4263EB]">Open</Link>:null}{!item.read_at?<button disabled={busyId==='all'||busyId===item.id} onClick={()=>void markRead(item)} className="text-xs font-semibold text-[#65738B] hover:text-[#4263EB]">Mark read</button>:null}</div></div></div>
       </article>):<div className="px-6 py-16 text-center"><Inbox className="mx-auto h-9 w-9 text-[#A4AFBF]"/><h2 className="mt-4 text-lg font-semibold text-[#172033]">You're all caught up</h2><p className="mt-2 text-sm text-[#65738B]">Team invitations, task assignments and project updates will appear here when they happen.</p><Link to="/teams" className="mt-5 inline-block text-sm font-semibold text-[#4263EB]">Explore teams</Link></div>}
     </div>
   </section>

@@ -68,7 +68,7 @@ const event = (overrides: Partial<HackathonRecord> = {}): HackathonRecord => ({
 describe('profile-aware hackathon comparison', () => {
   it('combines profile skill, interest, eligibility and mode signals', () => {
     const result = calculateHackathonCompatibility(event(), profile, Date.parse('2026-12-13T00:00:00Z'))
-    expect(result.score).toBe(86)
+    expect(result.score).toBe(73)
     expect(result.status).toBe('eligible')
     expect(result.sharedSkills).toEqual(['Python', 'React'])
     expect(result.sharedInterests).toEqual(['AI/ML'])

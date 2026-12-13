@@ -1,33 +1,46 @@
 import { Link } from 'react-router'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Compass, Sparkles, Users, Workflow } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
+
+const nextSteps = [
+  { icon: Compass, label: 'Discover', detail: 'Find an opportunity' },
+  { icon: Users, label: 'Connect', detail: 'Meet your teammates' },
+  { icon: Workflow, label: 'Build', detail: 'Move work forward' },
+]
 
 function FinalCtaSection() {
   return (
-    <section className="bg-white" aria-labelledby="final-cta-heading">
+    <section className="cnx-final-cta-section bg-white" aria-labelledby="final-cta-heading">
       <div className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-        <div className="relative overflow-hidden rounded-[2rem] border border-[#E5EAF2] bg-gradient-to-br from-[#F7F9FC] via-white to-[#EEF2FF] p-8 shadow-sm shadow-[#172033]/5 sm:p-10 lg:p-14">
-          <div
-            className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#4263EB]/10 blur-3xl"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-[#6C63D9]/10 blur-3xl"
-            aria-hidden="true"
-          />
+        <div className="cnx-final-cta-panel">
+          <div className="cnx-final-cta-orb cnx-final-cta-orb-one" aria-hidden="true" />
+          <div className="cnx-final-cta-orb cnx-final-cta-orb-two" aria-hidden="true" />
           <div className="relative mx-auto max-w-3xl text-center">
-            <h2 id="final-cta-heading" className="text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">
-              Your Next Big Idea Needs a Team.
+            <span className="cnx-final-cta-eyebrow"><Sparkles className="h-3.5 w-3.5" /> Your next build starts here</span>
+            <h2 id="final-cta-heading" className="mt-5 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl lg:text-5xl">
+              A good idea deserves <span className="cnx-gradient-text">the right team.</span>
             </h2>
-            <p className="mt-4 text-base leading-7 text-[#65738B] sm:text-lg">
-              Start discovering opportunities and building something meaningful.
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#65738B] sm:text-lg">
+              Find a challenge that fits, connect with people who bring different strengths, and turn your plan into something real.
             </p>
-            <div className="mt-8 flex justify-center">
-              <Link to="/signup" className={getButtonClassName('primary', 'w-full sm:w-auto')}>
-                Get Started
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <div className="cnx-final-cta-steps">
+              {nextSteps.map(({icon:Icon,label,detail},index)=>(
+                <div className="cnx-final-cta-step" key={label}>
+                  <span className="cnx-final-cta-step-icon"><Icon className="h-4 w-4" /></span>
+                  <div><strong>{label}</strong><small>{detail}</small></div>
+                  {index<nextSteps.length-1?<span className="cnx-final-cta-step-connector" aria-hidden="true" />:null}
+                </div>
+              ))}
+            </div>
+            <div className="cnx-final-cta-actions">
+              <Link to="/signup" className={getButtonClassName('primary', 'cnx-final-cta-primary')}>
+                Create your free account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link to="/explore" className={getButtonClassName('secondary', 'cnx-final-cta-secondary')}>
+                Explore hackathons
               </Link>
             </div>
+            <p className="mt-4 text-xs text-[#8995A9]">New to hackathons? Start as a beginner. Your profile can grow as you learn.</p>
           </div>
         </div>
       </div>
