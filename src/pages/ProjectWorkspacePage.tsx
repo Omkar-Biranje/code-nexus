@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound, Users, Sp
 import { analyseSkillGaps, type SkillGap } from '../lib/matching'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
+import ProjectJourneyPanel from '../components/workspace/ProjectJourneyPanel'
 
 type Team = Tables<'team_projects'>
 type Member = Tables<'team_members'>
@@ -290,6 +291,16 @@ function ProjectWorkspacePage(){
         {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy||team.status!=='recruiting'||team.visibility!=='discoverable'} onClick={()=>void reviewJoinRequest(request.id,true)} title={team.status!=='recruiting'||team.visibility!=='discoverable'?'This team is no longer accepting public join requests':undefined} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{team.status==='recruiting'&&team.visibility==='discoverable'?'Accept':'Not accepting'}</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
       </section>
     </div>
+    <ProjectJourneyPanel
+      projectDefined={Boolean(team.goal?.trim() || team.description?.trim())}
+      memberCount={members.length}
+      memberCapacity={team.max_members}
+      requiredSkillCount={skillGaps.length}
+      uncoveredSkillCount={skillGaps.filter(gap=>!gap.covered).length}
+      taskCount={tasks.length}
+      completedTaskCount={tasks.filter(task=>task.status==='done').length}
+      onOpenSettings={isLeader?()=>setTeamSettingsOpen(true):undefined}
+    />
     <div className="mt-7 grid gap-4 sm:grid-cols-3">
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="min-w-0">
@@ -311,7 +322,7 @@ function ProjectWorkspacePage(){
       <Stat label="Team members" value={String(members.length)} detail={`${team.max_members} maximum seats`}/>
       <Stat label="Overdue tasks" value={String(overdue)} detail="Open tasks past their due date"/>
     </div>
-    <div className="mt-7 grid gap-7 xl:grid-cols-[1fr_300px]">
+    <div id="task-board" className="mt-7 grid gap-7 xl:grid-cols-[1fr_300px]">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {columns.map(column=><section key={column.status} className="min-w-0 rounded-2xl bg-[#F0F3F8] p-3">
           <div className="flex items-center justify-between px-1 py-2"><h2 className="text-sm font-semibold text-[#344158]">{column.label}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs text-[#65738B]">{tasks.filter(t=>t.status===column.status).length}</span></div>
