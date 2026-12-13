@@ -7,7 +7,7 @@
 The changes are on `design/figma-inspired-ui-refinement` and PR #21:
 https://github.com/Omkar-Biranje/code-nexus/pull/21
 
-Latest application code head at the time of this report: `925e888639bc6fc73fc915aa58a1d82c36e0e170`.
+Latest application code head at the time of this report: `925e888639bc6fc73fc915aa58a1d82c36e0e170`. The readiness-report update is commit `d355afd3093d4ca4ec75b53dadd3e263b877c745`.
 
 PR #21 is stacked on PR #20's `feature/hosted-event-registration-whatsapp` branch. It has 43 commits on top of that base and remains open/mergeable. Do not merge PR #21 directly to `main` without first agreeing the release sequence: PR #20 is still open and the design branch contains the feature-branch history as well as the UI work. Do not merge PR #21 directly to `main` without first agreeing the release sequence: the design branch contains the feature branch history as well as the UI work, and PR #20 is still open.
 
@@ -81,6 +81,19 @@ Manual facts have per-field provenance markers in `hackathon_enrichment.field_so
 - The scheduled ingestion/enrichment jobs remain staging-only.
 - New migration files protect manual fields from feed ingestion; the enrichment worker also preserves manual field provenance and does not reapply lower-quality page values over those fields.
 - Brabble.ai had 49 successful runs and 7 failed runs in the last 24 hours at the final check; six were single-record processing failures and one was a source timeout. The stored run metadata does not identify the failing record for those generic “Record processing failed” results. Hackalendar had 58 successful runs. The source is functional but degraded; monitor and repair the unresolved record-level failures rather than declaring it fully healthy.
+
+
+### Brabble archived-event regression — fixed and replayed
+
+The seven Brabble failures in the earlier 24-hour audit were not a random outage. The same stale source record caused the repeated single-record failures:
+- Brabble record: `unstop-1837449`, “Zero-G Hacks — Free 72-Hour Online 3D CAD & Slicer Hackathon”.
+- The event is correctly archived in staging with `event_end_at = 9 December 2026 02:00 UTC` and no active registration deadline.
+- Brabble continued to send a stale registration deadline of 14 December 2026. This violated the database check `hackathons_registration_before_event_end`.
+- Added explicit manual provenance for the archived event’s absent registration deadline. The ingestion guard now retains the null value instead of re-importing the stale date.
+- A rollback-only replay of the exact discovered record passed. It preserved the archived event, end date, null deadline and manually enriched event description.
+- Then a real staging refresh was triggered through the same `refresh-events` endpoint used by the 30-minute scheduled job. The Brabble run `ca5209f3-45a1-4fbf-b946-0ead925f81b2` **succeeded**: 430 records discovered, 365 updated, 0 failed, 65 routed to review; the source health returned to `healthy`. The Zero-G discovered-source row changed from `error` to `imported`, while its hackathon remained archived.
+
+This resolves the identified recurring Brabble record failure. It does not remove earlier failed run history; retain it for audit. Continue monitoring future runs.
 
 ## Before external student testing
 
