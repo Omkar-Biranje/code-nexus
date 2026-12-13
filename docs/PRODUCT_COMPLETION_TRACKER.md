@@ -163,7 +163,8 @@ This section supersedes the older deployment, migration-history and catalogue sn
 1. In Supabase Auth → URL Configuration, set the staging Site URL to the stable preview alias and allow:
    - `https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/**`
    - `https://code-nexus-*-hackmind1.vercel.app/**`
-2. Test signup, confirmation, login, logout, password reset and recovery in a real browser with inboxes controlled by the testers.
+2. Configure custom SMTP before inviting external testers. Supabase's built-in hosted sender only delivers to email addresses belonging to the Supabase organization's team; other recipients fail with `email_address_not_authorized`. Keep email confirmation enabled.
+3. Test signup, confirmation, login, logout, password reset and recovery in a real browser with inboxes controlled by the testers.
 3. Run the two-human browser walkthrough across profile, Explore, team creation/join, tasks/comments, notifications, hosted registration and waitlist; check desktop and mobile layouts.
 4. Keep WhatsApp explicitly marked as not connected until Meta setup, approved template, webhook and real opted-in delivery are verified.
 
