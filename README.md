@@ -51,15 +51,25 @@ The browser must contain only the public anon key. Service-role credentials, sou
 
 ## Current deployment status
 
-As of 6 December 2026, the **collaboration preview is deployed and Live** at https://code-nexus-collaboration-preview.onrender.com. Render deploy `dep-dcafgg59el5s73985kpg` serves branch commit `7b5acf0929ed3dc5edce7afd766155b08f3c2e19`. The SPA rewrite `/* → /index.html` is applied to the existing static site.
+Last audited: 13 December 2026.
 
-The collaboration branch provides Supabase-backed profiles/skills, opt-in explainable teammate matching, skill-gap analysis, team formation/invitations, shared task management/comments, persisted Realtime notifications, Save/Dashboard/Compare and beginner project guides. Auth signup provisions a student profile and notification preferences with a database trigger. A two-account real-browser walkthrough and live email-confirmation/reset check remain outstanding.
+The current user-testing candidate is the Vercel preview on branch `feature/hosted-event-registration-whatsapp`:
 
-Brabble.ai and Hackalendar are active in staging. The latest refresh succeeded with 423 Brabble records discovered/365 updated and 7 Hackalendar records discovered/updated, with zero source-run failures. The staging catalogue has 480 records, 379 published and 378 currently visible; **zero published event records are marked event-verified** (all 379 remain pending review). 43 registration destinations have an independent verification timestamp and 437 remain unverified/unknown. Enrichment statuses are 199 succeeded, 199 partial, 17 needs review and 18 failed. The registration URL refresh regression is fixed: the pipeline preserves previously verified destination URLs, and event-detail URLs are not treated as registration destinations. Edge Functions `enrich-events` v21, `refresh-events` v17 and `ingest-events` v18 are active on staging.
+- Shareable preview: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
+- Preview SSO, password protection and trusted-IP restrictions are disabled for this project.
+- The preview uses the **staging** Supabase project `cdxrypnhpbklqxzjncso`. Production is not the test environment.
+- The latest branch includes hosted-event registration, organizer management, waitlists, in-app announcements/reminders and a fix that uses the active deployment origin when generating hosted-event links.
 
-WhatsApp link-code, webhook and dispatch foundations are deployed, and the cron secret is read from Vault. Outbound messages are **paused** until Meta WABA/sender credentials, webhook configuration, an approved template and a real opted-in recipient are supplied; no WhatsApp message has been sent.
+The staging application currently has 28 public tables with RLS enabled, active Brabble.ai and Hackalendar discovery schedules, student/team/task collaboration, and a staging-only organizer/event fixture for registration testing. A two-account rollback-only database test has verified team joining, leader approval, task assignment/status updates, comments and notifications. A separate rollback-only test has verified hosted-event registration, capacity, waitlist promotion, organizer status changes and announcements.
 
-The discovery preview remains https://code-nexus-staging-preview.onrender.com. Production Supabase and the production frontend have not been deployed. PRs #2, #3 and #4 remain open/draft. Direct-route browser refresh, two-account E2E, Supabase Auth URL allowlisting, leaked-password protection, legacy migration-history reconciliation and production rollback checks remain release gates. See `docs/PRODUCT_COMPLETION_TRACKER.md` and `docs/LAUNCH_PLAN_2026-12-08.md` for the detailed evidence and remaining work.
+The Vercel route smoke check returned HTTP 200 for the main public and authenticated SPA routes, including the QA event and registration routes. HTTP route checks do not replace interactive browser tests. Before inviting people, configure the Supabase Auth Site URL and redirect allowlist for the preview and test signup, email confirmation, password reset, browser interaction and mobile layouts with real tester inboxes.
+
+Staging migration history has been reconciled to the repository migration sequence. The latest full source CI (run #662 on the code/migration commit immediately before the documentation-only readiness updates) passed application tests, dependency audit, lint, production build, Edge Function checks, fresh-database migrations/pgTAP, the 25-user collaboration isolation test and pinned-egress proxy security.
+
+WhatsApp is **not connected to Meta yet**; no WhatsApp delivery has been verified. The initial external user-testing round can proceed without WhatsApp, provided this is disclosed. Production Supabase still has no user or hackathon catalogue data and is intentionally not connected as the testing backend.
+
+See `docs/EXTERNAL_USER_TESTING_2026-12-13.md` for the current tester setup and walkthrough, and `docs/WHATSAPP_SETUP.md` for the separate Meta integration.
+ 
 ## Project documentation
 
 - `docs/PRODUCT_SPEC.md` — product requirements.
