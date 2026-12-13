@@ -38,12 +38,12 @@ def main() -> None:
         response = desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
         expect(desktop.get_by_role("heading", name="Your Next Hackathon Journey Starts Here.")).to_be_visible()
-        expect(desktop.get_by_role("link", name="Explore Hackathons")).to_be_visible()
+        expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
         print("PASS: home page rendered in Chromium")
 
         # Exercise a real client-side route transition and the interactive Explore search.
-        desktop.get_by_role("link", name="Explore Hackathons").click()
+        desktop.locator('a[href="/explore"]').first.click()
         expect(desktop).to_have_url(re.compile(r"/explore$"))
         expect(desktop.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
         expect(desktop.locator("#search")).to_be_visible()
