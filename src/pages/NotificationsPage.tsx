@@ -61,7 +61,7 @@ function NotificationsPage(){
     setBusyId('')
   }
 
-  return <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+  return <section className="cnx-page-shell mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
     <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Stay in the loop</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">Notifications</h1><p className="mt-2 text-sm text-[#65738B]">{unreadCount} unread · updates from your teams and tasks</p></div><div className="flex gap-2"><button onClick={()=>void load()} aria-label="Refresh notifications" className="rounded-xl border border-[#DCE3EF] bg-white p-3 text-[#65738B] hover:text-[#4263EB]"><RefreshCw className="h-4 w-4"/></button><button disabled={!unreadCount||busyId==='all'} onClick={()=>void markAllRead()} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-4 py-3 text-xs font-semibold text-white disabled:opacity-50"><CheckCheck className="h-4 w-4"/> Mark all read</button></div></div>
     {error?<div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>:null}
     <div className="mt-7 inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1"><button onClick={()=>setFilter('all')} className={filter==='all'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm text-[#65738B]'}>All</button><button onClick={()=>setFilter('unread')} className={filter==='unread'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm text-[#65738B]'}>Unread</button></div>

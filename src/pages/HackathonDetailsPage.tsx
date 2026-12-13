@@ -115,7 +115,7 @@ function HackathonDetailsPage() {
 
   if (state === 'loading') {
     return (
-      <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <section className="cnx-page-shell mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
         <HackathonLoadingState label="Loading hackathon details…" />
       </section>
     )
