@@ -94,7 +94,8 @@ export function calculateHackathonCompatibility(
   const yearKnown = yearRules.length === 0 || year !== null
   const branchPass = branchRules.length === 0 || branchRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
-    return normalizedRule === branch || normalizedRule.includes(branch) || branch.includes(normalizedRule)
+    return ['all', 'all branches', 'any branch', 'any'].includes(normalizedRule)
+      || normalizedRule === branch || normalizedRule.includes(branch) || branch.includes(normalizedRule)
   })
   const yearPass = yearRules.length === 0 || yearRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)

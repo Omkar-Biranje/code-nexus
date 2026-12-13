@@ -49,7 +49,7 @@ select is(
   'recipient can read their own notifications'
 );
 select lives_ok(
-  $update public.user_notifications set read_at=now() where id=(select id from cnx_notification_test_refs order by id limit 1) and read_at is null$,
+  $$update public.user_notifications set read_at=now() where id=(select id from cnx_notification_test_refs order by id limit 1) and read_at is null$$,
   'recipient can mark one notification as read without recursive RLS'
 );
 select is(
@@ -58,7 +58,7 @@ select is(
   'single-notification read state is persisted'
 );
 select lives_ok(
-  $update public.user_notifications set read_at=now() where user_id=auth.uid() and read_at is null$,
+  $$update public.user_notifications set read_at=now() where user_id=auth.uid() and read_at is null$$,
   'recipient can mark all their remaining unread notifications as read'
 );
 select is(
@@ -67,7 +67,7 @@ select is(
   'mark-all operation updates every remaining unread notification'
 );
 select throws_ok(
-  $update public.user_notifications set actor_id=auth.uid() where id=(select id from cnx_notification_test_refs)$,
+  $update public.user_notifications set actor_id=auth.uid() where id=(select id from cnx_notification_test_refs order by id limit 1)$,
   '42501',
   'permission denied for table user_notifications',
   'column-level grants prevent changing notification actor or other protected content'
@@ -90,7 +90,7 @@ select is(
   'unrelated account cannot read another user notification'
 );
 select lives_ok(
-  $update public.user_notifications set read_at=null where id in (select id from cnx_notification_test_refs)$,
+  $$update public.user_notifications set read_at=null where id in (select id from cnx_notification_test_refs)$$,
   'unrelated account cannot update another user notification'
 );
 
