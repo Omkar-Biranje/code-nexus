@@ -40,7 +40,7 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
-        expect(desktop.get_by_role("heading", name="One connected journey")).to_be_visible()
+        expect(desktop.get_by_role("group", name=re.compile("Illustrative Code Nexus workflow")).get_by_role("heading", name="One connected journey")).to_be_visible()
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
         print("PASS: home page rendered in Chromium")
 
