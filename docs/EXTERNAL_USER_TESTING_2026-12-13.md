@@ -32,6 +32,15 @@ Configure **Authentication → URL Configuration**:
 
 The application sends signup confirmation links to `/login?confirmed=1` and password reset links to `/login?recovery=1` on the current browser origin. The allowed redirect patterns must cover those callback paths.
 
+**Custom SMTP is also required for external addresses.** Supabase's built-in hosted email service only sends to email addresses belonging to the Supabase organization's team; other addresses fail with `email_address_not_authorized`. Configure a custom SMTP sender before inviting external testers:
+
+- Dashboard: https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/smtp
+- Use an email provider account and sender address/domain that the project owner controls.
+- Add the SMTP host, port, username, password and sender details directly in the Supabase dashboard. Never put SMTP credentials in Vite variables, GitHub or chat.
+- Keep email confirmation enabled. Do not turn it off as a workaround.
+
+The built-in email sender is best-effort and rate-limited. The first confirmation and password-reset tests must use an inbox you control after custom SMTP is saved.
+
 After changing these settings, perform one real signup with an inbox the tester controls, confirm the message reaches that inbox, complete the redirect, sign in, request a password reset, and complete the recovery flow. Do not use guessed email addresses or share passwords in chat.
 
 ### Password protection setting
