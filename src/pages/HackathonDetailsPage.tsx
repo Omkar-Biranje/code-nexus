@@ -282,7 +282,6 @@ function HackathonDetailsPage() {
             {record.last_updated_at ? <p className="mt-1 text-xs text-[#8995A9]">Last information update: {formatDateTime(record.last_updated_at)}</p> : null}
           </details>
         ) : null}
-        </div>
       </div>
     </section>
   )
