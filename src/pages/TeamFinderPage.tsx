@@ -342,6 +342,20 @@ function TeamFinderPage() {
         </div>
         <button onClick={()=>setCreateOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3556d8]"><Plus className="h-4 w-4"/> Create a team</button>
       </div>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <article className="cnx-glass-card flex items-center gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Users className="h-5 w-5"/></span>
+          <div><p className="text-2xl font-semibold tabular-nums text-[#172033]">{myTeams.length}</p><p className="text-xs font-semibold text-[#344158]">Teams you lead</p><p className="text-[11px] text-[#8995A9]">Recruiting projects</p></div>
+        </article>
+        <article className="cnx-glass-card flex items-center gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F4FF] text-[#5968D9]"><Sparkles className="h-5 w-5"/></span>
+          <div><p className="text-2xl font-semibold tabular-nums text-[#172033]">{students.length}</p><p className="text-xs font-semibold text-[#344158]">Opted-in teammates</p><p className="text-[11px] text-[#8995A9]">Discoverable profiles</p></div>
+        </article>
+        <article className="cnx-glass-card flex items-center gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F0FDF4] text-[#16835D]"><Check className="h-5 w-5"/></span>
+          <div><p className="text-2xl font-semibold tabular-nums text-[#172033]">{invitations.length}</p><p className="text-xs font-semibold text-[#344158]">Pending invitations</p><p className="text-[11px] text-[#8995A9]">Waiting for your response</p></div>
+        </article>
+      </div>
       {error?<div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle className="mr-2 inline h-4 w-4"/>{error}</div>:null}
       {notice?<div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
 
@@ -384,7 +398,7 @@ function TeamFinderPage() {
               const gaps=analyseSkillGaps(requirements,[candidate.skills??[]])
               return {item,result,gaps}
             }).sort((a,b)=>b.result.score-a.result.score)
-            return <article key={student.profile.user_id} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+            return <article key={student.profile.user_id} className="cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div><h2 className="text-lg font-semibold text-[#172033]">{student.profile.display_name}</h2><p className="mt-1 text-xs text-[#65738B]">{student.profile.branch??'Branch not shared'} • {student.profile.college??'College not shared'}</p><p className="mt-2 text-xs text-[#8995A9]">{student.profile.interests.length?student.profile.interests.join(' · '):'Interests not shared'} · {student.profile.preferred_roles.length?student.profile.preferred_roles.join(' · '):'Preferred roles not shared'}</p></div>
                 <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">Opted-in profile</span>
