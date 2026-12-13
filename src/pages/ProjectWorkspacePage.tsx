@@ -301,6 +301,7 @@ function ProjectWorkspacePage(){
       completedTaskCount={tasks.filter(task=>task.status==='done').length}
       onOpenSettings={isLeader?()=>setTeamSettingsOpen(true):undefined}
       canInviteTeammates={isLeader}
+      onCreateTask={()=>{setEditingTaskId('');setTaskDraft(blankTask);setCreateOpen(true)}}
     />
     <div className="mt-7 grid gap-4 sm:grid-cols-3">
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5EAF2] bg-white p-5">
