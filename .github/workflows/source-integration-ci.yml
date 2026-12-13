@@ -3,6 +3,7 @@ name: CODE NEXUS source integration CI
 on:
   push:
     branches:
+      - design/figma-inspired-ui-refinement
       - automation/brabble-source-adapter
       - feature/team-matching-collaboration
       - feature/tuesday-completion
@@ -10,6 +11,7 @@ on:
   pull_request:
     branches:
       - integration/phase5-code-nexus
+      - feature/hosted-event-registration-whatsapp
       - main
   workflow_dispatch:
 
