@@ -137,7 +137,7 @@ export async function createHostedEvent(
   const { data: auth } = await client.auth.getUser()
   if (!auth.user) throw new Error('Sign in to create an event.')
   const payload = buildHostedEventPayload(
-    draft, organizer, auth.user.id, 'https://code-nexus-hackmind1.vercel.app', crypto.randomUUID(),
+    draft, organizer, auth.user.id, window.location.origin, crypto.randomUUID(),
   )
   const { data, error } = await client.from('hackathons').insert(payload).select('id').single()
   if (error) throw error
