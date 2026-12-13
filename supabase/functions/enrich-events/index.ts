@@ -15,6 +15,7 @@ import {
   sameHttpsPageUrl,
 } from '../_shared/registrationVerification.ts'
 import {
+  discoverOrganizerEventLinks,
   extractEventDescription,
   extractPrizeFromText,
   isBoilerplateDescription,
@@ -410,6 +411,65 @@ async function enrichOne(
       }
     }
 
+    const organizerHomepageUrl =
+      (typeof row.organizer_website_url === 'string' ? row.organizer_website_url : null) ??
+      selectedPage?.facts.organizerWebsiteUrl ??
+      mismatchFacts?.organizerWebsiteUrl ??
+      null
+
+    if (organizerHomepageUrl && isTrustedOrganizerWebsite(organizerHomepageUrl) &&
+        (!selectedPage || hasCoreEventFactGaps(selectedPage.facts))) {
+      try {
+        const organizerHomepage = validatePageUrl(organizerHomepageUrl)
+        const organizerHtml = await fetchSecureSource({
+          url: organizerHomepage.toString(),
+          allowedHosts: [organizerHomepage.hostname],
+          kind: 'html',
+          maxBytes: MAX_HTML_BYTES,
+          timeoutMs: 8_000,
+          maxAttempts: 1,
+          redirectMode: 'same_host',
+        }, fetchDependencies)
+        const discoveredPages = discoverOrganizerEventLinks(
+          organizerHtml, organizerHomepage.toString(), row.title, 4,
+        )
+        let bestScore = selectedPage ? scoreEventFacts(selectedPage.facts) : -1
+        const attemptedPages = new Set(pageUrls.map(normalizeUrlForCompare))
+
+        for (const candidateUrl of discoveredPages) {
+          const normalizedCandidate = normalizeUrlForCompare(candidateUrl)
+          if (attemptedPages.has(normalizedCandidate)) continue
+          attemptedPages.add(normalizedCandidate)
+          try {
+            const candidatePage = validatePageUrl(candidateUrl)
+            if (candidatePage.hostname.toLowerCase() !== organizerHomepage.hostname.toLowerCase()) continue
+            const candidateHtml = await fetchSecureSource({
+              url: candidatePage.toString(),
+              allowedHosts: [candidatePage.hostname],
+              kind: 'html',
+              maxBytes: MAX_HTML_BYTES,
+              timeoutMs: 10_000,
+              maxAttempts: 1,
+              redirectMode: 'same_host',
+            }, fetchDependencies)
+            const candidateFacts = extractEventFacts(candidateHtml, candidatePage.toString())
+            const titleMatches = Boolean(candidateFacts.title && titlesMatch(row.title, candidateFacts.title)) ||
+              Boolean(candidateFacts.pageTitle && titlesMatch(row.title, candidateFacts.pageTitle))
+            if (!titleMatches) continue
+            const candidateScore = scoreEventFacts(candidateFacts)
+            if (candidateScore > bestScore) {
+              selectedPage = { parsed: candidatePage, facts: candidateFacts }
+              bestScore = candidateScore
+            }
+          } catch {
+            // One unavailable subpage must not discard existing event facts.
+          }
+        }
+      } catch {
+        // Organiser discovery is best-effort; existing trusted sources remain usable.
+      }
+    }
+
     if (!selectedPage) {
       if (mismatchFacts) {
         await finishEnrichment(client, row.id, {
@@ -719,6 +779,47 @@ async function enrichOne(
     })
     return { id: row.id, title: row.title, status, updatedFields: [], issues: [code] }
   }
+}
+
+function isTrustedOrganizerWebsite(value: string): boolean {
+  const excludedHosts = [
+    'hackalendar.com', 'brabble.ai', 'devpost.com', 'devfolio.co', 'unstop.com',
+    'hack2skill.com', 'hack2skill.in', 'lu.ma', 'luma.com', 'ethglobal.com',
+    'mlh.io', 'agorize.com', 'apartresearch.com', 'eventbrite.com',
+    'linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
+    'discord.com', 'github.com', 'whatsapp.com', 'wa.me', 'telegram.org',
+  ]
+  try {
+    const url = new URL(value)
+    const hostname = url.hostname.toLowerCase()
+    return url.protocol === 'https:' &&
+      !excludedHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
+  } catch { return false }
+}
+
+function hasCoreEventFactGaps(facts: EventFacts): boolean {
+  return !facts.description || !facts.eligibility ||
+    facts.teamSizeMin == null || facts.teamSizeMax == null ||
+    !facts.prizeDescription ||
+    (!facts.registrationDeadline && !facts.eventStartAt)
+}
+
+function scoreEventFacts(facts: EventFacts): number {
+  return [
+    facts.description ? 2 : 0,
+    facts.organizerName ? 1 : 0,
+    facts.eligibility ? 2 : 0,
+    facts.teamSizeMin != null && facts.teamSizeMax != null ? 1 : 0,
+    facts.prizeDescription ? 2 : 0,
+    facts.registrationDeadline ? 2 : 0,
+    facts.eventStartAt ? 1 : 0,
+    facts.eventEndAt ? 1 : 0,
+    facts.mode ? 1 : 0,
+    facts.location ? 1 : 0,
+    facts.themes.length ? 1 : 0,
+    facts.skills.length ? 1 : 0,
+    facts.technologies.length ? 1 : 0,
+  ].reduce((total, score) => total + score, 0)
 }
 
 function choosePageUrls(row: HackathonRow): string[] {
@@ -1049,12 +1150,13 @@ function isLikelyOrganizerWebsite(value: string, pageUrl: string): boolean {
     'hack2skill.com', 'hack2skill.in', 'lu.ma', 'luma.com', 'ethglobal.com',
     'mlh.io', 'agorize.com', 'apartresearch.com', 'eventbrite.com',
     'linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
-    'discord.com', 'github.com',
+    'discord.com', 'github.com', 'whatsapp.com', 'wa.me', 'telegram.org',
   ]
   try {
     const hostname = new URL(value).hostname.toLowerCase()
     if (hostname === new URL(pageUrl).hostname.toLowerCase()) return false
-    return !platformHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
+    return isTrustedOrganizerWebsite(value) &&
+      !platformHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
   } catch {
     return false
   }

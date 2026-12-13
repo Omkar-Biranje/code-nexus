@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables, TablesInsert } from '../types/database'
+import { getProfileCompletionItems, getProfileCompletionPercentage } from '../lib/profileCompleteness'
 
 type StudentProfile = Tables<'student_profiles'>
 type StudentSkill = Tables<'student_skills'>
@@ -34,6 +35,7 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [showCompletionChecklist, setShowCompletionChecklist] = useState(false)
 
   const loadProfile = useCallback(async () => {
     if (!supabase) {
@@ -169,21 +171,23 @@ function ProfilePage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadProfile() }, [loadProfile])
 
-  const completeness = useMemo(() => {
-    if (!profile) return 0
-    const fields = [
-      Boolean(profile.display_name),
-      Boolean(profile.college),
-      Boolean(profile.branch),
-      Boolean(profile.semester),
-      Boolean(profile.bio?.trim()),
-      skills.length > 0,
-      splitList(interestsInput).length > 0,
-      splitList(preferredRolesInput).length > 0,
-      splitList(availabilityInput).length > 0,
-    ]
-    return Math.round((fields.filter(Boolean).length / fields.length) * 100)
-  }, [profile, skills.length, interestsInput, preferredRolesInput, availabilityInput])
+  const profileCompletionItems = useMemo(() => getProfileCompletionItems({
+    displayName: profile?.display_name,
+    college: profile?.college,
+    branch: profile?.branch,
+    semester: profile?.semester,
+    bio: profile?.bio,
+    skillCount: skills.length,
+    interestCount: splitList(interestsInput).length,
+    preferredRoleCount: splitList(preferredRolesInput).length,
+    availabilityCount: splitList(availabilityInput).length,
+    githubUrl: profile?.github_url,
+    linkedInUrl: profile?.linkedin_url,
+  }), [profile, skills.length, interestsInput, preferredRolesInput, availabilityInput])
+  const completeness = useMemo(
+    () => getProfileCompletionPercentage(profileCompletionItems),
+    [profileCompletionItems],
+  )
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -388,6 +392,30 @@ function ProfilePage() {
             <div className="mt-7 flex items-end justify-between"><span className="text-sm text-white/70">Profile completeness</span><strong className="text-2xl">{completeness}%</strong></div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#AFC0FF] transition-all" style={{ width: `${completeness}%` }} /></div>
             <p className="mt-5 text-xs leading-5 text-white/60">A more complete profile gives the matching engine better evidence. Completeness is not a match score.</p>
+            <button
+              type="button"
+              onClick={() => setShowCompletionChecklist((visible) => !visible)}
+              aria-expanded={showCompletionChecklist}
+              aria-controls="profile-completion-checklist"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {showCompletionChecklist ? 'Hide completion checklist' : 'What counts toward completion?'}
+              <ChevronDown className={`h-4 w-4 transition-transform ${showCompletionChecklist ? 'rotate-180' : ''}`} />
+            </button>
+            {showCompletionChecklist ? (
+              <ul id="profile-completion-checklist" className="mt-3 space-y-2 rounded-2xl border border-white/15 bg-white/5 p-3">
+                {profileCompletionItems.map((item) => (
+                  <li key={item.key} className="flex items-center gap-2 text-xs leading-5">
+                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${item.complete ? 'text-emerald-300' : 'text-white/35'}`} />
+                    <span className={item.complete ? 'text-white/85' : 'text-white/65'}>{item.label}</span>
+                    <span className="ml-auto text-[10px] text-white/45">{item.complete ? 'Done' : 'To do'}</span>
+                  </li>
+                ))}
+                <li className="border-t border-white/10 pt-2 text-[11px] leading-5 text-white/60">
+                  GitHub and LinkedIn links are optional and never affect this percentage.
+                </li>
+              </ul>
+            ) : null}
           </div>
           <div className="cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6">
             <div className="flex items-center gap-2 font-semibold text-[#172033]"><Sparkles className="h-4 w-4 text-[#4263EB]" /> Why complete this?</div>
@@ -416,7 +444,10 @@ function ProfilePage() {
               <Field label="Experience level"><select value={profile.experience_level} onChange={e => updateProfile('experience_level', e.target.value)} className={inputClass}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></Field>
               <Field label="Country"><input maxLength={80} value={profile.country ?? ''} onChange={e => updateProfile('country', e.target.value)} placeholder="India" className={inputClass} /></Field>
               <Field label="Timezone"><input maxLength={80} value={profile.timezone ?? ''} onChange={e => updateProfile('timezone', e.target.value)} placeholder="Asia/Kolkata" className={inputClass} /></Field>
-              <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
+              <div>
+                <Field label="GitHub URL (optional)"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
+                <p className="mt-1.5 text-xs leading-5 text-[#8995A9]">Optional. Adding a GitHub link is your choice and does not affect profile completion.</p>
+              </div>
               <div>
                 <Field label="LinkedIn URL (optional)"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="Skip this if you don't have LinkedIn yet" className={inputClass} /></Field>
                 <p className="mt-1.5 text-xs leading-5 text-[#8995A9]">Completely optional. You do not need a LinkedIn account to use Code Nexus or find teammates.</p>

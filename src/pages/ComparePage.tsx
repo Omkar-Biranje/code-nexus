@@ -5,7 +5,7 @@ import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
 import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile, type CompatibilityResult } from '../lib/compareCompatibility'
-import { displayText, formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl } from '../lib/hackathonFormat'
+import { displayText, formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl, NOT_SPECIFIED } from '../lib/hackathonFormat'
 import { getSupabaseClient } from '../lib/supabase'
 
 type CompareState = 'loading' | 'ready' | 'empty' | 'error'
@@ -20,7 +20,7 @@ function daysUntil(value: string | null) {
 
 function deadlineLabel(value: string | null) {
   const days = daysUntil(value)
-  if (days === null) return 'Date not supplied'
+  if (days === null) return 'See event page'
   if (days < 0) return 'Registration closed'
   if (days === 0) return 'Closes today'
   if (days === 1) return '1 day left'
@@ -33,8 +33,27 @@ function registrationLabel(result: CompatibilityResult) {
     case 'upcoming': return 'Registration opens later'
     case 'closed': return 'Registration closed'
     case 'cancelled': return 'Event cancelled'
-    default: return 'Registration date unknown'
+    default: return 'See event page'
   }
+}
+
+function eventFact(value: string | null | undefined) {
+  const normalized = value?.trim().toLowerCase() ?? ''
+  return !normalized || normalized === NOT_SPECIFIED.toLowerCase() || ['unknown', 'not provided', 'n/a', '—'].includes(normalized)
+    ? 'See event page'
+    : value
+}
+
+function eventLocation(record: HackathonRecord) {
+  return eventFact([record.location, record.country].filter(Boolean).join(', '))
+}
+
+function eventDateRange(record: HackathonRecord) {
+  const values = [record.event_start_at, record.event_end_at]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => formatDateTime(value))
+    .filter((value) => value !== NOT_SPECIFIED)
+  return eventFact(values.join(' – '))
 }
 
 function signalTone(score: number | null) {
@@ -59,7 +78,7 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
       </div>
       <div className="mt-4">
         <h3 className="text-lg font-semibold leading-snug text-[#172033]">{record.title}</h3>
-        <p className="mt-1 text-xs text-[#7B8799]">{displayText(record.organizer_name)}</p>
+        {record.organizer_name?.trim() ? <p className="mt-1 text-xs text-[#7B8799]">{record.organizer_name}</p> : null}
       </div>
       <div className="cnx-compare-score-wrap">
         <div className="cnx-compare-score-ring" style={{ background: 'conic-gradient(#5669d7 ' + (result.score ?? 0) * 3.6 + 'deg, #e1e8f4 0deg)' }}>
@@ -96,14 +115,14 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
         </div>
       ) : null}
       <div className="cnx-compare-facts">
-        <div><span>Format</span><strong>{formatMode(record.mode)}</strong></div>
-        <div><span>Team size</span><strong>{formatTeamSize(record.team_size_min, record.team_size_max)}</strong></div>
-        <div><span>Entry fee</span><strong>{formatEntryFee(record.entry_fee, record.currency)}</strong></div>
-        <div><span>Prize</span><strong>{formatPrize(record)}</strong></div>
+        <div><span>Format</span><strong>{eventFact(formatMode(record.mode))}</strong></div>
+        <div><span>Team size</span><strong>{eventFact(formatTeamSize(record.team_size_min, record.team_size_max))}</strong></div>
+        <div><span>Entry fee</span><strong>{eventFact(formatEntryFee(record.entry_fee, record.currency))}</strong></div>
+        <div><span>Prize</span><strong>{eventFact(formatPrize(record))}</strong></div>
         <div><span>Deadline</span><strong>{deadlineLabel(record.registration_deadline)}</strong></div>
-        <div><span>Location</span><strong>{[record.location, record.country].filter(Boolean).join(', ') || 'Not specified'}</strong></div>
-        <div><span>Event dates</span><strong>{[formatDateTime(record.event_start_at), formatDateTime(record.event_end_at)].filter(value => value !== 'Not specified').join(' – ') || 'Not specified'}</strong></div>
-        <div><span>Eligibility note</span><strong>{displayText(record.eligibility)}</strong></div>
+        <div><span>Location</span><strong>{eventLocation(record)}</strong></div>
+        <div><span>Event dates</span><strong>{eventDateRange(record)}</strong></div>
+        <div><span>Eligibility note</span><strong>{eventFact(record.eligibility)}</strong></div>
       </div>
       <div className="mt-5 flex flex-col gap-2 border-t border-[#E8ECF3] pt-4">
         <Link to={'/hackathons/' + encodeURIComponent(record.slug ?? record.id)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#334CB4] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#263C9D]">Review event details <ArrowRight className="h-3.5 w-3.5" /></Link>
@@ -195,15 +214,15 @@ function ComparePage() {
       { label: 'Profile compatibility', value: item => item.compatibility.score === null ? 'Not enough profile data' : item.compatibility.score + '%' },
       { label: 'Skill overlap', value: item => item.compatibility.sharedSkills.length ? item.compatibility.sharedSkills.join(', ') : 'No confirmed overlap' },
       { label: 'Interest overlap', value: item => item.compatibility.sharedInterests.length ? item.compatibility.sharedInterests.join(', ') : 'No confirmed overlap' },
-      { label: 'Structured eligibility', value: item => item.compatibility.status === 'eligible' ? 'Matches supplied rules' : item.compatibility.status === 'not_eligible' ? 'Does not match supplied rules' : 'Unknown / check organiser rules' },
+      { label: 'Structured eligibility', value: item => item.compatibility.status === 'eligible' ? 'Matches supplied rules' : item.compatibility.status === 'not_eligible' ? 'Does not match supplied rules' : 'See organiser eligibility rules' },
       { label: 'Registration', value: item => registrationLabel(item.compatibility) },
-      { label: 'Deadline date', value: item => formatDateTime(item.record.registration_deadline) },
-      { label: 'Format', value: item => formatMode(item.record.mode) },
-      { label: 'Team size', value: item => formatTeamSize(item.record.team_size_min, item.record.team_size_max) },
-      { label: 'Entry fee', value: item => formatEntryFee(item.record.entry_fee, item.record.currency) },
-      { label: 'Prize', value: item => formatPrize(item.record) },
-      { label: 'Location', value: item => [item.record.location, item.record.country].filter(Boolean).join(', ') || 'Not specified' },
-      { label: 'Event dates', value: item => [formatDateTime(item.record.event_start_at), formatDateTime(item.record.event_end_at)].filter(value => value !== 'Not specified').join(' – ') || 'Not specified' },
+      { label: 'Deadline date', value: item => eventFact(formatDateTime(item.record.registration_deadline)) },
+      { label: 'Format', value: item => eventFact(formatMode(item.record.mode)) },
+      { label: 'Team size', value: item => eventFact(formatTeamSize(item.record.team_size_min, item.record.team_size_max)) },
+      { label: 'Entry fee', value: item => eventFact(formatEntryFee(item.record.entry_fee, item.record.currency)) },
+      { label: 'Prize', value: item => eventFact(formatPrize(item.record)) },
+      { label: 'Location', value: item => eventLocation(item.record) },
+      { label: 'Event dates', value: item => eventDateRange(item.record) },
     ]
     return differencesOnly ? rows.filter(row => new Set(comparisons.map(item => row.value(item))).size > 1) : rows
   }, [comparisons, differencesOnly])
@@ -255,7 +274,7 @@ function ComparePage() {
           <div className="mt-7 grid gap-4 md:grid-cols-3">
             <article className="cnx-compare-stat"><p>On your shortlist</p><strong>{records.length}<small> / 3</small></strong><span>Opportunities compared</span></article>
             <article className="cnx-compare-stat"><p>Best profile compatibility</p><strong>{recommended?.compatibility.score === null || !recommended ? '—' : recommended.compatibility.score + '%'}</strong><span className="truncate">{recommended?.record.title ?? 'No compatible score yet'}</span></article>
-            <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'No date supplied'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
+            <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'See event page'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
           </div>
 
           {!hasProfile || profile.skills.length === 0 || profile.interests?.length === 0 ? (
@@ -313,7 +332,7 @@ function ComparePage() {
                 </table>
               </div>
             </div>
-            <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Free-text eligibility rules, team composition, fees and organiser decisions still need manual review. A high score does not mean you are guaranteed to qualify.</p>
+            <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Organiser rules and final selection decisions always apply. Use the official event page to review the full terms before registering.</p>
           </section>
         </>
       ) : null}

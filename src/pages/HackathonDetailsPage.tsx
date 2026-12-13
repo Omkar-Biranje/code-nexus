@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, ArrowRight, Calendar, ExternalLink, Globe2, MapPin, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calendar, ExternalLink, Globe2, Users } from 'lucide-react'
 import { HackathonConfigState, HackathonErrorState, HackathonLoadingState, HackathonNotFoundState } from '../components/hackathons/HackathonStates'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
@@ -12,13 +12,10 @@ import {
   formatMode,
   formatPrize,
   formatTeamSize,
-  formatVerificationStatus,
   getRegistrationStateLabel,
   isSafeExternalHttpUrl,
-  NOT_SPECIFIED,
 } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
-import { getHackathonDetailsToConfirm } from '../lib/hackathonCompleteness'
 import HackathonActions from '../components/hackathons/HackathonActions'
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not_configured' | 'not_found'
@@ -101,16 +98,33 @@ function HackathonDetailsPage() {
     [record],
   )
   const descriptionSourceLabel = record?.description_source === 'metadata_summary'
-    ? 'Metadata overview · generated from source listing details'
+    ? 'Event overview · source listing'
     : record?.description_source === 'enriched_page'
-      ? 'Event details extracted from the event page'
+      ? 'Event information · organiser/event page'
       : record?.description_source === 'source_listing'
-        ? 'Description supplied by the source listing'
-        : 'Event description'
+        ? 'Event overview · source listing'
+        : 'Event overview'
+  const rawRegistrationStatus = record ? getRegistrationStateLabel(record.registration_deadline) : ''
+  const registrationStatusLabel = rawRegistrationStatus.startsWith('Registration deadline')
+    ? 'See event page'
+    : rawRegistrationStatus
 
-  const detailsToConfirm = useMemo(
-    () => (record ? getHackathonDetailsToConfirm(record) : []),
-    [record],
+  const hasOverviewDetails = Boolean(
+    (record?.mode && record.mode !== 'unknown') || record?.location?.trim() || record?.country?.trim() ||
+    record?.difficulty?.trim() || record?.themes?.length || record?.skills?.length || record?.technologies?.length
+  )
+  const hasDateDetails = Boolean(
+    record?.registration_start_at || record?.registration_deadline || record?.event_start_at ||
+    record?.event_end_at || record?.submission_deadline
+  )
+  const hasEligibilityDetails = Boolean(
+    record?.eligibility?.trim() || record?.eligible_branches?.length || record?.eligible_years?.length ||
+    record?.team_size_min != null || record?.team_size_max != null || record?.entry_fee != null ||
+    record?.prize_description?.trim() || record?.prize_amount != null
+  )
+  const hasSourceDetails = Boolean(
+    officialEventLink || organizerWebsiteLink || legacyEventLink || discoverySourceLink ||
+    record?.source_name?.trim() || record?.last_checked_at || record?.last_updated_at
   )
 
   if (state === 'loading') {
@@ -166,11 +180,11 @@ function HackathonDetailsPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center rounded-full border border-[#E5EAF2] bg-[#F7F9FC] px-2.5 py-1 text-xs font-medium text-[#65738B]">
-                {getRegistrationStateLabel(record.registration_deadline)}
+                {registrationStatusLabel}
               </span>
             </div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">{record.title}</h1>
-            <p className="mt-2 text-base text-[#65738B]">Organizer: {displayText(record.organizer_name)}</p>
+            {record.organizer_name?.trim() ? <p className="mt-2 text-base text-[#65738B]">Organizer: {record.organizer_name}</p> : null}
             <div className="mt-4"><HackathonActions hackathonId={record.id} /></div>
           </div>
 
@@ -186,11 +200,7 @@ function HackathonDetailsPage() {
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
-            ) : (
-              <span className="inline-flex items-center justify-center rounded-xl border border-[#E5EAF2] bg-[#F7F9FC] px-5 py-2.5 text-sm font-medium text-[#65738B]">
-                Registration link: Not specified
-              </span>
-            )}
+            ) : null}
             {officialEventLink && officialEventLink !== registrationLink ? (
               <a href={officialEventLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary')}>
                 Official event page
@@ -215,93 +225,63 @@ function HackathonDetailsPage() {
           </div>
         </div>
 
-        <section className="mt-6 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">{descriptionSourceLabel}</p>
-          <p className="mt-2 whitespace-pre-line text-base leading-7 text-[#65738B]">{displayText(record.description)}</p>
-          {record.description_source === 'metadata_summary' ? (
-            <p className="mt-3 text-xs leading-5 text-[#65738B]">
-              This is a transparent summary of available listing metadata, not the organiser’s full event brief. Open the source listing for the original details.
-            </p>
-          ) : null}
-        </section>
-
-        {detailsToConfirm.length > 0 ? (
-          <section
-            className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6"
-            aria-labelledby="details-to-confirm-heading"
-            role="note"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="details-to-confirm-heading" className="text-base font-semibold text-amber-950">
-                Check these details before applying
-              </h2>
-              <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold text-amber-900">
-                {detailsToConfirm.length} {detailsToConfirm.length === 1 ? 'item' : 'items'} to confirm
-              </span>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-amber-900">
-              The source did not provide enough evidence for the following information. Check the event organiser’s page before making a registration decision.
-            </p>
-            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {detailsToConfirm.map((item) => (
-                <li key={item} className="flex items-start gap-2 text-sm leading-6 text-amber-950">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" aria-hidden="true" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+        {record.description?.trim() ? (
+          <section className="mt-6 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">{descriptionSourceLabel}</p>
+            <p className="mt-2 whitespace-pre-line text-base leading-7 text-[#65738B]">{record.description}</p>
           </section>
         ) : null}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Mode" value={formatMode(record.mode)} />
-            <DetailRow label="Location" value={displayText(record.location)} />
-            <DetailRow label="Country" value={displayText(record.country)} />
-            <DetailRow label="Difficulty" value={displayText(record.difficulty)} />
-            <DetailRow label="Themes" value={displayList(record.themes)} />
-            <DetailRow label="Skills" value={displayList(record.skills)} />
-            <DetailRow label="Technologies" value={displayList(record.technologies)} />
-          </DetailSection>
-
-          <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Registration opens" value={formatDateTime(record.registration_start_at)} />
-            <DetailRow label="Registration deadline" value={formatDateTime(record.registration_deadline)} />
-            <DetailRow label="Event start" value={formatDateTime(record.event_start_at)} />
-            <DetailRow label="Event end" value={formatDateTime(record.event_end_at)} />
-            <DetailRow label="Submission deadline" value={formatDateTime(record.submission_deadline)} />
-          </DetailSection>
-
-          <DetailSection title="Eligibility and team requirements" icon={<Users className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Eligibility" value={displayText(record.eligibility)} />
-            <DetailRow label="Eligible branches" value={displayList(record.eligible_branches)} />
-            <DetailRow label="Eligible years" value={displayList(record.eligible_years)} />
-            <DetailRow label="Team size" value={formatTeamSize(record.team_size_min, record.team_size_max)} />
-            <DetailRow label="Entry fee" value={formatEntryFee(record.entry_fee, record.currency)} />
-            <DetailRow label="Prize" value={formatPrize(record)} />
-          </DetailSection>
-
-          <DetailSection title="Source and verification" icon={<MapPin className="h-4.5 w-4.5" aria-hidden="true" />}>
-            <DetailRow label="Discovered via" value={displayText(record.source_name)} />
-            <DetailRow label="Original listing" value={discoverySourceLink ?? NOT_SPECIFIED} isLink />
-            <DetailRow label="Description source" value={descriptionSourceLabel} />
-            <DetailRow
-              label="Registration link verification"
-              value={
-                record.registration_url
-                  ? record.registration_url_verified_at
-                    ? formatDateTime(record.registration_url_verified_at)
-                    : NOT_SPECIFIED
-                  : NOT_SPECIFIED
-              }
-            />
-            <DetailRow label="Registration host" value={displayText(record.registration_host_name)} />
-            <DetailRow label="Registration host type" value={displayText(record.registration_host_type)} />
-            <DetailRow label="Verification status" value={formatVerificationStatus(record.verification_status)} />
-            <DetailRow label="Publication status" value={displayText(record.publication_status)} />
-            <DetailRow label="Last checked" value={formatDateTime(record.last_checked_at)} />
-            <DetailRow label="Last updated" value={formatDateTime(record.last_updated_at)} />
-          </DetailSection>
+          {hasOverviewDetails ? (
+            <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
+              <DetailRow label="Mode" value={formatMode(record.mode)} />
+              <DetailRow label="Location" value={displayText(record.location)} />
+              <DetailRow label="Country" value={displayText(record.country)} />
+              <DetailRow label="Difficulty" value={displayText(record.difficulty)} />
+              <DetailRow label="Themes" value={displayList(record.themes)} />
+              <DetailRow label="Skills" value={displayList(record.skills)} />
+              <DetailRow label="Technologies" value={displayList(record.technologies)} />
+            </DetailSection>
+          ) : null}
+          {hasDateDetails ? (
+            <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
+              <DetailRow label="Registration opens" value={record.registration_start_at ? formatDateTime(record.registration_start_at) : ''} />
+              <DetailRow label="Registration deadline" value={record.registration_deadline ? formatDateTime(record.registration_deadline) : ''} />
+              <DetailRow label="Event start" value={record.event_start_at ? formatDateTime(record.event_start_at) : ''} />
+              <DetailRow label="Event end" value={record.event_end_at ? formatDateTime(record.event_end_at) : ''} />
+              <DetailRow label="Submission deadline" value={record.submission_deadline ? formatDateTime(record.submission_deadline) : ''} />
+            </DetailSection>
+          ) : null}
+          {hasEligibilityDetails ? (
+            <DetailSection title="Eligibility and team requirements" icon={<Users className="h-4.5 w-4.5" aria-hidden="true" />}>
+              <DetailRow label="Eligibility" value={displayText(record.eligibility)} />
+              <DetailRow label="Eligible branches" value={displayList(record.eligible_branches)} />
+              <DetailRow label="Eligible years" value={displayList(record.eligible_years)} />
+              <DetailRow label="Team size" value={formatTeamSize(record.team_size_min, record.team_size_max)} />
+              <DetailRow label="Entry fee" value={formatEntryFee(record.entry_fee, record.currency)} />
+              <DetailRow label="Prize" value={formatPrize(record)} />
+            </DetailSection>
+          ) : null}
+        </div>
+        {hasSourceDetails ? (
+          <details className="mt-8 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-[#24324B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4263EB]">
+              Source links and latest checks
+            </summary>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {officialEventLink ? <SourceLink href={officialEventLink} label="Official event page" /> : null}
+              {organizerWebsiteLink ? <SourceLink href={organizerWebsiteLink} label="Organiser website" /> : null}
+              {legacyEventLink && legacyEventLink !== officialEventLink ? <SourceLink href={legacyEventLink} label="Event listing" /> : null}
+              {discoverySourceLink ? <SourceLink href={discoverySourceLink} label="Original discovery page" /> : null}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-[#8995A9]">
+              Event information is gathered from the linked event and organiser pages. Details are refreshed when the source pages are checked.
+            </p>
+            {record.last_checked_at ? <p className="mt-2 text-xs text-[#8995A9]">Last checked: {formatDateTime(record.last_checked_at)}</p> : null}
+            {record.last_updated_at ? <p className="mt-1 text-xs text-[#8995A9]">Last information update: {formatDateTime(record.last_updated_at)}</p> : null}
+          </details>
+        ) : null}
         </div>
       </div>
     </section>
@@ -321,21 +301,31 @@ function DetailSection({ title, icon, children }: { title: string; icon: React.R
 }
 
 function DetailRow({ label, value, isLink = false }: { label: string; value: string; isLink?: boolean }) {
+  const normalized = value.trim().toLowerCase()
+  if (!normalized || ['not specified', 'not provided', 'unknown', 'n/a', '—'].includes(normalized)) return null
   return (
     <div className="grid gap-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
       <dt className="text-sm font-medium text-[#172033]">{label}</dt>
       <dd className="text-sm leading-6 text-[#65738B] break-words">
-        {isLink && value !== NOT_SPECIFIED ? (
+        {isLink ? (
           <a href={value} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-[#4263EB] hover:text-[#3556d8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]">
             {value}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
-        ) : (
-          value
-        )}
+        ) : value}
       </dd>
     </div>
+  )
+}
+
+function SourceLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 rounded-xl border border-[#DCE3EF] bg-white px-3 py-2 text-xs font-semibold text-[#46546D] transition hover:border-[#AEBBFA] hover:text-[#344FBC]">
+      {label}
+      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   )
 }
 
