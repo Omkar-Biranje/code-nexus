@@ -7,9 +7,9 @@
 The changes are on `design/figma-inspired-ui-refinement` and PR #21:
 https://github.com/Omkar-Biranje/code-nexus/pull/21
 
-Current branch head at the time of this report: `0a89d94e7cbc20ad5b5f883b0908865aadd27884`.
+Latest application code head at the time of this report: `925e888639bc6fc73fc915aa58a1d82c36e0e170`.
 
-PR #21 is stacked on PR #20's `feature/hosted-event-registration-whatsapp` branch. It has 37 commits on top of that base. Do not merge PR #21 directly to `main` without first agreeing the release sequence: the design branch contains the feature branch history as well as the UI work, and PR #20 is still open.
+PR #21 is stacked on PR #20's `feature/hosted-event-registration-whatsapp` branch. It has 43 commits on top of that base and remains open/mergeable. Do not merge PR #21 directly to `main` without first agreeing the release sequence: PR #20 is still open and the design branch contains the feature-branch history as well as the UI work. Do not merge PR #21 directly to `main` without first agreeing the release sequence: the design branch contains the feature branch history as well as the UI work, and PR #20 is still open.
 
 ## Verified automated checks
 
@@ -25,20 +25,21 @@ GitHub Actions completed successfully on the branch head:
 
 The first CI pass caught an undefined `extractLinks` helper in organiser-page discovery. It was implemented with HTTPS-only URL validation, same-host filtering in the caller, and tests for unrelated, HTTP, external, credential-bearing and token-bearing links. Subsequent CI runs passed.
 
-The GitHub commit has a Vercel check failure because the preview build hit the Vercel build-rate limit (the status links to Vercel's upgrade/build-rate-limit page); this is not a TypeScript or application-build failure. The last known READY UI preview is an earlier PR commit (`528f86e194b45cb07568192c26709b46c08010db`), not the latest branch head. The frontend UI changes are present in that preview; later commits on this branch mainly harden event enrichment and tests. Do not describe the latest branch head as having a new READY Vercel preview.
+The latest application head has a READY Vercel preview at https://code-nexus-pr327b9z8-hackmind1.vercel.app (`dpl_7ivzdwFQASAuDz9sNp8yR4hc851R`), commit `925e888639bc6fc73fc915aa58a1d82c36e0e170`. GitHub's Vercel status is green. The web viewer could not fetch the preview directly, so this report relies on the Vercel READY state and automated browser checks, not a separate live manual visual audit.
 
 ## Staging catalogue audit
 
 Staging Supabase project: `cdxrypnhpbklqxzjncso`.
 
-At the time of the audit:
-- 193 published rows, 327 archived rows, 0 pending-publication rows.
+Final staging audit snapshot (13 December 2026):
+- 577 total event rows: 194 published, 330 archived and 53 draft.
+- 188 published rows are verified; 6 published rows remain pending review.
 - 185 rows pass the exact frontend visibility rules (verified external event or hosted event pending, verified registration URL, official event page, not cancelled, and not expired).
-- 8 published rows are excluded: 3 had expired registration deadlines, 4 were pending verification or lacked a verified registration link, and 1 was a Brabble placeholder named “This is a new event”.
-- 187 published rows do not have a structured `event_start_at`.
-- 74 published rows have missing or very short eligibility text.
+- 188 published rows do not have a structured `event_start_at`.
+- 75 published rows have missing or very short eligibility text.
 - 69 published rows have no prize amount or prize description.
-- 3 published rows have no registration URL. These are not eligible for the public feed while the link remains unverified.
+- No published row is currently missing a registration URL after the placeholder records were archived.
+- Two duplicate published source records (Devpost entries for TechFiesta'27 and Inceptrix 3.0) and the malformed “This is a new event” Brabble placeholder were archived, not deleted. The verified canonical event rows remain.
 
 A missing prize is not necessarily an error: organisers may offer certificates, internships, credits or no cash prize. Multi-stage events may have dates in the description but no single meaningful start timestamp. Do not invent times or prizes to make fields appear complete.
 
@@ -60,6 +61,16 @@ The following staging records received source-backed corrections or fuller summa
 - ABHINAVA – 2K26 — online assessment followed by campus event and exact four-person team rule.
 - Gronex Engineering Cup #2 — exact 7–8 PM IST contest slot and mandatory second registration.
 
+Additional source-backed reviews on 13 December:
+- VishwaNova 2.0 — switched the registration destination to the official VishwaNova website, corrected teams to 2–4, and updated the ₹3 lakh school/college prize split and the 2027 submission/finale timeline. The official site's lower banner still says dates are to be announced, so confirm the Jan 30 finale with AViNYA before travel.
+- Odisha Energy Innovation Hackathon 2027 — registration now points directly to the official IdeaScores portal; corrected the total cash prize from ₹1.8 lakh to ₹10.5 lakh and added the Dec 15 Stage 1 / Dec 22 Stage 2 deadlines.
+- HackSmart 2.0 — added the organiser’s Gurugram venue, team size, prize breakdown and hiring caveats. Important: Geek Room's official page says 6–7 February 2027, while Unstop currently says 13–14 February. The mismatch is explicitly stated in the event description pending organiser confirmation.
+- CodeUnited India — updated to the current Dec 17–27 event window, Dec 16 registration cutoff, team size 1–6 and conditional ₹399 Round 3 fee.
+- The Frontier — added the six-hour individual challenge, three-attempt rule, FAIE evaluation and certificate/internship-only reward details; the six-hour start time is not published.
+- Ooty Hacks — added the exact Dec 19 1:30 PM–Dec 20 1:30 PM IST 24-hour sprint, venue, ₹1,000/team fee and ₹1 lakh prize pool.
+- IIT Madras CTF SHAASTRA 2027 — added the online prelims, Jan 6 offline IIT Madras final, up-to-two-person team rule and ₹60,000 prize split.
+- IIT Madras Road Safety Hackathon 2027 — corrected the total award pool to ₹6 lakh across three themes and added its Dec 20 submission cutoff, team size and submission requirements.
+
 Earlier reviewed records also include BUILDFEST 2026, DCC Hackathon 2026, Ghanex End-Of-Year Buildathon, HackZ'26, TechFiesta'27, Mango Hacks, HACKxCRAFT, PromptWars Hyderabad and Starlight Arena.
 
 Manual facts have per-field provenance markers in `hackathon_enrichment.field_sources`. TechFiesta and DCC rollback-only integration tests simulated conflicting Brabble feed updates; manually researched description, deadlines, format, venue and team details were preserved. The rollback tests leave no fixture record behind.
@@ -69,7 +80,7 @@ Manual facts have per-field provenance markers in `hackathon_enrichment.field_so
 - The staging `enrich-events` Edge Function is ACTIVE at version 31.
 - The scheduled ingestion/enrichment jobs remain staging-only.
 - New migration files protect manual fields from feed ingestion; the enrichment worker also preserves manual field provenance and does not reapply lower-quality page values over those fields.
-- Brabble.ai had 51 successful runs and 3 failed runs in the last 24 hours; the two most recent failures were one timeout and one single-record processing failure. The third failure was not resolved to a record-level cause in the stored run metadata. Hackalendar had 56 successful runs. Monitor it rather than declaring the source fully healthy.
+- Brabble.ai had 49 successful runs and 7 failed runs in the last 24 hours at the final check; six were single-record processing failures and one was a source timeout. The stored run metadata does not identify the failing record for those generic “Record processing failed” results. Hackalendar had 58 successful runs. The source is functional but degraded; monitor and repair the unresolved record-level failures rather than declaring it fully healthy.
 
 ## Before external student testing
 
