@@ -139,7 +139,7 @@ function ComparePage() {
       if (!active) return
       const failed = eventResults.find(result => result.status === 'error')
       if (failed?.status === 'error') {
-        setError(failed.error)
+        setError(failed.error ?? 'A shortlisted hackathon could not be loaded.')
         setState('error')
         return
       }

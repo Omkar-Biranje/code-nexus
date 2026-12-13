@@ -42,7 +42,18 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
         expect(desktop.get_by_role("group", name=re.compile("Illustrative Code Nexus workflow")).get_by_role("heading", name="One connected journey")).to_be_visible()
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
-        print("PASS: home page rendered in Chromium")
+        cta_actions = desktop.locator(".cnx-final-cta-actions")
+        cta_actions.scroll_into_view_if_needed()
+        expect(cta_actions.locator("a")).to_have_count(2)
+        cta_alignment = cta_actions.evaluate("(element) => getComputedStyle(element).justifyContent")
+        assert cta_alignment == "center", f"Final CTA actions are not centered: {cta_alignment}"
+        print("PASS: home page and centered final CTA actions")
+
+        # The compare route must explain the profile-aware workflow when no events are shortlisted.
+        desktop.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        expect(desktop.get_by_role("heading", name="Which hackathon fits your next move?")).to_be_visible()
+        expect(desktop.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
+        print("PASS: profile-aware Compare empty state")
 
         # Exercise a real client-side route transition and the interactive Explore search.
         desktop.locator('a[href="/explore"]').first.click()
@@ -92,6 +103,15 @@ def main() -> None:
         mobile.on("pageerror", lambda error: page_errors.append(str(error)))
         mobile.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert_no_horizontal_overflow(mobile, 390)
+        mobile_cta = mobile.locator(".cnx-final-cta-actions")
+        mobile_cta.scroll_into_view_if_needed()
+        mobile_cta_links = mobile_cta.locator("a")
+        expect(mobile_cta_links).to_have_count(2)
+        first_cta_box = mobile_cta_links.nth(0).bounding_box()
+        second_cta_box = mobile_cta_links.nth(1).bounding_box()
+        assert first_cta_box and second_cta_box
+        assert abs(first_cta_box["x"] - second_cta_box["x"]) <= 2, "Mobile CTA buttons do not share the same left alignment"
+        assert abs(first_cta_box["width"] - second_cta_box["width"]) <= 2, "Mobile CTA buttons do not share the same width"
         menu_button = mobile.get_by_role("button", name="Open navigation menu")
         expect(menu_button).to_be_visible()
         menu_button.click()
