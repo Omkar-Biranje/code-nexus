@@ -5,7 +5,7 @@ import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
 import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile, type CompatibilityResult } from '../lib/compareCompatibility'
-import { displayText, formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl, NOT_SPECIFIED } from '../lib/hackathonFormat'
+import { formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl, NOT_SPECIFIED } from '../lib/hackathonFormat'
 import { getSupabaseClient } from '../lib/supabase'
 
 type CompareState = 'loading' | 'ready' | 'empty' | 'error'
@@ -41,7 +41,7 @@ function eventFact(value: string | null | undefined) {
   const normalized = value?.trim().toLowerCase() ?? ''
   return !normalized || normalized === NOT_SPECIFIED.toLowerCase() || ['unknown', 'not provided', 'n/a', '—'].includes(normalized)
     ? 'See event page'
-    : value
+    : value ?? 'See event page'
 }
 
 function eventLocation(record: HackathonRecord) {
