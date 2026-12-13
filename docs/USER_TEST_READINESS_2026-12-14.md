@@ -35,8 +35,8 @@ Final staging audit snapshot (13 December 2026):
 - 577 total event rows: 194 published, 330 archived and 53 draft.
 - 188 published rows are verified; 6 published rows remain pending review.
 - 185 rows pass the exact frontend visibility rules (verified external event or hosted event pending, verified registration URL, official event page, not cancelled, and not expired).
-- 188 published rows do not have a structured `event_start_at`.
-- 75 published rows have missing or very short eligibility text.
+- 187 published rows do not have a structured `event_start_at`.
+- 72 published rows have missing or very short eligibility text.
 - 69 published rows have no prize amount or prize description.
 - No published row is currently missing a registration URL after the placeholder records were archived.
 - Two duplicate published source records (Devpost entries for TechFiesta'27 and Inceptrix 3.0) and the malformed “This is a new event” Brabble placeholder were archived, not deleted. The verified canonical event rows remain.
@@ -91,7 +91,7 @@ The seven Brabble failures in the earlier 24-hour audit were not a random outage
 - Brabble continued to send a stale registration deadline of 14 December 2026. This violated the database check `hackathons_registration_before_event_end`.
 - Added explicit manual provenance for the archived event’s absent registration deadline. The ingestion guard now retains the null value instead of re-importing the stale date.
 - A rollback-only replay of the exact discovered record passed. It preserved the archived event, end date, null deadline and manually enriched event description.
-- Then a real staging refresh was triggered through the same `refresh-events` endpoint used by the 30-minute scheduled job. The Brabble run `ca5209f3-45a1-4fbf-b946-0ead925f81b2` **succeeded**: 430 records discovered, 365 updated, 0 failed, 65 routed to review; the source health returned to `healthy`. The Zero-G discovered-source row changed from `error` to `imported`, while its hackathon remained archived.
+- Then a real staging refresh was triggered through the same `refresh-events` endpoint used by the 30-minute scheduled job. The Brabble run `ca5209f3-45a1-4fbf-b946-0ead925f81b2` **succeeded**: 430 records discovered, 365 updated, 0 failed, 65 routed to review; the source health returned to `healthy`. A second consecutive scheduled run (`57b418a2-8936-4114-85d0-091990eaedd2`) also succeeded with 430 discovered, 365 updated and 0 failed. The Zero-G discovered-source row changed from `error` to `imported`, while its hackathon remained archived.
 
 This resolves the identified recurring Brabble record failure. It does not remove earlier failed run history; retain it for audit. Continue monitoring future runs.
 
