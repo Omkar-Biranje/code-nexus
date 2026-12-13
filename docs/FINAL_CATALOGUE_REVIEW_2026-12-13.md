@@ -15,9 +15,9 @@ Staging preview: https://code-nexus-fgol0lrrc-hackmind1.vercel.app
 
 ## Automated validation inspected
 
-On PR #21 head `75853ed465c48cdcd84bd6caff7d3de2e50151c0`, GitHub Actions reports successful application, edge/database, browser UI and pinned-egress-proxy jobs. The current PR head is later than an earlier failed run.
+The code head before the final documentation commit (`75853ed465c48cdcd84bd6caff7d3de2e50151c0`) had successful application, edge/database, browser UI and pinned-egress-proxy jobs. The documentation commit is `c87b277912539c16d231db7ce34c980c5dfd1ceb`; its fresh CI runs were still in progress at the time this file was updated. Do not treat queued/in-progress checks as passed.
 
-The earlier failure was traced to a malformed regular expression in `supabase/functions/_shared/eventPageExtraction.ts` (line 204 at failing commit `c9d47992e638f11a37044f3c3a55ef9a10d5b58b`). That earlier run had 117 application tests passing and `npm audit` reporting zero vulnerabilities, but both lint and Deno check failed on the same parser error. Later PR #21 checks completed successfully.
+The earlier failure was traced to a malformed regular expression in `supabase/functions/_shared/eventPageExtraction.ts` (line 204 at failing commit `c9d47992e638f11a37044f3c3a55ef9a10d5b58b`). That earlier run had 117 application tests passing and `npm audit` reporting zero vulnerabilities, but both lint and Deno check failed on the same parser error. Later PR #21 code checks completed successfully.
 
 Automated browser coverage reported in the existing readiness record includes desktop/mobile navigation, Explore search, signup validation, password recovery screen, protected-route redirects, mobile menu and horizontal overflow. The latest preview's READY status and CI are not a substitute for a human checking all workflows on a real device.
 
@@ -25,15 +25,16 @@ Automated browser coverage reported in the existing readiness record includes de
 
 Live staging project: `code-nexus-staging` (`cdxrypnhpbklqxzjncso`).
 
-At the live query:
+Latest live recount after the four corrections:
 - 577 total event rows: 194 published, 330 archived, 53 draft.
-- 188 published records are verified and 6 published records remain pending.
-- The existing readiness report says 185 records pass the exact public frontend visibility rules.
-- 187 published rows have no structured `event_start_at`.
-- 69 published rows have no prize amount and no meaningful prize description.
-- A direct live query found 79 published rows with null or fewer than 40 characters of eligibility text. The earlier readiness report recorded 72; recheck this count before using either number as a release metric.
+- 189 published records are verified and 5 published records remain pending.
+- 185 records pass the reported public frontend visibility conditions (verified, verified registration destination, official event page, not cancelled and not expired).
+- 186 published rows have no structured `event_start_at`; 185 have no structured `event_end_at`.
+- 68 published rows have no prize amount and no meaningful prize description.
+- 79 published rows have null or fewer than 40 characters of eligibility text. The earlier readiness report recorded 72; use the latest query's threshold-based count when reporting this metric.
+- 1 published row has no registration deadline.
 - No published row was missing an exact registration URL or official event URL in the query.
-- No published row was expired/cancelled according to the current structured end/cancelled fields.
+- 29 published rows have no entry fee. This can mean the organiser has not stated one; do not treat it automatically as an error.
 
 Missing dates, prizes or entry fees must remain unknown when the organiser has not published them. Do not manufacture midnight timestamps, prizes or eligibility rules to fill empty database columns.
 
@@ -77,7 +78,7 @@ Latest live source-run query:
 - Hackalendar: 55 runs in 24 hours, all 55 succeeded. The latest run processed 3 records.
 - There were no discovered-event rows in `error` status at the time of the audit.
 
-The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these four manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields.
+The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these four manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields. At this audit point, the last successful Brabble run predates the four corrections; manual provenance is present, but post-correction replay has not yet been observed.
 
 ## Existing Compare and matching interaction
 
