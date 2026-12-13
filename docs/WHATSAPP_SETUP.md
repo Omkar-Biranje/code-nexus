@@ -10,7 +10,7 @@ Status: schema and the three Edge Functions are deployed on staging. The dispatc
 4. Inserts into `user_notifications` are copied to a service-role-only outbox only when WhatsApp is enabled, phone-verified and opted in.
 5. A one-minute Supabase cron invokes `whatsapp-dispatch`. The job reads `CODE_NEXUS_PROJECT_URL` and `CODE_NEXUS_CRON_SECRET` from Vault at execution time and does not embed a literal credential. The dispatcher re-checks consent immediately before each send and uses an approved Utility template. Retry/backoff and provider message IDs are stored.
 6. Meta status webhooks update the outbox to sent, delivered, read or failed. Provider acceptance is not described as delivery.
-7. Inbound commands: `HELP`, `TASKS`, `TEAMS`, `DEADLINES`. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
+7. Inbound commands: `HELP`, `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS` and `DEADLINES`. Event search returns only published upcoming events; personal registrations and team/task details are scoped to the verified linked account. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
 
 The outbox, link codes and webhook receipts have RLS enabled and no anon/authenticated table grants. A database guard prevents client-side changes to WhatsApp phone, consent or verification fields. One active Code Nexus account per WhatsApp number is enforced.
 
@@ -74,7 +74,7 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 - [ ] Complete Meta webhook GET verification and confirm webhook subscription.
 - [ ] Submit the Utility template and wait for Meta approval.
 - [ ] Test with a consenting test recipient: link phone, receive a team/task/deadline template, confirm provider message ID, then confirm delivered/read webhook state.
-- [ ] Test `HELP`, `TASKS`, `TEAMS`, `DEADLINES` and `STOP`. Confirm STOP clears phone and cancels queued messages; START alone must not re-enable.
+- [ ] Test `HELP`, `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS`, `DEADLINES` and `STOP`. Confirm MY EVENTS exposes only the linked user's registrations; confirm STOP clears the phone and cancels queued messages; START alone must not re-enable.
 - [ ] Confirm an unverified, opted-out or disconnected number never receives an outbox message.
 - [ ] Only after staging tests pass, configure a separate production app/number or approved production sender and production secrets.
 
