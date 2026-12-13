@@ -165,7 +165,7 @@ function SiteHeader() {
 
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-lg border border-[#E5EAF2] bg-white p-2 text-[#172033] shadow-sm shadow-[#172033]/5 transition hover:border-[#D7DEEA] hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none lg:hidden"
+          className="inline-flex items-center justify-center rounded-lg border border-[#E5EAF2] bg-white p-2 text-[#172033] shadow-sm shadow-[#172033]/5 transition hover:border-[#D7DEEA] hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none xl:hidden"
           aria-expanded={isMenuOpen}
           aria-controls="mobile-navigation"
           aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -178,7 +178,7 @@ function SiteHeader() {
       {isMenuOpen ? (
         <nav
           id="mobile-navigation"
-          className="border-t border-[#E5EAF2] bg-white/95 px-4 py-4 shadow-sm lg:hidden"
+          className="border-t border-[#E5EAF2] bg-white/95 px-4 py-4 shadow-sm xl:hidden"
           aria-label="Mobile primary"
         >
           <div className="mx-auto flex max-w-7xl flex-col gap-1">

@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { motion, useReducedMotion } from 'motion/react'
-import { ArrowRight, CheckCircle2, Compass, Sparkles, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Compass, Users } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
 import NetworkIllustration from './NetworkIllustration'
 
