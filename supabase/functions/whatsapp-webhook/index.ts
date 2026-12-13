@@ -356,7 +356,69 @@ async function getHackathonListSummary(admin: SupabaseClient, keyword?: string):
     .eq('publication_status', 'published')
 
   if (keyword) {
-    const escaped = keyword.trim().replace(/[\\%_]/g, '\\async function handleDeliveryStatus(admin: SupabaseClient, status: WhatsAppStatus): Promise<void> {')
+    const escaped = keyword.trim().replace(/[\\%_]/g, '\\$&')
+    query = query.ilike('title', '%' + escaped + '%')
+  }
+
+  const { data, error } = await query
+    .order('registration_deadline', { ascending: true, nullsFirst: false })
+    .limit(40)
+  if (error) throw new Error('hackathon_search_failed')
+
+  const now = Date.now()
+  const events = (data ?? []).filter((event) => {
+    const closingDate = event.event_end_at ?? event.registration_deadline ?? event.event_start_at
+    return !closingDate || new Date(closingDate).getTime() >= now
+  }).slice(0, 4)
+
+  if (!events.length) {
+    return keyword
+      ? 'No upcoming published hackathons matched "' + keyword + '". Try another keyword or send HACKATHONS.'
+      : 'There are no upcoming published hackathons in Code Nexus right now. Check again soon.'
+  }
+
+  const heading = keyword ? 'Hackathons matching "' + keyword + '":' : 'Upcoming Code Nexus hackathons:'
+  const lines = events.map((event, index) => {
+    const dateValue = event.registration_deadline ?? event.event_start_at
+    const date = dateValue
+      ? new Date(dateValue).toLocaleString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })
+      : 'Date not listed'
+    const mode = event.mode ? ' · ' + event.mode.replace('_', ' ') : ''
+    const link = event.registration_url ?? event.official_url
+    const safeLink = typeof link === 'string' && link.length <= 180 && /^https?:\/\//i.test(link) ? link : null
+    return (index + 1) + '. ' + event.title.slice(0, 100) +
+      '\n   Deadline/start: ' + date + mode + (safeLink ? '\n   ' + safeLink : '')
+  })
+  return [heading, ...lines, 'Open Code Nexus for full event details and registration.'].join('\n')
+}
+
+async function getMyEventsSummary(admin: SupabaseClient, userId: string): Promise<string> {
+  const { data: registrations, error } = await admin.from('event_registrations')
+    .select('hackathon_id,status,registered_at')
+    .eq('participant_user_id', userId)
+    .order('registered_at', { ascending: false })
+    .limit(8)
+  if (error) throw new Error('my_event_registrations_lookup_failed')
+  if (!registrations?.length) {
+    return 'You have no Code Nexus event registrations yet. Browse HACKATHONS and register on the event page.'
+  }
+
+  const eventIds = [...new Set(registrations.map((registration) => registration.hackathon_id))]
+  const { data: events, error: eventError } = await admin.from('hackathons')
+    .select('id,title')
+    .in('id', eventIds)
+  if (eventError) throw new Error('my_registered_events_lookup_failed')
+
+  const eventsById = new Map((events ?? []).map((event) => [event.id, event]))
+  const lines = registrations.map((registration, index) => {
+    const event = eventsById.get(registration.hackathon_id)
+    return (index + 1) + '. ' + (event?.title ?? 'Event details unavailable') +
+      ' — ' + registration.status.replace('_', ' ')
+  })
+  return ['Your Code Nexus registrations:', ...lines, 'Open Code Nexus → My Registrations for full details.'].join('\n')
+}
+
+async function handleDeliveryStatus(admin: SupabaseClient, status: WhatsAppStatus): Promise<void> {')
     query = query.ilike('title', \`%\${escaped}%\`)
   }
 
