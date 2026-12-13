@@ -516,10 +516,14 @@ function TagPicker({ label, value, onChange, suggestions, placeholder, help }: {
 }) {
   const [customValue, setCustomValue] = useState('')
   function addTag(raw: string) {
-    const next = raw.trim().replace(/\s+/g, ' ')
-    if (!next) return
-    const exists = value.some(item => item.toLocaleLowerCase() === next.toLocaleLowerCase())
-    if (!exists && value.length < 20) onChange([...value, next])
+    const candidates = raw.split(',').map(item => item.trim().replace(/\s+/g, ' ')).filter(Boolean)
+    if (!candidates.length) return
+    const next = [...value]
+    for (const candidate of candidates) {
+      if (next.length >= 20) break
+      if (!next.some(item => item.toLocaleLowerCase() === candidate.toLocaleLowerCase())) next.push(candidate)
+    }
+    onChange(next)
     setCustomValue('')
   }
   function toggleSuggestion(tag: string) {
