@@ -1,6 +1,6 @@
 # WhatsApp Cloud API setup for Code Nexus
 
-Status: schema and the three Edge Functions are deployed on staging. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking now fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No outbound WhatsApp message has been sent or verified.
+Status: schema and all three Edge Functions are deployed on staging. The WhatsApp webhook command interface is deployed as version 4 with `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS` and `DEADLINES`. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No real WhatsApp message has been sent or verified.
 
 ## Architecture
 
@@ -68,7 +68,7 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 
 - [ ] Store all Meta values as Supabase Edge Function secrets on the staging project. Until every required value is present and valid, the link-code endpoint returns HTTP 503 with the missing variable names and does not create a link code.
 - [x] Apply the WhatsApp outbox migration to staging and align its source filename to `20261205182151_whatsapp_notification_pipeline.sql`.
-- [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
+- [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification; bot commands at version 4) and `whatsapp-dispatch` (cron-secret required).
 - [x] Confirm the one-minute dispatcher cron is active; it returns a safe paused response while provider credentials are absent.
 - [x] Confirm the cron job `code-nexus-whatsapp-outbox-dispatch` is active and the scheduled function accepts the configured cron secret.
 - [ ] Complete Meta webhook GET verification and confirm webhook subscription.
