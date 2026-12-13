@@ -244,7 +244,7 @@ function ComparePage() {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE4F2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4263EB]"><GitCompareArrows className="h-4 w-4" /> Profile-aware decision board</div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Which hackathon fits your next move?</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-[#65738B]">Compare up to three opportunities against your skills, interests, study details and event requirements. The recommendation explains the evidence behind it.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-[#65738B]">Compare up to four opportunities against your skills, interests, study details and event requirements. The recommendation explains the evidence behind it.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DDE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] transition hover:border-[#AEBBFA]"><ArrowLeft className="h-4 w-4" /> Explore more</Link>
@@ -252,7 +252,7 @@ function ComparePage() {
           </div>
         </div>
         <div className="cnx-compare-stepper mt-7">
-          <div><span>01</span><strong>Select</strong><small>Shortlist up to three</small></div>
+          <div><span>01</span><strong>Select</strong><small>Shortlist up to four</small></div>
           <div><span>02</span><strong>Match</strong><small>Check profile signals</small></div>
           <div><span>03</span><strong>Decide</strong><small>Review trade-offs</small></div>
         </div>
@@ -264,7 +264,7 @@ function ComparePage() {
         <div className="cnx-compare-empty mt-8 rounded-3xl border border-dashed border-[#CCD5EA] bg-white px-6 py-14 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4263EB]"><GitCompareArrows className="h-7 w-7" /></div>
           <h2 className="mt-5 text-xl font-semibold text-[#172033]">Your decision board is empty</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Choose up to three events in Explore, then see which one best matches your current profile.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Choose up to four events in Explore, then see which one best matches your current profile.</p>
           <Link to="/explore" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556D8]">Build your shortlist <ArrowRight className="h-4 w-4" /></Link>
         </div>
       ) : null}
@@ -272,7 +272,7 @@ function ComparePage() {
       {state === 'ready' ? (
         <>
           <div className="mt-7 grid gap-4 md:grid-cols-3">
-            <article className="cnx-compare-stat"><p>On your shortlist</p><strong>{records.length}<small> / 3</small></strong><span>Opportunities compared</span></article>
+            <article className="cnx-compare-stat"><p>On your shortlist</p><strong>{records.length}<small> / 4</small></strong><span>Opportunities compared</span></article>
             <article className="cnx-compare-stat"><p>Best profile compatibility</p><strong>{recommended?.compatibility.score === null || !recommended ? '—' : recommended.compatibility.score + '%'}</strong><span className="truncate">{recommended?.record.title ?? 'No compatible score yet'}</span></article>
             <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'See event page'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
           </div>
@@ -314,14 +314,14 @@ function ComparePage() {
           </details>
 
           <section className="mt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate using self-reported skill levels, not a guarantee of acceptance or winning.</p></div><label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]"><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" /> Show differences only</label></div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="mb-4"><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate using self-reported skill levels, not a guarantee of acceptance or winning.</p></div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {comparisons.map((item, index) => <CompatibilityCard key={item.record.id} item={item} index={index} best={recommended?.record.id === item.record.id} />)}
             </div>
           </section>
 
           <section className="mt-8">
-            <div className="mb-4"><h2 className="text-xl font-semibold text-[#172033]">Quick decision matrix</h2><p className="mt-1 text-sm text-[#65738B]">Use the details below to understand the trade-offs before you register.</p></div>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold text-[#172033]">Quick decision matrix</h2><p className="mt-1 text-sm text-[#65738B]">Use the details below to understand the trade-offs before you register.</p></div><label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]"><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" /> Show differing facts only</label></div>
             <div className="overflow-hidden rounded-3xl border border-[#DCE4F1] bg-white shadow-[0_12px_35px_rgba(30,48,90,0.05)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] border-collapse text-left">
