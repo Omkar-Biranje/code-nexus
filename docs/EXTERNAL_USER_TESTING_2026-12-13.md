@@ -4,7 +4,7 @@ Last verified: 13 December 2026
 ## Shareable staging preview
 
 - Preview (stable branch alias): https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
-- Latest version reviewed during this update: commit `be2163fc415a6f18cda6432e10ec103259488b1c` (subsequent migration-ledger/security commits may advance the branch).
+- Latest preview: `https://code-nexus-zcslgnnr5-hackmind1.vercel.app`, READY deployment `dpl_8L4qfaaWbyi1de3Rb81jjRJEY6bb`, commit `8a0ba3c6a21a9eeb7ec8d7cfee32d44a6e4ab745`. Stable branch alias below points to this deployment.
 - Vercel project Preview SSO protection: **disabled**.
 - Vercel password protection: **disabled**.
 - Vercel trusted-IP restriction: **disabled**.
