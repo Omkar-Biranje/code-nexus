@@ -55,15 +55,13 @@ function yearNumber(value: string): number | null {
 
 function registrationState(record: HackathonRecord, now: number): CompatibilityResult['registration'] {
   if (record.is_cancelled === true) return 'cancelled'
+  const deadline = record.registration_deadline ? Date.parse(record.registration_deadline) : Number.NaN
+  if (Number.isFinite(deadline) && deadline < now) return 'closed'
   if (record.registration_start_at) {
     const start = Date.parse(record.registration_start_at)
     if (Number.isFinite(start) && start > now) return 'upcoming'
   }
-  if (record.registration_deadline) {
-    const deadline = Date.parse(record.registration_deadline)
-    if (Number.isFinite(deadline)) return deadline < now ? 'closed' : 'open'
-  }
-  return 'unknown'
+  return Number.isFinite(deadline) ? 'open' : 'unknown'
 }
 
 export function calculateHackathonCompatibility(
@@ -109,7 +107,7 @@ export function calculateHackathonCompatibility(
     ? 'unknown'
     : eligibilityScore === 100 ? 'eligible' : 'not_eligible'
 
-  const mode = (record.mode ?? 'unknown').toLocaleLowerCase()
+  const mode = (record.mode ?? 'unknown').toLocaleLowerCase().replace(/[-\\s]+/g, '_')
   const profileCountry = normalizeMatchTerm(profile.country ?? '')
   const eventCountry = normalizeMatchTerm(record.country ?? '')
   let locationScore: number | null = null
@@ -153,7 +151,10 @@ export function calculateHackathonCompatibility(
   ]
   const known = signals.filter(signal => signal.score !== null)
   const weightTotal = known.reduce((sum, signal) => sum + signal.weight, 0)
-  const score = weightTotal > 0
+  // A profile-fit score needs at least one direct profile-to-event signal.
+  // Online format or eligibility alone must never create a false 100% match.
+  const hasProfileMatchEvidence = skillScore !== null || interestScore !== null
+  const score = weightTotal > 0 && hasProfileMatchEvidence
     ? Math.round(known.reduce((sum, signal) => sum + (signal.score ?? 0) * signal.weight, 0) / weightTotal)
     : null
   const registration = registrationState(record, now)

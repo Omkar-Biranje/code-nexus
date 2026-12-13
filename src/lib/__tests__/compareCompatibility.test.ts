@@ -98,6 +98,17 @@ describe('profile-aware hackathon comparison', () => {
     expect(isRecommendedCandidate(cancelled)).toBe(false)
   })
 
+  it('does not award a high profile score from online format alone', () => {
+    const result = calculateHackathonCompatibility(
+      event({ skills: [], technologies: [], themes: [], eligible_branches: [], eligible_years: [], mode: 'online' }),
+      { branch: null, semester: null, country: null, interests: [], skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    expect(result.signals.find(signal => signal.key === 'location')?.score).toBe(100)
+    expect(result.score).toBeNull()
+    expect(isRecommendedCandidate(result)).toBe(false)
+  })
+
   it('keeps unknown profile information unknown rather than guessing', () => {
     const result = calculateHackathonCompatibility(event({ mode: 'in_person', eligible_branches: ['CSE'], eligible_years: ['2nd Year'] }), {
       branch: null, semester: null, country: null, interests: [], skills: [],
