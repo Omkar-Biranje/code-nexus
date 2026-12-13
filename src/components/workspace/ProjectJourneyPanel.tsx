@@ -1,4 +1,4 @@
-import { ArrowUpRight, CheckCircle2, CircleDot, Compass, ListChecks, Settings2, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, CircleDot, Compass, ListChecks, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 
 type StageState = 'ready' | 'active' | 'next' | 'attention'
@@ -141,7 +141,7 @@ function ProjectJourneyPanel({
               ) : stage.onClick && stage.action ? (
                 <button type="button" onClick={stage.onClick} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4263EB] hover:text-[#2E4FCB]">
                   {stage.action}
-                  <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
                 <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#8995A9]">
