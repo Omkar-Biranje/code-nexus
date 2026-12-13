@@ -71,7 +71,10 @@ Deno.test('discovers same-host event pages from organiser homepages', () => {
   const html = '<a href="/events/dcc-hackathon-2026-cyberstrike-root-probe">ROOT PROBE</a>' +
     '<a href="/about">About</a>' +
     '<a href="https://unstop.com/hackathons/dcc-hackathon-1840666">External listing</a>' +
-    '<a href="/events/another-unrelated-event">Unrelated event</a>'
+    '<a href="/events/another-unrelated-event">Unrelated event</a>' +
+    '<a href="http://organizer.example.test/events/dcc-hackathon-2026-cyberstrike-root-probe">HTTP duplicate</a>' +
+    '<a href="https://user:secret@organizer.example.test/events/dcc-hackathon-2026-cyberstrike-root-probe">Credential URL</a>' +
+    '<a href="/events/dcc-hackathon-2026-cyberstrike-root-probe?access_token=secret">Token URL</a>'
   assert.deepEqual(
     discoverOrganizerEventLinks(
       html,
