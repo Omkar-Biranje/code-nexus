@@ -52,10 +52,10 @@ select lives_ok(
   'recipient can mark their notification as read without recursive RLS'
 );
 select throws_ok(
-  $$update public.user_notifications set actor_id=auth.uid() where id=(select id from cnx_notification_test_refs)$$,
-  'P0001',
-  'Users may only mark their own notifications read or unread',
-  'recipient cannot change notification actor or other protected content'
+  $update public.user_notifications set actor_id=auth.uid() where id=(select id from cnx_notification_test_refs)$,
+  '42501',
+  'permission denied for table user_notifications',
+  'column-level grants prevent changing notification actor or other protected content'
 );
 select ok(
   has_column_privilege('authenticated','public.user_notifications','read_at','UPDATE')

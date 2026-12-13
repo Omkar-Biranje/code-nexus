@@ -516,7 +516,7 @@ function TagPicker({ label, value, onChange, suggestions, placeholder, help }: {
 }) {
   const [customValue, setCustomValue] = useState('')
   function addTag(raw: string) {
-    const next = raw.trim().replace(/\\s+/g, ' ')
+    const next = raw.trim().replace(/\s+/g, ' ')
     if (!next) return
     const exists = value.some(item => item.toLocaleLowerCase() === next.toLocaleLowerCase())
     if (!exists && value.length < 20) onChange([...value, next])

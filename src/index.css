@@ -776,3 +776,146 @@ main aside { box-shadow:0 10px 28px rgba(21,34,56,.045); backdrop-filter:none; }
   .cnx-tag-option,.cnx-skill-suggestion { transition:none; }
   .cnx-tag-option:hover { transform:none; }
 }
+
+
+
+/* Profile-aware comparison cards and explainable recommendation states. */
+.cnx-compare-page { padding-bottom:clamp(3rem,6vw,5.5rem); }
+.cnx-compare-hero {
+  background:
+    radial-gradient(ellipse at 92% 0%,rgba(103,113,230,.13),transparent 34%),
+    radial-gradient(ellipse at 5% 100%,rgba(27,164,180,.075),transparent 36%),
+    linear-gradient(135deg,#fff,#f8faff 70%,#f2f8ff);
+}
+.cnx-compare-stepper {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;max-width:42rem;
+}
+.cnx-compare-stepper > div {
+  position:relative;display:grid;grid-template-columns:2rem 1fr;column-gap:.55rem;align-items:center;
+  min-width:0;border:1px solid #e1e8f3;border-radius:14px;background:rgba(255,255,255,.84);padding:.65rem .75rem;
+}
+.cnx-compare-stepper > div > span {
+  grid-row:span 2;display:grid;place-items:center;width:2rem;height:2rem;border-radius:10px;
+  background:#eef2ff;color:#5065d0;font-size:.65rem;font-weight:850;
+}
+.cnx-compare-stepper strong { color:#34445d;font-size:.72rem; }
+.cnx-compare-stepper small { color:#8793a7;font-size:.58rem; }
+.cnx-compare-stat {
+  min-width:0;border:1px solid #e2e8f1;border-radius:19px;background:linear-gradient(150deg,#fff,#fafbff);
+  padding:1.15rem 1.25rem;box-shadow:0 10px 24px rgba(32,47,82,.045);
+}
+.cnx-compare-stat p { color:#7a879a;font-size:.68rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase; }
+.cnx-compare-stat strong { display:block;margin-top:.5rem;color:#1b2941;font-size:1.9rem;font-weight:800;letter-spacing:-.04em;line-height:1.1; }
+.cnx-compare-stat strong small { color:#9aa5b5;font-size:1rem;font-weight:600; }
+.cnx-compare-stat span { display:block;margin-top:.4rem;color:#748197;font-size:.72rem; }
+.cnx-compare-profile-hint {
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;
+  border:1px solid #dce5f3;border-radius:19px;
+  background:linear-gradient(110deg,#f5f7ff,#f5fbfc);
+  padding:1.1rem 1.25rem;
+}
+.cnx-recommendation {
+  position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid #cbd8f1;border-radius:25px;
+  background:linear-gradient(115deg,#f0f4ff 0%,#fbfcff 62%,#effafa 100%);
+  padding:1.35rem 1.5rem;
+  box-shadow:0 18px 42px rgba(48,67,134,.085);
+}
+.cnx-recommendation-glow {
+  position:absolute;z-index:-1;right:-4rem;top:-7rem;width:18rem;height:18rem;border-radius:50%;
+  background:radial-gradient(circle,rgba(100,111,229,.16),transparent 68%);
+}
+.cnx-recommendation-icon {
+  display:grid;place-items:center;flex:none;width:2.8rem;height:2.8rem;border:1px solid #d9e1fa;
+  border-radius:15px;background:#fff;color:#5166d0;box-shadow:0 7px 17px rgba(49,68,134,.08);
+}
+.cnx-recommendation-score {
+  display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;
+  width:4.8rem;height:4.8rem;border:5px solid #dfe6fb;border-right-color:#6276dc;border-top-color:#7889e4;
+  border-radius:50%;background:rgba(255,255,255,.8);color:#354db6;font-size:1.15rem;font-weight:850;
+}
+.cnx-recommendation-score small { color:#8b96a9;font-size:.55rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em; }
+.cnx-compare-method {
+  border:1px solid #e0e7f1;border-radius:18px;background:#fff;padding:1rem 1.2rem;
+}
+.cnx-compare-method summary { cursor:pointer;color:#4f60ba;font-size:.82rem;font-weight:750; }
+.cnx-compare-method-grid {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:1rem;
+}
+.cnx-compare-method-grid > div {
+  display:flex;flex-direction:column;gap:.25rem;border:1px solid #e8edf5;border-radius:12px;background:#fafbfe;padding:.7rem;
+}
+.cnx-compare-method-grid strong { color:#4058c6;font-size:1.15rem; }
+.cnx-compare-method-grid span { color:#748197;font-size:.65rem;line-height:1.45; }
+.cnx-compare-method > p { margin-top:.8rem;color:#8793a7;font-size:.68rem;line-height:1.6; }
+.cnx-compare-card {
+  position:relative;overflow:hidden;display:flex;flex-direction:column;min-width:0;
+  border:1px solid #e1e8f1;border-radius:23px;background:linear-gradient(155deg,#fff,#fcfdff);
+  padding:1.2rem;box-shadow:0 10px 28px rgba(32,47,82,.05);
+  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.cnx-compare-card::before {
+  content:"";position:absolute;inset:0 0 auto;height:3px;
+  background:linear-gradient(90deg,#586bd7,#8c7ce0 55%,#42aeb6);
+}
+.cnx-compare-card:hover { transform:translateY(-3px);border-color:#cbd6eb;box-shadow:0 20px 42px rgba(32,47,82,.085); }
+.cnx-compare-card.is-best {
+  border-color:#aebcf0;background:linear-gradient(155deg,#fff,#f8f9ff 70%,#f5fbfc);
+  box-shadow:0 17px 38px rgba(75,91,176,.095);
+}
+.cnx-compare-card.is-best::before { height:4px;background:linear-gradient(90deg,#485fd0,#8a76df,#2da6ad); }
+.cnx-compare-card-top { display:flex;align-items:center;justify-content:space-between;gap:.5rem; }
+.cnx-compare-rank {
+  display:inline-flex;align-items:center;justify-content:center;gap:.3rem;min-width:2rem;height:1.8rem;
+  border-radius:9px;background:#eef2ff;color:#5267cf;padding:0 .5rem;font-size:.68rem;font-weight:850;
+}
+.cnx-compare-status {
+  display:inline-flex;align-items:center;border-radius:999px;padding:.35rem .6rem;font-size:.6rem;font-weight:750;
+}
+.cnx-compare-status.is-open { background:#eaf8f1;color:#20805e; }
+.cnx-compare-status.is-closed { background:#fff0f0;color:#b44b54; }
+.cnx-compare-status.is-neutral { background:#f1f4f8;color:#6d7a8f; }
+.cnx-compare-score-wrap { display:flex;align-items:center;gap:.85rem;margin-top:1.1rem;border:1px solid #e9edf5;border-radius:16px;background:rgba(248,250,255,.85);padding:.7rem; }
+.cnx-compare-score-ring {
+  display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;
+  width:4.25rem;height:4.25rem;border-radius:50%;color:#273e9c;font-size:1.02rem;font-weight:850;
+  box-shadow:inset 0 0 0 5px rgba(255,255,255,.94);
+}
+.cnx-compare-score-ring small { color:#8793a7;font-size:.52rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase; }
+.cnx-compare-signal-row { border:1px solid #edf0f6;border-radius:13px;background:#fff;padding:.7rem; }
+.cnx-compare-signal { border-radius:999px;padding:.25rem .5rem;font-size:.62rem;font-weight:800; }
+.cnx-compare-signal.is-strong { background:#eaf8f1;color:#23805e; }
+.cnx-compare-signal.is-partial { background:#eef2ff;color:#4d61bf; }
+.cnx-compare-signal.is-low { background:#fff4e9;color:#9a651e; }
+.cnx-compare-signal.is-unknown { background:#f1f3f6;color:#8a95a6; }
+.cnx-compare-signal-track { height:5px;overflow:hidden;margin-top:.5rem;border-radius:99px;background:#edf1f7; }
+.cnx-compare-signal-track > span { display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#586bd7,#39aab3); }
+.cnx-compare-chip {
+  display:inline-flex;border:1px solid #e0e6f0;border-radius:999px;background:#fff;padding:.28rem .55rem;
+  color:#65738b;font-size:.61rem;font-weight:650;
+}
+.cnx-compare-warning {
+  display:flex;align-items:flex-start;gap:.5rem;margin-top:1rem;border:1px solid #f1dfbf;border-radius:12px;
+  background:#fff8ea;padding:.7rem;color:#875b20;font-size:.68rem;line-height:1.45;
+}
+.cnx-compare-facts {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin-top:1rem;
+}
+.cnx-compare-facts > div {
+  display:flex;min-width:0;flex-direction:column;gap:.22rem;border:1px solid #edf0f5;border-radius:11px;background:#fbfcfe;padding:.6rem;
+}
+.cnx-compare-facts span { color:#8793a7;font-size:.58rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em; }
+.cnx-compare-facts strong { overflow-wrap:anywhere;color:#405069;font-size:.68rem;font-weight:700;line-height:1.4; }
+@media(max-width:800px) {
+  .cnx-compare-method-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:640px) {
+  .cnx-compare-stepper { grid-template-columns:1fr; }
+  .cnx-compare-method-grid { grid-template-columns:1fr 1fr; }
+  .cnx-compare-recommendation { padding:1rem; }
+  .cnx-compare-card { padding:1rem; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .cnx-compare-card { transition:none; }
+  .cnx-compare-card:hover { transform:none; }
+}
