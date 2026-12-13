@@ -2,6 +2,8 @@
 
 Status: schema and the three Edge Functions are deployed on staging. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking now fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No outbound WhatsApp message has been sent or verified.
 
+The link-code endpoint now fails closed before saving consent or creating a one-time code unless the business display number, Phone Number ID, access token, App Secret, webhook verify token, link-code pepper and valid Graph API version are present. It returns the human-readable missing setup items, but never secret values. This prevents users receiving unusable codes while Meta onboarding is incomplete.
+
 ## Architecture
 
 1. An authenticated student opens Profile, enters an international E.164 phone number and explicitly opts in.

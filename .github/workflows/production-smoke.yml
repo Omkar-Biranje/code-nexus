@@ -1,0 +1,32 @@
+name: Code Nexus production smoke checks
+
+on:
+  workflow_run:
+    workflows: ["CODE NEXUS build"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  production-smoke:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the exact tested main commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test production routes, assets and backend guards
+        run: node scripts/smoke-test-production.mjs
+        env:
+          CODE_NEXUS_PRODUCTION_URL: https://code-nexus-hackmind1.vercel.app
+          SUPABASE_URL: https://cdxrypnhpbklqxzjncso.supabase.co

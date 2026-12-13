@@ -445,13 +445,14 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
           publicationStatus,
         })
       }
-    } catch {
+    } catch (error) {
       failed += 1
-      errors.push('Record processing failed.')
+      const safeError = safeRecordProcessingError(error)
+      errors.push(safeError)
       outcomes.push({
         status: 'error',
         confidenceScore: 0,
-        issues: [{ field: 'pipeline', message: 'Unexpected processing or database failure.', severity: 'error' }],
+        issues: [{ field: 'pipeline', message: safeError, severity: 'error' }],
         reason: 'Pipeline processing failed; record requires review.',
       })
       try {
@@ -490,6 +491,16 @@ export async function runSourceIngestion(input: RunSourceInput): Promise<RunSour
     errors,
     outcomes,
   }
+}
+
+function safeRecordProcessingError(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
+      return `Record processing failed (database error ${code}).`
+    }
+  }
+  return 'Record processing failed.'
 }
 
 function withCollisionSafeSlug(
