@@ -19,7 +19,7 @@ The code head before the final documentation commit (`75853ed465c48cdcd84bd6caff
 
 The earlier failure was traced to a malformed regular expression in `supabase/functions/_shared/eventPageExtraction.ts` (line 204 at failing commit `c9d47992e638f11a37044f3c3a55ef9a10d5b58b`). That earlier run had 117 application tests passing and `npm audit` reporting zero vulnerabilities, but both lint and Deno check failed on the same parser error. Later PR #21 code checks completed successfully.
 
-Automated browser coverage reported in the existing readiness record includes desktop/mobile navigation, Explore search, signup validation, password recovery screen, protected-route redirects, mobile menu and horizontal overflow. The latest preview's READY status and CI are not a substitute for a human checking all workflows on a real device.
+Automated browser coverage reported in the existing readiness record includes desktop/mobile navigation, Explore search, signup validation, password recovery screen, protected-route redirects, mobile menu and horizontal overflow. After PR #21 was merged into its intended feature branch, the merge commit preview reached READY. Application, build, browser and pinned-proxy checks passed; the edge/database job was still running at the last status query. A subsequent documentation-only commit on PR #20 started a fresh validation run. READY preview status and CI are not a substitute for a human checking all workflows on a real device.
 
 ## Staging catalogue snapshot
 
@@ -38,7 +38,7 @@ Latest live recount after the four corrections:
 
 Missing dates, prizes or entry fees must remain unknown when the organiser has not published them. Do not manufacture midnight timestamps, prizes or eligibility rules to fill empty database columns.
 
-## Five staging records corrected from source pages
+## Six staging records corrected from source pages
 
 Manual source provenance was stored in `hackathon_enrichment.field_sources` using `manual_...` methods so later feed syncs can preserve the reviewed values.
 
@@ -79,6 +79,13 @@ Event listing: https://api.unstop.com/hackathons/ideathon-futurex-innovating-for
 - Removed the assumed zero entry fee because the listing indicates a payment step but does not publish the amount.
 - The listing shows a second earlier registration timestamp in addition to the 16 December 2026, 12:00 AM IST cutoff retained in the database. Confirm the operative deadline on the live registration page. No end time is published.
 
+### Earth Hacks 2027
+Official organiser page: https://earthhacks.dev/; registration listing: https://luma.com/g2b20h2b
+- Corrected the start/end timestamps to 23 January 2027, 9:00 AM–8:30 PM Pacific Time (17:00Z–04:30Z next day).
+- Corrected the location to San Francisco, California, with the exact venue explicitly marked TBA.
+- Added free entry, solo or teams up to four, Luma host approval, and no-pre-building rule.
+- A data integrity query found a registration deadline later than event start before this correction; after the update, zero published rows have registration deadlines after their structured event start.
+
 ## Ingestion pipeline health
 
 Latest live source-run query:
@@ -86,7 +93,7 @@ Latest live source-run query:
 - Hackalendar: 55 runs in 24 hours, all 55 succeeded. The latest run processed 3 records.
 - There were no discovered-event rows in `error` status at the time of the audit.
 
-The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these five manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields. At this audit point, the last successful Brabble run predates the four corrections; manual provenance is present, but post-correction replay has not yet been observed.
+The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these six manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields. At this audit point, the last successful Brabble run predates the manual catalogue corrections; manual provenance is present, but post-correction replay has not yet been observed.
 
 ## Existing Compare and matching interaction
 
@@ -141,6 +148,12 @@ Therefore, do not promote the staging-linked preview or point real users at this
 8. Review Supabase warnings: leaked-password protection is disabled; RLS auth-function initplan and multiple-permissive-policy performance warnings remain; inspect SECURITY DEFINER RPC execution grants and verify every callable function enforces its intended role/ownership.
 
 WhatsApp remains a separate go-live track requiring the owner's Meta Business sender/Phone Number ID/token/App Secret/webhook setup, approved Utility template and recipient consent. No WhatsApp provider settings were changed during this audit.
+
+## Additional integrity checks
+
+A live read-only query found zero published rows with missing titles, official event URLs, registration URLs or registration URL verification timestamps; zero duplicate published titles or official URLs; zero negative fee/prize values; zero event end times earlier than event starts; and zero registration deadlines later than event starts after the Earth Hacks correction. These checks do not prove that every external destination returns a successful HTTP response or that every event page has been manually reviewed.
+
+The source-note text was also corrected to agree with staging reality: Brabble.ai and Hackalendar are both enabled and have successful scheduled runs. The notes now describe staging status and explicitly distinguish it from production setup. No source credentials, feed endpoints or enablement flags were changed.
 
 ## Local VS Code sync
 
