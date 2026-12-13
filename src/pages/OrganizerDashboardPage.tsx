@@ -178,7 +178,7 @@ function OrganizerDashboardPage() {
     finally { setSaving(false) }
   }
 
-  if (loading) return <section className="mx-auto max-w-6xl px-4 py-16 text-sm text-[#65738B]">Loading organiser workspace…</section>
+  if (loading) return <section className="cnx-page-shell mx-auto max-w-6xl px-4 py-16 text-sm text-[#65738B]">Loading organiser workspace…</section>
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">

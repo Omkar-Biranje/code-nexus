@@ -54,7 +54,7 @@ function MyRegistrationsPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <section className="cnx-page-shell mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4263EB]">My activity</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">My registrations</h1><p className="mt-2 text-sm text-[#65738B]">Track the hackathons you registered for directly through Code Nexus.</p></div>
         <Link to="/explore" className={getButtonClassName('outline')}>Explore hackathons</Link>

@@ -335,8 +335,8 @@ function TeamFinderPage() {
 
 
   return (
-    <section className="cnx-page-shell mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      <div className="cnx-hero-panel flex flex-wrap items-end justify-between gap-5 p-6 sm:p-8 lg:p-10">
+    <section className="cnx-page-shell cnx-feature-page cnx-team-finder mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="cnx-hero-panel cnx-feature-hero flex flex-wrap items-end justify-between gap-5 p-6 sm:p-8 lg:p-10">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Match • Team • Build</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Find your people</h1>
@@ -345,8 +345,8 @@ function TeamFinderPage() {
         </div>
         <button onClick={()=>setCreateOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3556d8]"><Plus className="h-4 w-4"/> Create a team</button>
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <article className="cnx-glass-card flex items-center gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4">
+      <div className="cnx-summary-grid mt-6 grid gap-3 sm:grid-cols-3">
+        <article className="cnx-summary-card cnx-glass-card flex items-center gap-3 rounded-2xl border border-[#E5EAF2] bg-white p-4">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Users className="h-5 w-5"/></span>
           <div><p className="text-2xl font-semibold tabular-nums text-[#172033]">{myTeams.length}</p><p className="text-xs font-semibold text-[#344158]">Teams you lead</p><p className="text-[11px] text-[#8995A9]">Recruiting projects</p></div>
         </article>
@@ -363,19 +363,19 @@ function TeamFinderPage() {
       {notice?<div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
 
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1">
+        <div className="cnx-segmented-tabs inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1">
           <button onClick={()=>setTab('teams')} className={tab==='teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Users className="mr-2 inline h-4 w-4"/> Teams</button>
           <button onClick={()=>setTab('students')} className={tab==='students'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Sparkles className="mr-2 inline h-4 w-4"/> Teammates</button>
           <button onClick={()=>setTab('invitations')} className={tab==='invitations'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}>Invitations ({invitations.length})</button>
         </div>
-        <label className="relative block w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search skills, projects or roles" className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-[#4263EB]"/></label>
+        <label className="cnx-feature-search relative block w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search skills, projects or roles" className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-[#4263EB]"/></label>
       </div>
 
       {!loading && tab==='teams' ? (
         <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filteredTeams.length ? filteredTeams.map(item=>{
             const gaps=analyseSkillGaps(item.requirements.map(toRequirement),[])
-            return <article key={item.team.id} className="cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+            return <article key={item.team.id} className="cnx-feature-card cnx-team-card cnx-glass-card cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
               <div className="flex items-start justify-between gap-4"><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{item.team.status}</span><span className="text-xs text-[#8995A9]">{item.activeMembers}/{item.team.max_members} members</span></div>
               <h2 className="mt-4 text-xl font-semibold text-[#172033]">{item.team.name}</h2>
               <p className="mt-2 min-h-12 text-sm leading-6 text-[#65738B]">{item.team.description || item.team.goal || 'The team is recruiting for a hackathon project.'}</p>
@@ -409,7 +409,7 @@ function TeamFinderPage() {
               <div className="mt-4 flex flex-wrap gap-2">{student.skills.length?student.skills.map(skill=><span key={skill.id} className="rounded-lg bg-[#F2F5FA] px-2.5 py-1 text-xs text-[#47556B]">{skill.skill_name} · {skill.proficiency}/5</span>):<span className="text-xs text-[#8995A9]">No skills shared yet</span>}</div>
               <div className="mt-5 border-t border-[#EEF1F6] pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Team recommendations · based on shared profile data</p>
-                {matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="mt-3 rounded-2xl bg-[#F7F9FC] p-4">
+                {matches.slice(0,3).map(({item,result,gaps})=><div key={item.team.id} className="cnx-match-insight mt-3 rounded-2xl bg-[#F7F9FC] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#172033]">{item.team.name}</h3><p className="mt-1 text-xs text-[#65738B]">{item.activeMembers}/{item.team.max_members} active members · {item.team.status}</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[#EAF0FF] px-3 py-1 text-xs font-bold text-[#3653C9]">{result.score}% overall fit</span><span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#4263EB]">{result.factors.skillFit === null ? 'Skills not yet assessed' : result.factors.skillFit >= 0.75 ? 'Strong skill coverage' : result.factors.skillFit >= 0.4 ? 'Some skill coverage' : 'Skill gaps to develop'}</span></div></div>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#E5EAF3]"><div className="h-full rounded-full bg-[#4263EB] transition-all" style={{width: result.score + '%'}} /></div>
                   <div className="mt-3 flex flex-wrap gap-1.5">
@@ -465,7 +465,7 @@ function TeamFinderPage() {
       {!loading && tab==='invitations' ? (
         <div className="mt-6 space-y-4">
           {invitations.length ? invitations.map(({membership,team})=>(
-            <article key={membership.team_id} className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+            <article key={membership.team_id} className="cnx-invitation-card rounded-2xl border border-[#E5EAF2] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div><h2 className="font-semibold text-[#172033]">{team?.name??'Team invitation'}</h2><p className="mt-1 text-sm text-[#65738B]">{team?.description??'You have been invited to join a Code Nexus team.'}</p><p className="mt-2 text-xs text-[#8995A9]">Review the team details before accepting.</p></div>
                 <div className="flex gap-2">

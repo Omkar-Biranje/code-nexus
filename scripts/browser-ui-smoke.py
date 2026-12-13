@@ -37,12 +37,23 @@ def main() -> None:
 
         response = desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
-        expect(desktop.get_by_role("heading", name="Your Next Hackathon Journey Starts Here.")).to_be_visible()
+        expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
-        expect(desktop.get_by_role("heading", name="One connected journey")).to_be_visible()
+        expect(desktop.get_by_role("group", name=re.compile("Illustrative Code Nexus workflow")).get_by_role("heading", name="One connected journey")).to_be_visible()
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
-        print("PASS: home page rendered in Chromium")
+        cta_actions = desktop.locator(".cnx-final-cta-actions")
+        cta_actions.scroll_into_view_if_needed()
+        expect(cta_actions.locator("a")).to_have_count(2)
+        cta_alignment = cta_actions.evaluate("(element) => getComputedStyle(element).justifyContent")
+        assert cta_alignment == "center", f"Final CTA actions are not centered: {cta_alignment}"
+        print("PASS: home page and centered final CTA actions")
+
+        # The compare route must explain the profile-aware workflow when no events are shortlisted.
+        desktop.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        expect(desktop.get_by_role("heading", name="Which hackathon fits your next move?")).to_be_visible()
+        expect(desktop.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
+        print("PASS: profile-aware Compare empty state")
 
         # Exercise a real client-side route transition and the interactive Explore search.
         desktop.locator('a[href="/explore"]').first.click()
@@ -92,6 +103,15 @@ def main() -> None:
         mobile.on("pageerror", lambda error: page_errors.append(str(error)))
         mobile.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert_no_horizontal_overflow(mobile, 390)
+        mobile_cta = mobile.locator(".cnx-final-cta-actions")
+        mobile_cta.scroll_into_view_if_needed()
+        mobile_cta_links = mobile_cta.locator("a")
+        expect(mobile_cta_links).to_have_count(2)
+        first_cta_box = mobile_cta_links.nth(0).bounding_box()
+        second_cta_box = mobile_cta_links.nth(1).bounding_box()
+        assert first_cta_box and second_cta_box
+        assert abs(first_cta_box["x"] - second_cta_box["x"]) <= 2, "Mobile CTA buttons do not share the same left alignment"
+        assert abs(first_cta_box["width"] - second_cta_box["width"]) <= 2, "Mobile CTA buttons do not share the same width"
         menu_button = mobile.get_by_role("button", name="Open navigation menu")
         expect(menu_button).to_be_visible()
         menu_button.click()
@@ -100,8 +120,17 @@ def main() -> None:
         mobile_nav.get_by_role("link", name="Explore", exact=True).click()
         expect(mobile).to_have_url(re.compile(r"/explore$"))
         expect(mobile.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
+        filter_toggle = mobile.locator('button[aria-controls="explore-filters"]')
+        expect(filter_toggle).to_be_visible()
+        expect(filter_toggle).to_have_attribute("aria-expanded", "false")
+        expect(mobile.locator("#explore-filters")).to_be_hidden()
+        filter_toggle.click()
+        expect(filter_toggle).to_have_attribute("aria-expanded", "true")
+        expect(mobile.locator("#explore-filters")).to_be_visible()
         assert_no_horizontal_overflow(mobile, 390)
         mobile.screenshot(path=str(ARTIFACTS / "explore-mobile.png"), full_page=True)
+        filter_toggle.click()
+        expect(mobile.locator("#explore-filters")).to_be_hidden()
         print("PASS: mobile menu, route navigation and viewport overflow check")
 
         if page_errors:

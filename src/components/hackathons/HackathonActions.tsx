@@ -65,7 +65,7 @@ function HackathonActions({ hackathonId, compact = false }: HackathonActionsProp
   function handleCompare() {
     const result = toggleCompareSelection(hackathonId)
     setCompared(result.ids.includes(hackathonId))
-    setMessage(result.limitReached ? 'You can compare up to three hackathons.' : null)
+    setMessage(result.limitReached ? 'You can compare up to four hackathons.' : null)
   }
 
   const buttonClass = compact

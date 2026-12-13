@@ -193,6 +193,80 @@ export function titlesMatch(a: string, b: string): boolean {
   return overlap / Math.max(leftTokens.size, rightTokens.size) >= 0.7
 }
 
+/**
+ * Finds likely event-specific pages from an organiser homepage.
+ * Results stay on the exact HTTPS organiser host; callers must also match the event title.
+ */
+type ExtractedLink = { href: string; text: string; context: string }
+
+function extractLinks(html: string, pageUrl: string): ExtractedLink[] {
+  const links: ExtractedLink[] = []
+  const pattern = /<a\b[^>]*>[\s\S]*?<\/a>/gi
+  let match: RegExpExecArray | null
+
+  while ((match = pattern.exec(html)) !== null && links.length < 500) {
+    const tag = match[0]
+    const openingTag = tag.slice(0, tag.indexOf('>') + 1)
+    const hrefMatch = openingTag.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+    const rawHref = hrefMatch ? decodeEntities(hrefMatch[1] ?? hrefMatch[2] ?? hrefMatch[3] ?? '') : ''
+    if (!rawHref) continue
+
+    try {
+      const base = new URL(pageUrl)
+      const url = new URL(rawHref, base)
+      if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) continue
+      if ([...url.searchParams.keys()].some((key) =>
+        /(?:api[_-]?key|access[_-]?token|auth(?:orization)?(?:[_-]?token)?|client[_-]?secret|oauth[_-]?token|password|secret|signature|token)/i.test(key),
+      )) continue
+      url.hash = ''
+      const text = cleanHtmlText(tag.replace(/<[^>]*>/g, ''))
+      const context = cleanHtmlText(html.slice(Math.max(0, match.index - 120), match.index))
+      links.push({ href: url.toString(), text, context })
+    } catch {
+      // Ignore malformed or unsafe links; caller applies the organiser host check.
+    }
+  }
+  return links
+}
+
+export function discoverOrganizerEventLinks(
+  html: string,
+  organizerUrl: string,
+  eventTitle: string,
+  limit = 4,
+): string[] {
+  let base: URL
+  try { base = new URL(organizerUrl) } catch { return [] }
+  if (base.protocol !== 'https:' || !eventTitle.trim()) return []
+
+  const seen = new Set<string>()
+  const matches: Array<{ href: string; score: number }> = []
+  for (const link of extractLinks(html, base.toString())) {
+    let candidate: URL
+    try { candidate = new URL(link.href) } catch { continue }
+    if (candidate.protocol !== 'https:' || candidate.hostname.toLowerCase() !== base.hostname.toLowerCase()) continue
+    if (!candidate.pathname || candidate.pathname === '/') continue
+
+    const pathText = candidate.pathname.replaceAll('-', ' ').replaceAll('_', ' ').replaceAll('/', ' ')
+    const linkMatch = Boolean(link.text && titlesMatch(eventTitle, link.text))
+    const pathMatch = titlesMatch(eventTitle, pathText)
+    if (!linkMatch && !pathMatch) continue
+
+    candidate.hash = ''
+    const href = candidate.toString()
+    if (seen.has(href)) continue
+    seen.add(href)
+    matches.push({
+      href,
+      score: (linkMatch ? 2 : 0) + (pathMatch ? 2 : 0) + (/event|hackathon|competition|challenge/i.test(candidate.pathname) ? 1 : 0),
+    })
+  }
+  return matches
+    .sort((a, b) => b.score - a.score || a.href.localeCompare(b.href))
+    .slice(0, Math.max(1, Math.min(8, Math.trunc(limit))))
+    .map((item) => item.href)
+}
+
 export function extractPrizeFromText(text: string): ExtractedPrize | null {
   const amountToken = '(?:(?:₹|INR\\s*|USD\\s*|US\\$|\\$|EUR\\s*|€|GBP\\s*|£)\\s*)?\\d[\\d,]*(?:\\.\\d{1,2})?\\s*(?:k|m|b|lakh|lakhs|lac|lacs|crore|cr)?\\s*(?:(?:INR|USD|EUR|GBP))?'
   const patterns = [

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import type { HackathonRecord } from '../../types/hackathon'
+import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile } from '../compareCompatibility'
+
+const profile: CompatibilityProfile = {
+  branch: 'CSE',
+  semester: 1,
+  country: 'India',
+  interests: ['AI/ML', 'Web Development'],
+  skills: [
+    { skill_name: 'Python', proficiency: 3 },
+    { skill_name: 'React', proficiency: 2 },
+  ],
+}
+
+const event = (overrides: Partial<HackathonRecord> = {}): HackathonRecord => ({
+  id: 'event-1',
+  title: 'AI Build Sprint',
+  slug: 'ai-build-sprint',
+  description: null,
+  organizer_name: 'Organizer',
+  official_url: null,
+  organizer_website_url: null,
+  official_event_url: null,
+  discovery_source_url: null,
+  registration_url: null,
+  registration_url_verified_at: null,
+  registration_host_type: 'unknown',
+  registration_host_name: null,
+  event_origin: 'external',
+  registration_capacity: null,
+  registration_waitlist_enabled: false,
+  is_cancelled: false,
+  source_name: null,
+  source_url: null,
+  source_record_id: null,
+  mode: 'online',
+  location: null,
+  country: null,
+  themes: ['AI/ML', 'Health'],
+  skills: ['Python', 'React', 'Docker'],
+  technologies: [],
+  difficulty: null,
+  eligibility: null,
+  eligible_branches: ['CSE', 'ECE'],
+  eligible_years: ['1st Year'],
+  team_size_min: 2,
+  team_size_max: 4,
+  prize_description: null,
+  prize_amount: null,
+  currency: null,
+  entry_fee: 0,
+  registration_start_at: null,
+  registration_deadline: '2027-01-10T00:00:00.000Z',
+  event_start_at: null,
+  event_end_at: null,
+  submission_deadline: null,
+  verification_status: 'verified',
+  publication_status: 'published',
+  confidence_score: null,
+  first_discovered_at: null,
+  last_checked_at: null,
+  last_updated_at: null,
+  created_at: null,
+  ...overrides,
+})
+
+describe('profile-aware hackathon comparison', () => {
+  it('combines profile skill, interest, eligibility and mode signals', () => {
+    const result = calculateHackathonCompatibility(event(), profile, Date.parse('2026-12-13T00:00:00Z'))
+    expect(result.score).toBe(57)
+    expect(result.status).toBe('eligible')
+    expect(result.sharedSkills).toEqual(['Python', 'React'])
+    expect(result.sharedInterests).toEqual(['AI/ML'])
+    expect(isRecommendedCandidate(result)).toBe(true)
+  })
+
+  it('uses self-reported proficiency as well as skill overlap', () => {
+    const beginner = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [{ skill_name: 'Python', proficiency: 1 }, { skill_name: 'React', proficiency: 1 }] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    const confident = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [{ skill_name: 'Python', proficiency: 5 }, { skill_name: 'React', proficiency: 5 }] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    expect(confident.score).toBeGreaterThan(beginner.score ?? -1)
+  })
+
+  it('does not include unknown signals in the weighted score', () => {
+    const result = calculateHackathonCompatibility(
+      event({ mode: 'unknown', themes: [], eligible_branches: [], eligible_years: [] }),
+      { ...profile, interests: [], skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    expect(result.score).toBeNull()
+    expect(result.confidence).toBe(0)
+  })
+
+  it('blocks an explicit branch or year mismatch from recommendations', () => {
+    const result = calculateHackathonCompatibility(event({ eligible_branches: ['ME'] }), profile, Date.parse('2026-12-13T00:00:00Z'))
+    expect(result.status).toBe('not_eligible')
+    expect(isRecommendedCandidate(result)).toBe(false)
+  })
+
+  it('does not recommend closed or cancelled events', () => {
+    const closed = calculateHackathonCompatibility(event({ registration_deadline: '2026-12-01T00:00:00.000Z' }), profile, Date.parse('2026-12-13T00:00:00Z'))
+    const cancelled = calculateHackathonCompatibility(event({ is_cancelled: true }), profile, Date.parse('2026-12-13T00:00:00Z'))
+    expect(isRecommendedCandidate(closed)).toBe(false)
+    expect(isRecommendedCandidate(cancelled)).toBe(false)
+  })
+
+  it('does not award a high profile score from online format alone', () => {
+    const result = calculateHackathonCompatibility(
+      event({ skills: [], technologies: [], themes: [], eligible_branches: [], eligible_years: [], mode: 'online' }),
+      { branch: null, semester: null, country: null, interests: [], skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    expect(result.signals.find(signal => signal.key === 'location')?.score).toBe(100)
+    expect(result.score).toBeNull()
+    expect(isRecommendedCandidate(result)).toBe(false)
+  })
+
+  it('keeps unknown profile information unknown rather than guessing', () => {
+    const result = calculateHackathonCompatibility(event({ mode: 'in_person', eligible_branches: ['CSE'], eligible_years: ['2nd Year'] }), {
+      branch: null, semester: null, country: null, interests: [], skills: [],
+    }, Date.parse('2026-12-13T00:00:00Z'))
+    expect(result.status).toBe('unknown')
+    expect(result.signals.find(signal => signal.key === 'location')?.score).toBeNull()
+    expect(result.signals.find(signal => signal.key === 'eligibility')?.score).toBeNull()
+  })
+})

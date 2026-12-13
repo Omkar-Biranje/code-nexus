@@ -177,8 +177,8 @@ function TaskManagerPage() {
   }
 
   return (
-    <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      <div className="cnx-hero-panel p-6 sm:p-8 lg:p-10">
+    <section className="cnx-page-shell cnx-feature-page cnx-task-manager mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="cnx-hero-panel cnx-feature-hero p-6 sm:p-8 lg:p-10">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <p className="cnx-kicker">Execution · Team workspace</p>
@@ -204,7 +204,7 @@ function TaskManagerPage() {
         <Metric icon={<CalendarDays className="h-5 w-5" />} label="Overdue" value={summary.overdue} detail="Past deadline and not complete" />
       </div>
 
-      <div className="cnx-glass-card mt-7 rounded-3xl p-5 sm:p-6">
+      <div className="cnx-task-filters cnx-glass-card mt-7 rounded-3xl p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <label className="min-w-0 flex-1">
             <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#65738B]">Search tasks</span>
@@ -277,7 +277,7 @@ function TaskManagerPage() {
           {filteredTasks.map(task => {
             const overdue = task.status !== 'done' && Boolean(task.due_at) && new Date(task.due_at as string).getTime() < now.getTime()
             return (
-              <article key={task.id} className="cnx-card-3d rounded-3xl border border-[#E0E6EF] bg-white/90 p-5 shadow-sm">
+              <article key={task.id} className="cnx-task-card cnx-card-3d rounded-3xl border border-[#E0E6EF] bg-white/90 p-5 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <span className={priorityClass(task.priority)}>{task.priority}</span>
                   {overdue ? <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-700">Overdue</span> : null}

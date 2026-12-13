@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
-import { Bell, Menu, Network, UserRound, X } from 'lucide-react'
+import { Bell, BookOpen, CalendarDays, ChevronDown, Menu, Network, ShieldCheck, UserRound, Users, X } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
 import { getSupabaseClient } from '../../lib/supabase'
 
 const primaryNavigation = [
-  { label: 'Home', to: '/' },
   { label: 'Explore', to: '/explore' },
   { label: 'Compare', to: '/compare' },
   { label: 'Teams', to: '/teams' },
-  { label: 'Tasks', to: '/tasks' },
+  { label: 'Build', to: '/tasks' },
   { label: 'Skill gaps', to: '/skill-gaps' },
   { label: 'Guides', to: '/project-guides' },
-  { label: 'How it works', to: '/#how-it-works' },
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }): string {
@@ -26,6 +24,7 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -73,7 +72,7 @@ function SiteHeader() {
     return () => { active = false; void supabase.removeChannel(channel) }
   }, [user])
 
-  const closeMenu = () => setIsMenuOpen(false)
+  const closeMenu = () => { setIsMenuOpen(false); setIsAccountMenuOpen(false) }
 
   async function signOut() {
     const supabase = getSupabaseClient()
@@ -118,6 +117,45 @@ function SiteHeader() {
     )
   }
 
+  function desktopAccountActions() {
+    return user ? (
+      <div className="flex items-center gap-2">
+        <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', 'px-3 py-2')}>Dashboard</Link>
+        <Link to="/notifications" onClick={closeMenu} aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E4EAF3] bg-white text-[#596A83] shadow-sm transition hover:border-[#CCD7EC] hover:bg-[#F6F8FF] hover:text-[#455BCF]">
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          {unreadCount > 0 ? <span className="absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span> : null}
+        </Link>
+        <div className="relative">
+          <button type="button" aria-expanded={isAccountMenuOpen} aria-haspopup="true" onClick={() => setIsAccountMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-xl border border-[#E4EAF3] bg-white px-3 py-2 text-sm font-semibold text-[#46556E] shadow-sm transition hover:border-[#CCD7EC] hover:bg-[#F8FAFF]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#EEF1FF] to-[#E8F8F8] text-[#5264CE]"><UserRound className="h-3.5 w-3.5" aria-hidden="true" /></span>
+            <span>Account</span>
+            <ChevronDown className={isAccountMenuOpen ? 'h-3.5 w-3.5 rotate-180 transition' : 'h-3.5 w-3.5 transition'} aria-hidden="true" />
+          </button>
+          {isAccountMenuOpen ? (
+            <div className="cnx-menu-panel absolute right-0 top-full z-50 mt-2 w-60 p-2">
+              <p className="truncate border-b border-[#EDF0F6] px-3 pb-2 pt-1 text-xs text-[#8995A8]">{user.email ?? 'Signed-in account'}</p>
+              <div className="pt-2">
+                <Link to="/profile" onClick={closeMenu} className="cnx-menu-item"><UserRound className="h-4 w-4" />Profile</Link>
+                <Link to="/my-registrations" onClick={closeMenu} className="cnx-menu-item"><CalendarDays className="h-4 w-4" />My registrations</Link>
+                <Link to="/organizer" onClick={closeMenu} className="cnx-menu-item"><Users className="h-4 w-4" />Organizer portal</Link>
+                <Link to="/project-guides" onClick={closeMenu} className="cnx-menu-item"><BookOpen className="h-4 w-4" />Project guides</Link>
+                {isAdmin ? <Link to="/admin" onClick={closeMenu} className="cnx-menu-item"><ShieldCheck className="h-4 w-4" />Admin operations</Link> : null}
+              </div>
+              <div className="mt-2 border-t border-[#EDF0F6] pt-2">
+                <button type="button" onClick={() => void signOut()} className="cnx-menu-item w-full text-left text-rose-600 hover:bg-rose-50 hover:text-rose-700">Sign out</button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    ) : (
+      <div className="flex items-center gap-2">
+        <Link to="/login" onClick={closeMenu} className="rounded-xl px-3 py-2 text-sm font-semibold text-[#53627A] transition hover:bg-white hover:text-[#172033]">Log In</Link>
+        <Link to="/signup" onClick={closeMenu} className={getButtonClassName('primary', 'px-4 py-2')}>Get Started</Link>
+      </div>
+    )
+  }
+
   return (
     <header className="cnx-header-glass sticky top-0 z-40 border-b border-[#E5EAF2]/80 bg-[#F7F9FC]/85 backdrop-blur-md">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
@@ -127,7 +165,7 @@ function SiteHeader() {
           onClick={closeMenu}
           aria-label="CODE NEXUS home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DBDFFC] bg-gradient-to-br from-white via-[#F3F1FF] to-[#E4FBFC] text-[#555FE0] shadow-[0_10px_24px_-12px_rgba(81,91,205,.48)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_28px_-12px_rgba(81,91,205,.52)] motion-reduce:transition-none">
+          <span className="cnx-header-brand-mark flex h-9 w-9 items-center justify-center rounded-xl border border-[#DBDFFC] bg-gradient-to-br from-white via-[#F3F1FF] to-[#E4FBFC] text-[#555FE0] shadow-[0_10px_24px_-12px_rgba(81,91,205,.48)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_16px_28px_-12px_rgba(81,91,205,.52)] motion-reduce:transition-none">
             <Network className="h-4.5 w-4.5" aria-hidden="true" />
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
@@ -138,7 +176,7 @@ function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Primary">
           {primaryNavigation.map((item) =>
             item.to.includes('#') ? (
               <Link
@@ -152,7 +190,7 @@ function SiteHeader() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={navLinkClassName}
+                className={({ isActive }) => `cnx-nav-link ${navLinkClassName({ isActive })}`}
                 end={item.to === '/'}
               >
                 {item.label}
@@ -161,13 +199,13 @@ function SiteHeader() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          {accountActions()}
+        <div className="hidden items-center gap-2 xl:flex">
+          {desktopAccountActions()}
         </div>
 
         <button
           type="button"
-          className="inline-flex items-center justify-center rounded-lg border border-[#E5EAF2] bg-white p-2 text-[#172033] shadow-sm shadow-[#172033]/5 transition hover:border-[#D7DEEA] hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none lg:hidden"
+          className="inline-flex items-center justify-center rounded-lg border border-[#E5EAF2] bg-white p-2 text-[#172033] shadow-sm shadow-[#172033]/5 transition hover:border-[#D7DEEA] hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none xl:hidden"
           aria-expanded={isMenuOpen}
           aria-controls="mobile-navigation"
           aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -180,7 +218,7 @@ function SiteHeader() {
       {isMenuOpen ? (
         <nav
           id="mobile-navigation"
-          className="border-t border-[#E5EAF2] bg-white/95 px-4 py-4 shadow-sm lg:hidden"
+          className="border-t border-[#E5EAF2] bg-white/95 px-4 py-4 shadow-sm xl:hidden"
           aria-label="Mobile primary"
         >
           <div className="mx-auto flex max-w-7xl flex-col gap-1">

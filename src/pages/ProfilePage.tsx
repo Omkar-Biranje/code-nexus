@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { AlertCircle, ArrowRight, CheckCircle2, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown, CircleHelp, GraduationCap, MessageCircle, Plus, Save, ShieldCheck, Sparkles, Trash2, UserRound } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables, TablesInsert } from '../types/database'
+import { getProfileCompletionItems, getProfileCompletionPercentage } from '../lib/profileCompleteness'
 
 type StudentProfile = Tables<'student_profiles'>
 type StudentSkill = Tables<'student_skills'>
@@ -34,6 +35,7 @@ function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [showCompletionChecklist, setShowCompletionChecklist] = useState(false)
 
   const loadProfile = useCallback(async () => {
     if (!supabase) {
@@ -169,21 +171,23 @@ function ProfilePage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void loadProfile() }, [loadProfile])
 
-  const completeness = useMemo(() => {
-    if (!profile) return 0
-    const fields = [
-      Boolean(profile.display_name),
-      Boolean(profile.college),
-      Boolean(profile.branch),
-      Boolean(profile.semester),
-      Boolean(profile.bio?.trim()),
-      skills.length > 0,
-      splitList(interestsInput).length > 0,
-      splitList(preferredRolesInput).length > 0,
-      splitList(availabilityInput).length > 0,
-    ]
-    return Math.round((fields.filter(Boolean).length / fields.length) * 100)
-  }, [profile, skills.length, interestsInput, preferredRolesInput, availabilityInput])
+  const profileCompletionItems = useMemo(() => getProfileCompletionItems({
+    displayName: profile?.display_name,
+    college: profile?.college,
+    branch: profile?.branch,
+    semester: profile?.semester,
+    bio: profile?.bio,
+    skillCount: skills.length,
+    interestCount: splitList(interestsInput).length,
+    preferredRoleCount: splitList(preferredRolesInput).length,
+    availabilityCount: splitList(availabilityInput).length,
+    githubUrl: profile?.github_url,
+    linkedInUrl: profile?.linkedin_url,
+  }), [profile, skills.length, interestsInput, preferredRolesInput, availabilityInput])
+  const completeness = useMemo(
+    () => getProfileCompletionPercentage(profileCompletionItems),
+    [profileCompletionItems],
+  )
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -388,6 +392,30 @@ function ProfilePage() {
             <div className="mt-7 flex items-end justify-between"><span className="text-sm text-white/70">Profile completeness</span><strong className="text-2xl">{completeness}%</strong></div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#AFC0FF] transition-all" style={{ width: `${completeness}%` }} /></div>
             <p className="mt-5 text-xs leading-5 text-white/60">A more complete profile gives the matching engine better evidence. Completeness is not a match score.</p>
+            <button
+              type="button"
+              onClick={() => setShowCompletionChecklist((visible) => !visible)}
+              aria-expanded={showCompletionChecklist}
+              aria-controls="profile-completion-checklist"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {showCompletionChecklist ? 'Hide completion checklist' : 'What counts toward completion?'}
+              <ChevronDown className={`h-4 w-4 transition-transform ${showCompletionChecklist ? 'rotate-180' : ''}`} />
+            </button>
+            {showCompletionChecklist ? (
+              <ul id="profile-completion-checklist" className="mt-3 space-y-2 rounded-2xl border border-white/15 bg-white/5 p-3">
+                {profileCompletionItems.map((item) => (
+                  <li key={item.key} className="flex items-center gap-2 text-xs leading-5">
+                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${item.complete ? 'text-emerald-300' : 'text-white/35'}`} />
+                    <span className={item.complete ? 'text-white/85' : 'text-white/65'}>{item.label}</span>
+                    <span className="ml-auto text-[10px] text-white/45">{item.complete ? 'Done' : 'To do'}</span>
+                  </li>
+                ))}
+                <li className="border-t border-white/10 pt-2 text-[11px] leading-5 text-white/60">
+                  GitHub and LinkedIn links are optional and never affect this percentage.
+                </li>
+              </ul>
+            ) : null}
           </div>
           <div className="cnx-card-3d rounded-3xl border border-[#E5EAF2] bg-white p-6">
             <div className="flex items-center gap-2 font-semibold text-[#172033]"><Sparkles className="h-4 w-4 text-[#4263EB]" /> Why complete this?</div>
@@ -416,12 +444,24 @@ function ProfilePage() {
               <Field label="Experience level"><select value={profile.experience_level} onChange={e => updateProfile('experience_level', e.target.value)} className={inputClass}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></Field>
               <Field label="Country"><input maxLength={80} value={profile.country ?? ''} onChange={e => updateProfile('country', e.target.value)} placeholder="India" className={inputClass} /></Field>
               <Field label="Timezone"><input maxLength={80} value={profile.timezone ?? ''} onChange={e => updateProfile('timezone', e.target.value)} placeholder="Asia/Kolkata" className={inputClass} /></Field>
-              <Field label="GitHub URL"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
-              <Field label="LinkedIn URL"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="https://linkedin.com/in/..." className={inputClass} /></Field>
+              <div>
+                <Field label="GitHub URL (optional)"><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#8995A9]">GH</span><input type="url" value={profile.github_url ?? ''} onChange={e => updateProfile('github_url', e.target.value)} placeholder="https://github.com/..." className={`${inputClass} pl-9`} /></div></Field>
+                <p className="mt-1.5 text-xs leading-5 text-[#8995A9]">Optional. Adding a GitHub link is your choice and does not affect profile completion.</p>
+              </div>
+              <div>
+                <Field label="LinkedIn URL (optional)"><input type="url" value={profile.linkedin_url ?? ''} onChange={e => updateProfile('linkedin_url', e.target.value)} placeholder="Skip this if you don't have LinkedIn yet" className={inputClass} /></Field>
+                <p className="mt-1.5 text-xs leading-5 text-[#8995A9]">Completely optional. You do not need a LinkedIn account to use Code Nexus or find teammates.</p>
+              </div>
               <div className="sm:col-span-2"><Field label="Short bio"><textarea maxLength={800} rows={3} value={profile.bio ?? ''} onChange={e => updateProfile('bio', e.target.value)} placeholder="What are you learning or hoping to build?" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Interests (comma separated)"><input value={interestsInput} onChange={e => setInterestsInput(e.target.value)} placeholder="AI, web development, healthcare" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Preferred team roles (comma separated)"><input value={preferredRolesInput} onChange={e => setPreferredRolesInput(e.target.value)} placeholder="Frontend, UI/UX, research, presenter" className={inputClass} /></Field></div>
-              <div className="sm:col-span-2"><Field label="Availability (days or time windows)"><input value={availabilityInput} onChange={e => setAvailabilityInput(e.target.value)} placeholder="Weekends, evenings, weekdays after 6 PM" className={inputClass} /></Field><p className="mt-1 text-xs text-[#8995A9]">Only the availability tags you enter are used in matching. Leave blank when you're unsure.</p></div>
+              <div className="sm:col-span-2">
+                <TagPicker label="What are you interested in?" value={splitList(interestsInput)} onChange={values => setInterestsInput(values.join(', '))} suggestions={['AI / Machine Learning','Web Development','App Development','Cybersecurity','Robotics','FinTech','Healthcare','Sustainability','Education','Gaming','IoT','Open Source']} placeholder="Add another interest" help="Pick a few topics you enjoy. You can choose more than one or add your own." />
+              </div>
+              <div className="sm:col-span-2">
+                <TagPicker label="What would you like to do in a team?" value={splitList(preferredRolesInput)} onChange={values => setPreferredRolesInput(values.join(', '))} suggestions={['Frontend Developer','Backend Developer','Full-stack Developer','UI / UX Design','AI / ML','Research','Hardware / IoT','Testing','Product Ideas','Pitch / Presentation']} placeholder="Add a role you like" help="Choose roles you want to try—not only roles you already know." />
+              </div>
+              <div className="sm:col-span-2">
+                <TagPicker label="When are you usually available?" value={splitList(availabilityInput)} onChange={values => setAvailabilityInput(values.join(', '))} suggestions={['Weekday evenings','Weekends','Mornings','After college','College breaks','Flexible schedule']} placeholder="Add your own time window" help="Only the availability tags you choose are used in matching. Leave this empty when you are unsure." />
+              </div>
             </div>
             <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#DCE3EF] bg-[#F8FAFD] p-4"><input type="checkbox" checked={profile.discoverable} onChange={e => updateProfile('discoverable', e.target.checked)} className="mt-1 h-4 w-4 accent-[#4263EB]" /><span><span className="block text-sm font-semibold text-[#172033]">Allow other students to discover my profile</span><span className="mt-1 block text-xs leading-5 text-[#65738B]">Off by default. When enabled, your profile and skill details can appear in teammate matching. You can turn this off at any time.</span></span></label>
             <div className="mt-6 flex justify-end"><button disabled={saving} type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#3556d8] disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save profile'}</button></div>
@@ -432,10 +472,20 @@ function ProfilePage() {
             <div className="mt-5 space-y-3">
               {skills.length ? skills.map(skill => <div key={skill.id} className="cnx-card-3d flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5EAF2] p-4"><div><p className="font-semibold text-[#172033]">{skill.skill_name}</p><p className="mt-1 text-xs text-[#65738B]">Proficiency {skill.proficiency}/5{skill.evidence_note ? ` • ${skill.evidence_note}` : ' • Self-reported'}</p></div><button disabled={saving} aria-label={`Remove ${skill.skill_name}`} onClick={() => void removeSkill(skill.id)} className="rounded-lg p-2 text-[#8995A9] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button></div>) : <div className="rounded-2xl border border-dashed border-[#DCE3EF] p-5 text-sm text-[#65738B]">No skills added yet. Add your current skills—even beginner-level ones count.</div>}
             </div>
-            <form onSubmit={addSkill} className="mt-5 grid gap-3 rounded-2xl bg-[#F7F9FC] p-4 sm:grid-cols-[1fr_140px]">
+            <div className="mt-5 rounded-2xl border border-[#E8EDF6] bg-[#F8FAFD] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#718096]">Quick add examples</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {['C programming','HTML / CSS','Python','Java','JavaScript','Figma','Git / GitHub','Arduino'].map(name => <button key={name} type="button" onClick={() => setDraft(current => ({ ...current, skill_name: name }))} className="cnx-skill-suggestion">{name}</button>)}
+              </div>
+            </div>
+            <form onSubmit={addSkill} className="mt-3 grid gap-3 rounded-2xl bg-[#F7F9FC] p-4">
               <Field label="Skill name"><input required maxLength={80} value={draft.skill_name} onChange={e => setDraft(current => ({ ...current, skill_name: e.target.value }))} placeholder="e.g. C programming" className={inputClass} /></Field>
-              <Field label="Proficiency"><select value={draft.proficiency} onChange={e => setDraft(current => ({ ...current, proficiency: Number(e.target.value) }))} className={inputClass}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n} / 5</option>)}</select></Field>
-              <div className="sm:col-span-2"><Field label="Evidence (optional)"><input maxLength={300} value={draft.evidence_note} onChange={e => setDraft(current => ({ ...current, evidence_note: e.target.value }))} placeholder="Coursework, personal project, competition…" className={inputClass} /></Field></div>
+              <div className="rounded-xl border border-[#E4EAF3] bg-white p-3">
+                <div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-[#172033]">How confident are you?</span><strong className="text-sm tabular-nums text-[#4059C8]">{draft.proficiency}/5</strong></div>
+                <input aria-label="Skill proficiency from learning to confident" type="range" min="1" max="5" step="1" value={draft.proficiency} onChange={e => setDraft(current => ({ ...current, proficiency: Number(e.target.value) }))} className="cnx-proficiency-slider mt-3 w-full" />
+                <div className="flex justify-between text-[11px] text-[#8995A9]"><span>Just learning</span><span>Confident</span></div>
+              </div>
+              <div><Field label="Evidence (optional)"><input maxLength={300} value={draft.evidence_note} onChange={e => setDraft(current => ({ ...current, evidence_note: e.target.value }))} placeholder="Coursework, a small project, a class assignment…" className={inputClass} /></Field></div>
               <div className="sm:col-span-2 flex justify-end"><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-[#CAD4E4] bg-white px-4 py-2.5 text-sm font-semibold text-[#172033] hover:border-[#4263EB] disabled:opacity-50"><Plus className="h-4 w-4" /> Add skill</button></div>
             </form>
             <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0" /> Skill levels are self-reported, not independently assessed. Add evidence to help teammates understand your experience.</p>
@@ -486,6 +536,49 @@ function ProfilePage() {
 }
 
 const inputClass = 'w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10'
+
+function TagPicker({ label, value, onChange, suggestions, placeholder, help }: {
+  label: string
+  value: string[]
+  onChange: (next: string[]) => void
+  suggestions: string[]
+  placeholder: string
+  help: string
+}) {
+  const [customValue, setCustomValue] = useState('')
+  function addTag(raw: string) {
+    const candidates = raw.split(',').map(item => item.trim().replace(/\s+/g, ' ')).filter(Boolean)
+    if (!candidates.length) return
+    const next = [...value]
+    for (const candidate of candidates) {
+      if (next.length >= 20) break
+      if (!next.some(item => item.toLocaleLowerCase() === candidate.toLocaleLowerCase())) next.push(candidate)
+    }
+    onChange(next)
+    setCustomValue('')
+  }
+  function toggleSuggestion(tag: string) {
+    const exists = value.some(item => item.toLocaleLowerCase() === tag.toLocaleLowerCase())
+    onChange(exists ? value.filter(item => item.toLocaleLowerCase() !== tag.toLocaleLowerCase()) : [...value, tag].slice(0, 20))
+  }
+  return (
+    <div className="cnx-tag-picker">
+      <div className="mb-2 flex items-center justify-between gap-3"><span className="text-sm font-semibold text-[#172033]">{label}</span><span className="text-[11px] text-[#8A96A9]">{value.length}/20 selected</span></div>
+      {value.length ? <div className="mb-3 flex flex-wrap gap-2">{value.map(tag => <button key={tag} type="button" onClick={() => onChange(value.filter(item => item !== tag))} className="cnx-selected-tag" aria-label={'Remove ' + tag}>{tag}<span aria-hidden="true">×</span></button>)}</div> : <p className="mb-3 text-xs text-[#8995A9]">Nothing selected yet. Choose suggestions below or add your own.</p>}
+      <div className="flex flex-wrap gap-2">
+        {suggestions.map(tag => {
+          const selected = value.some(item => item.toLocaleLowerCase() === tag.toLocaleLowerCase())
+          return <button key={tag} type="button" aria-pressed={selected} onClick={() => toggleSuggestion(tag)} className={selected ? 'cnx-tag-option is-selected' : 'cnx-tag-option'}>{selected ? '✓ ' : '+ '}{tag}</button>
+        })}
+      </div>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input value={customValue} onChange={event => setCustomValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTag(customValue) } }} placeholder={placeholder} className={inputClass} />
+        <button type="button" disabled={!customValue.trim() || value.length >= 20} onClick={() => addTag(customValue)} className="cnx-add-tag-button">Add</button>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-[#8995A9]">{help}</p>
+    </div>
+  )
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block min-w-0"><span className="mb-2 block text-sm font-semibold text-[#172033]">{label}</span>{children}</label>

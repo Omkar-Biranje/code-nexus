@@ -3,7 +3,6 @@ import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, Map
 import type { HackathonRecord } from '../../types/hackathon'
 import {
   displayList,
-  displayText,
   formatDate,
   formatDateTime,
   formatMode,
@@ -18,7 +17,8 @@ interface HackathonListCardProps {
 }
 
 function HackathonListCard({ hackathon }: HackathonListCardProps) {
-  const registrationState = getRegistrationStateLabel(hackathon.registration_deadline)
+  const rawRegistrationState = getRegistrationStateLabel(hackathon.registration_deadline)
+  const registrationState = rawRegistrationState.startsWith('Registration deadline') ? 'See event page' : rawRegistrationState
   const registrationClosed = isRegistrationClosedForDisplay(hackathon.registration_deadline)
   const detailPath = `/hackathons/${encodeURIComponent(hackathon.slug ?? hackathon.id)}`
   const eventInfoLink = isSafeExternalHttpUrl(hackathon.official_event_url)
@@ -31,10 +31,18 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
   const eventAndRegistrationSame = Boolean(eventInfoLink && registrationLink && eventInfoLink === registrationLink)
   const registrationLinkLabel = eventAndRegistrationSame ? 'Event page / registration' : 'Register'
   const locationText = [hackathon.location, hackathon.country].filter(Boolean).join(', ')
+  const modeText = hackathon.mode && hackathon.mode !== 'unknown' ? formatMode(hackathon.mode) : ''
+  const eventDateText = hackathon.event_start_at && hackathon.event_end_at
+    ? formatDate(hackathon.event_start_at) + ' – ' + formatDate(hackathon.event_end_at)
+    : hackathon.event_start_at
+      ? 'Starts ' + formatDate(hackathon.event_start_at)
+      : hackathon.event_end_at
+        ? 'Ends ' + formatDate(hackathon.event_end_at)
+        : ''
   const themeSkillValues = [...(hackathon.themes ?? []), ...(hackathon.skills ?? [])].filter(Boolean).slice(0, 6)
 
   return (
-    <article className="cnx-glass-card cnx-card-3d flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
+    <article className="cnx-event-card cnx-glass-card cnx-card-3d flex h-full flex-col rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 transition duration-200 hover:-translate-y-0.5 hover:border-[#4263EB]/25 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
@@ -56,22 +64,20 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
               {hackathon.title}
             </Link>
           </h3>
-          <p className="mt-1 text-sm text-[#65738B]">{displayText(hackathon.organizer_name)}</p>
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#65738B]">
-            {hackathon.description?.trim() || 'The organiser has not provided a detailed event description yet.'}
-          </p>
+          {hackathon.organizer_name?.trim() ? <p className="mt-1 text-sm text-[#65738B]">{hackathon.organizer_name}</p> : null}
+          {hackathon.description?.trim() ? (
+            <p className="mt-3 line-clamp-3 text-sm leading-6 text-[#65738B]">{hackathon.description}</p>
+          ) : null}
         </div>
       </div>
 
       <dl className="mt-5 grid flex-1 gap-3 text-sm">
-        {hackathon.mode || locationText ? (
+        {modeText || locationText ? (
           <div className="flex gap-3">
             <Globe2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
             <div>
               <dt className="font-medium text-[#172033]">Mode / location</dt>
-              <dd className="text-[#65738B]">
-                {[hackathon.mode ? formatMode(hackathon.mode) : null, locationText].filter(Boolean).join(' · ')}
-              </dd>
+              <dd className="text-[#65738B]">{[modeText, locationText].filter(Boolean).join(' · ')}</dd>
             </div>
           </div>
         ) : null}
@@ -84,25 +90,21 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             </div>
           </div>
         ) : null}
-        {hackathon.event_start_at || hackathon.event_end_at ? (
+        {eventDateText ? (
           <div className="flex gap-3">
             <Clock3 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
             <div>
               <dt className="font-medium text-[#172033]">Event dates</dt>
-              <dd className="text-[#65738B]">
-                {hackathon.event_start_at ? formatDate(hackathon.event_start_at) : 'Start date not provided'}
-                {' – '}
-                {hackathon.event_end_at ? formatDate(hackathon.event_end_at) : 'End date not provided'}
-              </dd>
+              <dd className="text-[#65738B]">{eventDateText}</dd>
             </div>
           </div>
         ) : null}
-        {hackathon.source_name ? (
+        {hackathon.source_name?.trim() ? (
           <div className="flex gap-3">
             <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
             <div>
               <dt className="font-medium text-[#172033]">Source</dt>
-              <dd className="text-[#65738B]">{displayText(hackathon.source_name)}</dd>
+              <dd className="text-[#65738B]">{hackathon.source_name}</dd>
             </div>
           </div>
         ) : null}
@@ -140,9 +142,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">(opens in a new tab)</span>
           </a>
-        ) : (
-          <span className="text-sm text-[#65738B]">Registration link: Not specified</span>
-        )}
+        ) : null}
         {eventInfoLink && !eventAndRegistrationSame ? (
           <a href={eventInfoLink} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#65738B] hover:text-[#172033]">
             Event information
