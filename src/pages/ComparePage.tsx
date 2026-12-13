@@ -286,7 +286,7 @@ function ComparePage() {
           <details className="cnx-compare-method mt-6">
             <summary>How the profile compatibility estimate is calculated</summary>
             <div className="cnx-compare-method-grid">
-              <div><strong>45%</strong><span>Skills and technologies</span></div>
+              <div><strong>45%</strong><span>Skills and self-reported proficiency</span></div>
               <div><strong>25%</strong><span>Profile interests vs event themes</span></div>
               <div><strong>20%</strong><span>Structured branch and study-year eligibility</span></div>
               <div><strong>10%</strong><span>Participation format and location</span></div>
@@ -295,7 +295,7 @@ function ComparePage() {
           </details>
 
           <section className="mt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate, not a guarantee of acceptance or winning.</p></div><label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]"><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" /> Show differences only</label></div>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate using self-reported skill levels, not a guarantee of acceptance or winning.</p></div><label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]"><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" /> Show differences only</label></div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {comparisons.map((item, index) => <CompatibilityCard key={item.record.id} item={item} index={index} best={recommended?.record.id === item.record.id} />)}
             </div>

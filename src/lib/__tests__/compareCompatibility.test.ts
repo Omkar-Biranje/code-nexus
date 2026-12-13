@@ -68,11 +68,25 @@ const event = (overrides: Partial<HackathonRecord> = {}): HackathonRecord => ({
 describe('profile-aware hackathon comparison', () => {
   it('combines profile skill, interest, eligibility and mode signals', () => {
     const result = calculateHackathonCompatibility(event(), profile, Date.parse('2026-12-13T00:00:00Z'))
-    expect(result.score).toBe(73)
+    expect(result.score).toBe(58)
     expect(result.status).toBe('eligible')
     expect(result.sharedSkills).toEqual(['Python', 'React'])
     expect(result.sharedInterests).toEqual(['AI/ML'])
     expect(isRecommendedCandidate(result)).toBe(true)
+  })
+
+  it('uses self-reported proficiency as well as skill overlap', () => {
+    const beginner = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [{ skill_name: 'Python', proficiency: 1 }, { skill_name: 'React', proficiency: 1 }] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    const confident = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [{ skill_name: 'Python', proficiency: 5 }, { skill_name: 'React', proficiency: 5 }] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    expect(confident.score).toBeGreaterThan(beginner.score ?? -1)
   })
 
   it('does not include unknown signals in the weighted score', () => {

@@ -74,7 +74,12 @@ export function calculateHackathonCompatibility(
   const sharedSkills = eventSkills.filter(skill => profileSkillMap.has(normalizeMatchTerm(skill)))
   const missingSkills = eventSkills.filter(skill => !profileSkillMap.has(normalizeMatchTerm(skill)))
   const skillScore = eventSkills.length > 0 && profileSkillMap.size > 0
-    ? Math.round(sharedSkills.length / eventSkills.length * 100)
+    ? Math.round(eventSkills.reduce((total, skill) => {
+        const proficiency = profileSkillMap.get(normalizeMatchTerm(skill))
+        if (proficiency === undefined) return total
+        const selfReportedLevel = Math.max(1, Math.min(5, proficiency))
+        return total + selfReportedLevel / 5
+      }, 0) / eventSkills.length * 100)
     : null
 
   const eventInterests = uniqueTerms([...(record.themes ?? [])])
@@ -131,7 +136,7 @@ export function calculateHackathonCompatibility(
       explanation: skillScore === null
         ? 'Add skills to your profile and check whether this listing includes skill tags.'
         : sharedSkills.length
-          ? 'You already list ' + sharedSkills.slice(0, 5).join(', ') + (sharedSkills.length > 5 ? ' and more.' : '.')
+          ? 'Your listed skills and self-reported proficiency levels contribute to this estimate: ' + sharedSkills.slice(0, 5).join(', ') + (sharedSkills.length > 5 ? ' and more.' : '.')
           : 'No overlap is confirmed between your listed skills and the event tags.' },
     { key: 'interests', label: 'Interests and themes', weight: 25, score: interestScore,
       explanation: interestScore === null
