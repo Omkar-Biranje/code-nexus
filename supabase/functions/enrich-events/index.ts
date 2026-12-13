@@ -823,7 +823,10 @@ function scoreEventFacts(facts: EventFacts): number {
 }
 
 function choosePageUrls(row: HackathonRow): string[] {
-  const sourceCandidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  const organizerHomepage = typeof row.organizer_website_url === 'string' && isTrustedOrganizerWebsite(row.organizer_website_url)
+    ? row.organizer_website_url
+    : null
+  const sourceCandidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url, organizerHomepage]
   const candidates: string[] = []
   for (const value of sourceCandidates) {
     if (typeof value !== 'string' || !value.trim()) continue

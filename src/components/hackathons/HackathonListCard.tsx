@@ -3,7 +3,6 @@ import { ArrowUpRight, Calendar, CheckCircle2, Clock3, ExternalLink, Globe2, Map
 import type { HackathonRecord } from '../../types/hackathon'
 import {
   displayList,
-  displayText,
   formatDate,
   formatDateTime,
   formatMode,
