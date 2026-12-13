@@ -62,6 +62,8 @@ Use a separate Gmail account just for Code Nexus test messages if possible.
 
 If Google does not offer an App Password for the account, use Option A or another SMTP provider instead. Do not disable 2-Step Verification to work around this.
 
+After enabling custom SMTP in the Supabase Dashboard, the default Auth email rate limit is set to 30 messages per hour. This is normally enough for a small tester pilot; adjust it under Authentication → Rate Limits only when you have a real need and have configured your sender to handle the volume. The built-in sender is currently limited to 2 messages per hour and is not intended for external users. <https://supabase.com/docs/guides/auth/auth-smtp>
+
 ## Set the staging Site URL and callback allowlist
 
 Open:
