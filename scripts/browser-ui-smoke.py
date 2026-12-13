@@ -39,6 +39,8 @@ def main() -> None:
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
         expect(desktop.get_by_role("heading", name="Your Next Hackathon Journey Starts Here.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
+        expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
+        expect(desktop.get_by_role("heading", name="One connected journey")).to_be_visible()
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
         print("PASS: home page rendered in Chromium")
 
