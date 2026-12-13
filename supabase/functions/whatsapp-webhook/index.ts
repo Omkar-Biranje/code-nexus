@@ -352,7 +352,7 @@ async function getDeadlinesSummary(admin: SupabaseClient, userId: string): Promi
 
 async function getHackathonListSummary(admin: SupabaseClient, keyword?: string): Promise<string> {
   let query = admin.from('hackathons')
-    .select('title,registration_deadline,event_start_at,event_end_at,registration_url,official_url,mode')
+    .select('title,registration_deadline,event_start_at,event_end_at,registration_url,official_url,mode,is_cancelled')
     .eq('publication_status', 'published')
 
   if (keyword) {
@@ -368,7 +368,7 @@ async function getHackathonListSummary(admin: SupabaseClient, keyword?: string):
   const now = Date.now()
   const events = (data ?? []).filter((event) => {
     const closingDate = event.event_end_at ?? event.registration_deadline ?? event.event_start_at
-    return !closingDate || new Date(closingDate).getTime() >= now
+    return event.is_cancelled !== true && (!closingDate || new Date(closingDate).getTime() >= now)
   }).slice(0, 4)
 
   if (!events.length) {
