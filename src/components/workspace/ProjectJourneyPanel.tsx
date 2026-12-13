@@ -24,6 +24,7 @@ interface ProjectJourneyPanelProps {
   completedTaskCount: number
   onOpenSettings?: () => void
   canInviteTeammates: boolean
+  onCreateTask?: () => void
 }
 
 const stateLabel: Record<StageState, string> = {
@@ -50,6 +51,7 @@ function ProjectJourneyPanel({
   completedTaskCount,
   onOpenSettings,
   canInviteTeammates,
+  onCreateTask,
 }: ProjectJourneyPanelProps) {
   const teamReady = memberCount >= Math.min(2, Math.max(1, memberCapacity))
   const stages: Stage[] = [
@@ -92,8 +94,9 @@ function ProjectJourneyPanel({
         : 'Create the first task to turn the project plan into clear work.',
       state: taskCount === 0 ? 'next' : completedTaskCount === taskCount ? 'ready' : 'active',
       icon: ListChecks,
-      href: '#task-board',
+      href: taskCount ? '#task-board' : undefined,
       action: taskCount ? 'Open task board' : 'Create first task',
+      onClick: taskCount ? undefined : onCreateTask,
     },
   ]
 
