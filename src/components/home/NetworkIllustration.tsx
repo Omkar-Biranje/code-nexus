@@ -10,7 +10,7 @@ const stages = [
 
 function NetworkIllustration() {
   return (
-    <div className="cnx-hero-visual" role="img" aria-label="Illustrative Code Nexus workflow from hackathon discovery to team matching, project planning, building and submission">
+    <div className="cnx-hero-visual" role="group" aria-label="Illustrative Code Nexus workflow from hackathon discovery to team matching, project planning, building and submission">
       <div className="cnx-visual-halo cnx-visual-halo-one" aria-hidden="true" />
       <div className="cnx-visual-halo cnx-visual-halo-two" aria-hidden="true" />
       <div className="cnx-visual-window">

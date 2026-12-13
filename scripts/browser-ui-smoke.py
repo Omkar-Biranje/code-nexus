@@ -37,7 +37,7 @@ def main() -> None:
 
         response = desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
-        expect(desktop.get_by_role("heading", name="Your Next Hackathon Journey Starts Here.")).to_be_visible()
+        expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
         expect(desktop.get_by_role("heading", name="One connected journey")).to_be_visible()
@@ -100,8 +100,17 @@ def main() -> None:
         mobile_nav.get_by_role("link", name="Explore", exact=True).click()
         expect(mobile).to_have_url(re.compile(r"/explore$"))
         expect(mobile.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
+        filter_toggle = mobile.get_by_role("button", name=re.compile("Filters"))
+        expect(filter_toggle).to_be_visible()
+        expect(filter_toggle).to_have_attribute("aria-expanded", "false")
+        expect(mobile.locator("#explore-filters")).to_be_hidden()
+        filter_toggle.click()
+        expect(filter_toggle).to_have_attribute("aria-expanded", "true")
+        expect(mobile.locator("#explore-filters")).to_be_visible()
         assert_no_horizontal_overflow(mobile, 390)
         mobile.screenshot(path=str(ARTIFACTS / "explore-mobile.png"), full_page=True)
+        filter_toggle.click()
+        expect(mobile.locator("#explore-filters")).to_be_hidden()
         print("PASS: mobile menu, route navigation and viewport overflow check")
 
         if page_errors:
