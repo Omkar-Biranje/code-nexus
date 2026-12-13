@@ -1,5 +1,7 @@
 # Code Nexus release readiness — 9 December 2026
 
+> **Historical snapshot — superseded on 13 December 2026.** Do not use the preview URLs, staging counts, or remaining-work list below as current status. The latest status is maintained in [EXTERNAL_USER_TESTING_2026-12-13.md](./EXTERNAL_USER_TESTING_2026-12-13.md) and [PRODUCT_COMPLETION_TRACKER.md](./PRODUCT_COMPLETION_TRACKER.md).
+
 ## Live frontend smoke check
 
 Production URL: https://code-nexus-hackmind1.vercel.app
