@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'code-nexus:compare:v1'
-const MAX_COMPARE_ITEMS = 3
+const MAX_COMPARE_ITEMS = 4
 
 export function getCompareSelection(): string[] {
   try {
