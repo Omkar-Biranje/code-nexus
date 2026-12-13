@@ -291,7 +291,23 @@ function ProjectWorkspacePage(){
       </section>
     </div>
     <div className="mt-7 grid gap-4 sm:grid-cols-3">
-      <Stat label="Task completion" value={`${progress}%`} detail={`${tasks.filter(t=>t.status==='done').length} of ${tasks.length} complete`}/>
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5EAF2] bg-white p-5">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#8995A9]">Task completion</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-[#172033]">{progress}%</p>
+          <p className="mt-1 text-xs text-[#65738B]">{tasks.filter(t=>t.status==='done').length} of {tasks.length} complete</p>
+        </div>
+        <div
+          role="img"
+          aria-label={`Task completion: ${progress} percent`}
+          className="grid h-20 w-20 flex-none place-items-center rounded-full"
+          style={{ background: `conic-gradient(#4263EB ${progress}%, #E9EEF6 0)` }}
+        >
+          <div className="grid h-[4.25rem] w-[4.25rem] place-items-center rounded-full bg-white">
+            <span className="text-sm font-bold tabular-nums text-[#365DE8]">{progress}%</span>
+          </div>
+        </div>
+      </div>
       <Stat label="Team members" value={String(members.length)} detail={`${team.max_members} maximum seats`}/>
       <Stat label="Overdue tasks" value={String(overdue)} detail="Open tasks past their due date"/>
     </div>

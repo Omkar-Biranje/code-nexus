@@ -402,6 +402,31 @@ function TeamFinderPage() {
                     {result.factors.roleFit !== null ? <span className="rounded-lg bg-white px-2 py-1 text-[10px] font-semibold text-[#53617A]">Roles {Math.round(result.factors.roleFit * 100)}%</span> : null}
                     <span className="rounded-lg bg-white px-2 py-1 text-[10px] font-medium text-[#8995A9]">{result.contributingFactors}/4 signals available</span>
                   </div>
+                  <details className="mt-3 rounded-xl border border-[#E3E9F1] bg-white">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-xs font-semibold text-[#344158]">
+                      <span>Why this match score?</span>
+                      <span className="font-medium text-[#8995A9]">{result.contributingFactors} of 4 signals</span>
+                    </summary>
+                    <div className="space-y-3 border-t border-[#EEF1F6] px-3 py-3">
+                      {([
+                        ['Technical skills', result.factors.skillFit],
+                        ['Shared interests', result.factors.interestFit],
+                        ['Availability', result.factors.availabilityFit],
+                        ['Preferred roles', result.factors.roleFit],
+                      ] as const).filter(([, value]) => value !== null).map(([label, value]) => (
+                        <div key={label}>
+                          <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                            <span className="font-medium text-[#53617A]">{label}</span>
+                            <span className="font-semibold tabular-nums text-[#344158]">{Math.round((value ?? 0) * 100)}%</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-[#E9EEF6]">
+                            <div className="h-full rounded-full bg-gradient-to-r from-[#4263EB] to-[#7466E8]" style={{ width: `${Math.max(0, Math.min(100, (value ?? 0) * 100))}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                      <p className="text-[11px] leading-5 text-[#8995A9]">Only information shared in the profile contributes to the score. Unknown signals are excluded rather than treated as a mismatch.</p>
+                    </div>
+                  </details>
                   <div className="mt-3 flex flex-wrap gap-2">{gaps.filter(g=>!g.covered).map(gap=><span key={gap.skillName} className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800">Development area: {gap.skillName}</span>)}{gaps.length===0?<span className="text-xs text-[#8995A9]">No skill requirements defined</span>:null}</div>
                   <div className="mt-3 space-y-1">{result.explanations.map(line=><p key={line} className="text-xs leading-5 text-[#65738B]">• {line}</p>)}</div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">

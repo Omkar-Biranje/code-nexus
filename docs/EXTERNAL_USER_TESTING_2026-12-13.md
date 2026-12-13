@@ -4,7 +4,7 @@ Last verified: 13 December 2026
 ## Shareable staging preview
 
 - Preview (stable branch alias): https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
-- Latest preview: `https://code-nexus-zcslgnnr5-hackmind1.vercel.app`, READY deployment `dpl_8L4qfaaWbyi1de3Rb81jjRJEY6bb`, commit `8a0ba3c6a21a9eeb7ec8d7cfee32d44a6e4ab745`. Stable branch alias below points to this deployment.
+- The stable branch alias above follows the latest successful deployment for `feature/hosted-event-registration-whatsapp`; check Vercel deployment history for the current commit before each test session.
 - Vercel project Preview SSO protection: **disabled**.
 - Vercel password protection: **disabled**.
 - Vercel trusted-IP restriction: **disabled**.
@@ -42,6 +42,11 @@ The application sends signup confirmation links to `/login?confirmed=1` and pass
 The built-in email sender is best-effort and rate-limited. The first confirmation and password-reset tests must use an inbox you control after custom SMTP is saved.
 
 After changing these settings, perform one real signup with an inbox the tester controls, confirm the message reaches that inbox, complete the redirect, sign in, request a password reset, and complete the recovery flow. Do not use guessed email addresses or share passwords in chat.
+
+
+### In-app email error guidance
+
+The signup and password-reset screens now distinguish Supabase's `email_address_not_authorized` restriction and hosted email rate-limit responses from ordinary credential errors. The UI explains that no email was delivered for the unauthorized-recipient case and directs the tester to the project owner. This is diagnostic UX only: it does not configure SMTP or bypass email confirmation.
 
 ### Password protection setting
 
