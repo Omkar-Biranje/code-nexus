@@ -7,11 +7,11 @@ Target session: 14 December 2026
 - Staging user testing: conditionally ready, after the manual tester checklist below.
 - Production release: blocked.
 - WhatsApp provider configuration: intentionally unchanged; real WhatsApp delivery is not enabled.
-- PR #21 is stacked on PR #20. Merge PR #21 into `feature/hosted-event-registration-whatsapp` first, then integrate PR #20 into `main`. Do not merge PR #21 directly into `main`.
+- PR #21 was merged on 13 December 2026 into `feature/hosted-event-registration-whatsapp` (merge commit `c0d60453eda9db83ee5853716aa494062908d2d4`). PR #20 remains open against `main`; do not merge it until production Supabase and Vercel environment separation are complete.
 
 PR #21: https://github.com/Omkar-Biranje/code-nexus/pull/21
 PR #20: https://github.com/Omkar-Biranje/code-nexus/pull/20
-Staging preview: https://code-nexus-fgol0lrrc-hackmind1.vercel.app
+Staging preview for merged PR #21: https://code-nexus-j3rprdyey-hackmind1.vercel.app
 
 ## Automated validation inspected
 
@@ -38,7 +38,7 @@ Latest live recount after the four corrections:
 
 Missing dates, prizes or entry fees must remain unknown when the organiser has not published them. Do not manufacture midnight timestamps, prizes or eligibility rules to fill empty database columns.
 
-## Four staging records corrected from source pages
+## Five staging records corrected from source pages
 
 Manual source provenance was stored in `hackathon_enrichment.field_sources` using `manual_...` methods so later feed syncs can preserve the reviewed values.
 
@@ -71,6 +71,14 @@ Event listing: https://unstop.com/hackathons/codex-buildathon-2026-xerox-1839978
 - Registration cutoff retained as 1 December 2027, 12:00 AM IST.
 - Entry fee and event start/end timestamps remain unknown because the reviewed listing does not state them.
 
+### IDEATHON – FutureX
+Event listing: https://api.unstop.com/hackathons/ideathon-futurex-innovating-for-global-challenges-skill2career-1803074
+- Removed the incorrect ₹1 cash prize. The listing describes certificates and internship opportunities, not a published cash prize.
+- Added the event start of 19 December 2026, 12:30 PM IST.
+- Added the 18 December 2026, 12:29 PM IST abstract submission/payment cutoff to the event description and enrichment metadata; it is not the final submission deadline field.
+- Removed the assumed zero entry fee because the listing indicates a payment step but does not publish the amount.
+- The listing shows a second earlier registration timestamp in addition to the 16 December 2026, 12:00 AM IST cutoff retained in the database. Confirm the operative deadline on the live registration page. No end time is published.
+
 ## Ingestion pipeline health
 
 Latest live source-run query:
@@ -78,7 +86,7 @@ Latest live source-run query:
 - Hackalendar: 55 runs in 24 hours, all 55 succeeded. The latest run processed 3 records.
 - There were no discovered-event rows in `error` status at the time of the audit.
 
-The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these four manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields. At this audit point, the last successful Brabble run predates the four corrections; manual provenance is present, but post-correction replay has not yet been observed.
+The earlier Brabble failure cluster included single-record processing failures and one request timeout. Existing readiness notes identify the stale Zero-G Hacks registration-deadline regression and its fix. Keep the older failed run history for audit; do not count it as though it disappeared. After these five manual corrections, confirm one subsequent scheduled ingestion run still preserves the manual fields. At this audit point, the last successful Brabble run predates the four corrections; manual provenance is present, but post-correction replay has not yet been observed.
 
 ## Existing Compare and matching interaction
 
@@ -140,8 +148,8 @@ From PowerShell in the project directory:
 
 ```powershell
 git fetch origin
-git switch design/figma-inspired-ui-refinement
-git pull --ff-only origin design/figma-inspired-ui-refinement
+git switch feature/hosted-event-registration-whatsapp
+git pull --ff-only origin feature/hosted-event-registration-whatsapp
 npm ci
 npm run lint
 npm test
