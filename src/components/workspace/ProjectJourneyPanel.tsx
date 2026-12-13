@@ -23,6 +23,7 @@ interface ProjectJourneyPanelProps {
   taskCount: number
   completedTaskCount: number
   onOpenSettings?: () => void
+  canInviteTeammates: boolean
 }
 
 const stateLabel: Record<StageState, string> = {
@@ -48,6 +49,7 @@ function ProjectJourneyPanel({
   taskCount,
   completedTaskCount,
   onOpenSettings,
+  canInviteTeammates,
 }: ProjectJourneyPanelProps) {
   const teamReady = memberCount >= Math.min(2, Math.max(1, memberCapacity))
   const stages: Stage[] = [
@@ -68,8 +70,8 @@ function ProjectJourneyPanel({
         : `${memberCount} of ${memberCapacity} seats filled · invite a teammate to build together.`,
       state: teamReady ? 'ready' : 'active',
       icon: Users,
-      href: '/teams?tab=students',
-      action: 'Find teammates',
+      href: canInviteTeammates ? '/teams?tab=students' : '/teams',
+      action: canInviteTeammates ? 'Find teammates' : 'Explore teams',
     },
     {
       title: 'Skill map',
