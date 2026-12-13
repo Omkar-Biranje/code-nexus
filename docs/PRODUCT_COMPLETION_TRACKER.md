@@ -127,3 +127,44 @@ The reference UI is useful for interaction patterns: Dashboard, discovery, save/
 6. Run all release checks, obtain explicit release approval, deploy production and verify the public URL.
 
 External WhatsApp approval/credentials are a real integration dependency. If unavailable by the release date, ship the verified in-app notification capability and state WhatsApp as not yet connected; never simulate message delivery.
+
+
+## Verified external-testing readiness update — 13 December 2026
+
+This section supersedes the older deployment, migration-history and catalogue snapshots above.
+
+### Shareable preview and route checks
+- Vercel Preview SSO protection, password protection and trusted-IP restrictions are disabled at the project level.
+- Current shareable branch alias: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
+- The hosted-event URL builder now uses `window.location.origin`, so events created from a preview link back to that same deployment rather than a hard-coded production hostname.
+- HTTP 200 route smoke checks passed for Home, Explore, Signup, Login, Dashboard, Profile, Teams, Skill Gaps, Tasks, Notifications, Compare, Organizer, My Registrations, Project Guides, Admin, the QA event detail page and its registration page.
+- These are HTTP/SPA-shell checks only; they do not prove JavaScript hydration, real sign-in, email confirmation, interactive form completion, or mobile layout.
+
+### Staging test fixtures and end-to-end backend evidence
+- A staging-only organizer, `Code Nexus Preview QA`, and clearly labelled `Code Nexus Preview QA Event` have been created. It has capacity one and waitlisting enabled; it is explicitly a test fixture, not a real competition.
+- Hosted-event registration was tested transactionally with two confirmed staging identities: first registration, second waitlist, waitlist promotion after withdrawal, organizer acceptance and announcement publication all passed. The transaction was rolled back.
+- Team collaboration was tested transactionally with two confirmed staging identities: join request, leader approval, member activation, task assignment/update, comment creation and targeted notifications all passed. The transaction was rolled back.
+- No test passwords or real participant inboxes were created or handled by this automation.
+
+### Migration history reconciliation
+- The staging migration ledger now contains **51 entries**, matching the **51 checked-in repository migrations** by version and name.
+- Existing legacy version drift was reconciled as a metadata-only update; schema objects and user/catalogue rows were not replayed or dropped.
+- Historical staging-only migrations are represented by explanatory no-op SQL markers, preserving repeatable clean-database installs.
+- A new hardening migration `20261213100000_security_definer_search_path_hardening` was applied to staging. It sets an empty `search_path` for `can_manage_hackathon` and `request_organizer_profile`. Both still deny anon execution and retain authenticated execution for their scoped RPC usage.
+- Staging's 28 public application tables all have RLS enabled.
+
+### CI and security evidence
+- CI #662 passed on code/migration commit `be2163fc415a6f18cda6432e10ec103259488b1c`: application tests, audit, lint/build, Edge Function checks, fresh Supabase migrations/pgTAP, 25-user collaboration isolation and pinned-egress proxy security.
+- Documentation-only commits followed that validated code/migration commit.
+- Supabase Security Advisor still reports the broad authenticated SECURITY DEFINER warning for 18 callable functions (the two with broader search paths were corrected), 29 RLS init-plan performance findings, 6 multiple-permissive-policy findings and 5 informational RLS-without-policy findings on internal service-only tables.
+- Staging leaked-password protection remains disabled. Supabase documents this feature as a Pro-plan feature; owner must enable it in Auth password security if supported by the current subscription. Do not buy or upgrade a plan without explicit approval.
+
+### Remaining owner/browser gates before real external signups
+1. In Supabase Auth → URL Configuration, set the staging Site URL to the stable preview alias and allow:
+   - `https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/**`
+   - `https://code-nexus-*-hackmind1.vercel.app/**`
+2. Test signup, confirmation, login, logout, password reset and recovery in a real browser with inboxes controlled by the testers.
+3. Run the two-human browser walkthrough across profile, Explore, team creation/join, tasks/comments, notifications, hosted registration and waitlist; check desktop and mobile layouts.
+4. Keep WhatsApp explicitly marked as not connected until Meta setup, approved template, webhook and real opted-in delivery are verified.
+
+Production remains separate and untouched by this staging readiness work: production has schema but no Auth users or event catalogue rows, and its discovery sources remain disabled. Do not merge PR #20 or switch Vercel production environment variables as part of this staging user-test release.
