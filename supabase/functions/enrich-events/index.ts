@@ -32,7 +32,7 @@ import {
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
 import { hasRegistrationUrlGap, shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
-import { isManualFieldOverride, mergeFieldSourcesPreservingManual } from '../_shared/enrichmentProvenance.ts'
+import { mergeFieldSourcesPreservingManual, removeManuallySourcedPatchFields } from '../_shared/enrichmentProvenance.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
@@ -735,15 +735,7 @@ async function enrichOne(
 
     // A manual source marker is an explicit, field-level override. Keep those
     // values even when an event page later exposes a conflicting or stale value.
-    for (const field of Object.keys(patch)) {
-      if (isManualFieldOverride(prior?.field_sources, field)) delete patch[field]
-    }
-    if (isManualFieldOverride(prior?.field_sources, 'description')) {
-      delete patch.description_source
-    }
-    if (isManualFieldOverride(prior?.field_sources, 'registration_url')) {
-      delete patch.registration_url_verified_at
-    }
+    removeManuallySourcedPatchFields(patch, prior?.field_sources)
 
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
