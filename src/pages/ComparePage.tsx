@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { AlertTriangle, ArrowLeft, ArrowRight, Award, CheckCircle2, ExternalLink, GitCompareArrows, MapPin, Sparkles, Target, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Award, CheckCircle2, ExternalLink, GitCompareArrows, MapPin, Trash2 } from 'lucide-react'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
@@ -62,7 +62,7 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
         <p className="mt-1 text-xs text-[#7B8799]">{displayText(record.organizer_name)}</p>
       </div>
       <div className="cnx-compare-score-wrap">
-        <div className="cnx-compare-score-ring" style={{ '--score': (result.score ?? 0) * 3.6 } as React.CSSProperties}>
+        <div className="cnx-compare-score-ring" style={{ background: 'conic-gradient(#5669d7 ' + (result.score ?? 0) * 3.6 + 'deg, #e1e8f4 0deg)' }}>
           <span>{result.score === null ? '—' : result.score + '%'}</span>
           <small>fit</small>
         </div>
@@ -134,7 +134,8 @@ function ComparePage() {
         setState('empty')
         return
       }
-      const [eventResults, supabase] = [await Promise.all(ids.map(id => fetchPublishedHackathonById(id))), getSupabaseClient()]
+      const eventResults = await Promise.all(ids.map(id => fetchPublishedHackathonById(id)))
+      const supabase = getSupabaseClient()
       if (!active) return
       const failed = eventResults.find(result => result.status === 'error')
       if (failed?.status === 'error') {

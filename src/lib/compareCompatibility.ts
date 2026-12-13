@@ -96,7 +96,10 @@ export function calculateHackathonCompatibility(
     const normalizedRule = normalizeMatchTerm(rule)
     return normalizedRule === branch || normalizedRule.includes(branch) || branch.includes(normalizedRule)
   })
-  const yearPass = yearRules.length === 0 || yearRules.some(rule => yearNumber(rule) === year)
+  const yearPass = yearRules.length === 0 || yearRules.some(rule => {
+    const normalizedRule = normalizeMatchTerm(rule)
+    return ['all', 'all years', 'any year', 'any'].includes(normalizedRule) || yearNumber(rule) === year
+  })
   const hasStructuredEligibility = branchRules.length > 0 || yearRules.length > 0
   const eligibilityScore = !hasStructuredEligibility || !branchKnown || !yearKnown
     ? null
