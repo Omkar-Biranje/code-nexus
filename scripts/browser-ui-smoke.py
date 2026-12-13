@@ -100,7 +100,7 @@ def main() -> None:
         mobile_nav.get_by_role("link", name="Explore", exact=True).click()
         expect(mobile).to_have_url(re.compile(r"/explore$"))
         expect(mobile.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
-        filter_toggle = mobile.get_by_role("button", name=re.compile("Filters"))
+        filter_toggle = mobile.locator('button[aria-controls="explore-filters"]')
         expect(filter_toggle).to_be_visible()
         expect(filter_toggle).to_have_attribute("aria-expanded", "false")
         expect(mobile.locator("#explore-filters")).to_be_hidden()
