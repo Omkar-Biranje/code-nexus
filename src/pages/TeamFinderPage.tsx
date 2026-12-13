@@ -50,7 +50,10 @@ function TeamFinderPage() {
   const [students, setStudents] = useState<StudentCardData[]>([])
   const [invitations, setInvitations] = useState<InvitationCardData[]>([])
   const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>(() => searchParams.get('tab') === 'invitations' ? 'invitations' : 'teams')
+  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>(() => {
+    const requestedTab = searchParams.get('tab')
+    return requestedTab === 'students' || requestedTab === 'invitations' ? requestedTab : 'teams'
+  })
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
