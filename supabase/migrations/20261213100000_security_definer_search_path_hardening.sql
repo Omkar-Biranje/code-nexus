@@ -33,10 +33,10 @@ as $function$
 declare
   v_user_id uuid := auth.uid();
   v_profile_id uuid;
-  v_name text := pg_catalog.btrim(pg_catalog.coalesce(p_display_name, ''));
-  v_type text := pg_catalog.lower(pg_catalog.btrim(pg_catalog.coalesce(p_organizer_type, '')));
-  v_website text := pg_catalog.nullif(pg_catalog.btrim(pg_catalog.coalesce(p_website_url, '')), '');
-  v_description text := pg_catalog.nullif(pg_catalog.btrim(pg_catalog.coalesce(p_description, '')), '');
+  v_name text := pg_catalog.btrim(coalesce(p_display_name, ''));
+  v_type text := pg_catalog.lower(pg_catalog.btrim(coalesce(p_organizer_type, '')));
+  v_website text := nullif(pg_catalog.btrim(coalesce(p_website_url, '')), '');
+  v_description text := nullif(pg_catalog.btrim(coalesce(p_description, '')), '');
 begin
   if v_user_id is null then
     raise exception 'Authentication is required';
