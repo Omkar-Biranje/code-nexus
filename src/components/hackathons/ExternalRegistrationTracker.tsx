@@ -117,7 +117,7 @@ function ExternalRegistrationTracker({
         : 'Not started'
 
   return (
-    <section className="mt-5 rounded-2xl border border-[#DCE4FF] bg-gradient-to-br from-[#F7F8FF] to-white p-4 sm:p-5" aria-label="External registration">
+    <section id="external-registration" className="mt-5 scroll-mt-28 rounded-2xl border border-[#DCE4FF] bg-gradient-to-br from-[#F7F8FF] to-white p-4 sm:p-5" aria-label="External registration">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#4263EB] shadow-sm ring-1 ring-[#E4E9FA]">
           {status === 'registered' ? <CheckCircle2 className="h-5 w-5" /> : <ExternalLink className="h-5 w-5" />}
