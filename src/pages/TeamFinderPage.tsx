@@ -204,7 +204,7 @@ function TeamFinderPage() {
         skills:publicSkills.filter(skill=>skill.user_id===profileRow.user_id),
       })))
     setLoading(false)
-  },[supabase])
+  },[supabase,requestedHackathonId])
 
 
 

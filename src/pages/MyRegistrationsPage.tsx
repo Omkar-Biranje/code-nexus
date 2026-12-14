@@ -215,7 +215,7 @@ function MyRegistrationsPage() {
                 {nextHackathonTitle ? 'A practical checklist for ' + nextHackathonTitle + '.' : 'Choose an open event, then use this path to organise your team and work.'}
               </p>
             </div>
-            {nextHackathonTitle ? <Link to={nextHackathonPath} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4263EB] hover:text-[#2E4FCB">Event details <ArrowRight className="h-4 w-4" /></Link> : null}
+            {nextHackathonTitle ? <Link to={nextHackathonPath} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4263EB] hover:text-[#2E4FCB]">Event details <ArrowRight className="h-4 w-4" /></Link> : null}
           </div>
           <ol className="mt-5 grid gap-3 md:grid-cols-3">
             <li className="rounded-2xl border border-[#E5EAF2] bg-white/90 p-4">
@@ -226,7 +226,7 @@ function MyRegistrationsPage() {
               </p>
               {pendingExternalNext ? <a href={pendingExternalNext.registration_url_snapshot} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4263EB] hover:text-[#2E4FCB]">Finish on organiser site <ExternalLink className="h-3.5 w-3.5" /></a>
                 : activeExternalNext ? <a href={activeExternalNext.registration_url_snapshot} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4263EB] hover:text-[#2E4FCB]">Open organiser page <ExternalLink className="h-3.5 w-3.5" /></a>
-                : <Link to={nextHackathonPath} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4263EB] hover:text-[#2E4FCB]}">{activeHostedNext ? 'Review event' : 'Explore events'} <ArrowRight className="h-3.5 w-3.5" /></Link>}
+                : <Link to={nextHackathonPath} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#4263EB] hover:text-[#2E4FCB]">{activeHostedNext ? 'Review event' : 'Explore events'} <ArrowRight className="h-3.5 w-3.5" /></Link>}
             </li>
             <li className="rounded-2xl border border-[#E5EAF2] bg-white/90 p-4">
               <span className="text-xs font-semibold tracking-wider text-[#5266C9]">02 · TEAM</span>
