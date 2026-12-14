@@ -176,7 +176,19 @@ jobs:
         run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
 
       - name: Start an isolated Supabase Auth and Data API stack
-        run: npx supabase start --exclude studio,functions,storage,realtime,mail,analytics,pooler
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use a dedicated local Postgres port so other runner services cannot
+          # collide with Supabase's default 54322 mapping.
+          cat >> supabase/config.toml <<'EOF'
+
+          [db]
+          port = 54329
+          EOF
+          # Exclude only valid Supabase container names; keep Postgres, Auth,
+          # Kong and PostgREST so migrations and pgTAP execute normally.
+          npx supabase start --exclude studio,edge-runtime,imgproxy,logflare,mailpit,postgres-meta,realtime,storage-api,supavisor,vector
 
       - name: Apply migrations and run pgTAP tests from a fresh database
         run: npx supabase test db
