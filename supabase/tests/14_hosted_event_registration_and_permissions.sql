@@ -128,6 +128,11 @@ select ok(
 );
 
 -- Student A takes the only place.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_a'),
+  true
+);
 with registration as (
   select public.register_for_hosted_event(
     (select id from cnx_hosted_test_refs where ref_name='hosted_event'),
@@ -163,10 +168,22 @@ select is(
   'waitlisted',
   'second participant is waitlisted when capacity is full'
 );
+-- The owner can see both participants, unlike either student whose
+-- registration rows are intentionally scoped by RLS.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='owner'),
+  true
+);
 select is(
   (select count(*) from public.event_registrations where hackathon_id=(select id from cnx_hosted_test_refs where ref_name='hosted_event') and status in ('registered','accepted')),
   1::bigint,
   'active registrations never exceed event capacity'
+);
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_b'),
+  true
 );
 
 select throws_ok(
