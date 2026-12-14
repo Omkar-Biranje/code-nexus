@@ -4,14 +4,14 @@ import type { HackathonRecord } from '../types/hackathon'
 
 const db = () => getSupabaseClient() as unknown as SupabaseClient | null
 
-export type ExternalRegistrationStatus = 'registered' | 'withdrawn'
+export type ExternalRegistrationStatus = 'pending_external' | 'registered' | 'withdrawn'
 
 export interface ExternalEventRegistration {
   id: string
   hackathon_id: string
   user_id: string
   status: ExternalRegistrationStatus
-  registration_method: 'self_reported'
+  registration_method: 'self_reported' | 'code_nexus_handoff'
   registration_url_snapshot: string
   registered_at: string
   updated_at: string
@@ -32,6 +32,34 @@ export async function getExternalRegistration(
     .maybeSingle()
   if (error) throw error
   return data as ExternalEventRegistration | null
+}
+
+export async function startExternalRegistration(
+  userId: string,
+  hackathonId: string,
+  registrationUrl: string,
+): Promise<ExternalEventRegistration> {
+  const client = db()
+  if (!client) throw new Error('Supabase is not configured.')
+  if (!/^https:\/\//i.test(registrationUrl)) {
+    throw new Error('A secure organiser registration link is required.')
+  }
+  const now = new Date().toISOString()
+  const { data, error } = await client
+    .from('external_event_registrations')
+    .upsert({
+      hackathon_id: hackathonId,
+      user_id: userId,
+      status: 'pending_external',
+      registration_method: 'code_nexus_handoff',
+      registration_url_snapshot: registrationUrl,
+      registered_at: now,
+      updated_at: now,
+    }, { onConflict: 'hackathon_id,user_id' })
+    .select('id,hackathon_id,user_id,status,registration_method,registration_url_snapshot,registered_at,updated_at')
+    .single()
+  if (error) throw error
+  return data as ExternalEventRegistration
 }
 
 export async function markExternalRegistration(
