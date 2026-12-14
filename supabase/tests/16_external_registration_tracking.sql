@@ -39,7 +39,7 @@ where role_name='student_a';
 
 insert into public.hackathons(
   id,title,slug,event_origin,publication_status,verification_status,
-  registration_url,registration_host_type,registration_url_verified_at,
+  official_event_url,registration_url,registration_host_type,registration_url_verified_at,
   organizer_profile_id,created_by
 )
 select
@@ -49,6 +49,7 @@ select
   e.event_type,
   'published',
   'verified',
+  'https://example.invalid/'||e.event_type,
   'https://example.invalid/'||e.event_type||'/register',
   case e.event_type when 'external' then 'official_event_platform' else 'code_nexus' end,
   now(),
