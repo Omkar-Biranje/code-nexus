@@ -110,8 +110,16 @@ function ExternalRegistrationTracker({
             ) : null}
           </div>
           <p className="mt-1 text-xs leading-5 text-[#65738B]">
-            After completing registration on {providerLabel || 'the organiser website'}, return here and record the result. Code Nexus cannot read your external account or receive a registration confirmation automatically.
+            Complete these steps to keep your activity up to date. Code Nexus cannot read your external account or receive a registration confirmation automatically.
           </p>
+          <ol className="mt-3 grid gap-2 text-xs leading-5 text-[#52627A] sm:grid-cols-3">
+            <li className="rounded-xl border border-[#E5EAF2] bg-white/80 p-3"><span className="font-semibold text-[#4263EB]">1 · Open</span><br />Visit {providerLabel || 'the organiser'} registration page.</li>
+            <li className="rounded-xl border border-[#E5EAF2] bg-white/80 p-3"><span className="font-semibold text-[#4263EB]">2 · Complete</span><br />Finish the form on that external website.</li>
+            <li className="rounded-xl border border-[#E5EAF2] bg-white/80 p-3"><span className="font-semibold text-[#4263EB]">3 · Return</span><br />Come back here and record your status.</li>
+          </ol>
+          <a href={registrationUrl} target="_blank" rel="noreferrer noopener" className={getButtonClassName('secondary', 'mt-3')}>
+            Open {providerLabel || 'organiser'} registration page <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </a>
           {!userId ? (
             <Link
               to={'/login?next=' + encodeURIComponent(typeof window === 'undefined' ? '/my-registrations' : window.location.pathname)}
