@@ -110,3 +110,21 @@ The current branch includes the refined light UI, atmospheric/glass surfaces, re
 ## Release sequence
 
 The stated schedule is Monday 14 December user testing, Tuesday 15 December presentation and Wednesday 16 December public release. Public release on 16 December should proceed only if Production backend, Auth/email, catalogue, functions, security review, route checks and fresh production deployment are all green. Otherwise present the verified staging candidate and state the public launch remains gated.
+
+
+## Latest audit addendum — 14 December 2026, 22:15 IST
+
+This addendum supersedes earlier branch/test counts in this document.
+
+- Current branch head: `b5cd27820d1e9de37a85d376ff10369b4b160b1f`.
+- Latest preview deployment: https://code-nexus-bj2fbrl6a-hackmind1.vercel.app (READY). Stable branch alias: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app.
+- Latest CODE NEXUS build #232 and Source integration CI #746 both passed. CI evidence: https://github.com/Omkar-Biranje/code-nexus/actions/runs/49344225984.
+- CI on the latest head: application tests, audit, lint, TypeScript/build, browser desktop/mobile smoke, 51 Deno tests, 16 fresh-database pgTAP files / 321 assertions, and 25-user collaboration/isolation all passed.
+- External registration tracking is now implemented as a **self-reported personal status**, not provider verification. The tracker explicitly explains that the user must complete the organiser form, return to Code Nexus, and mark it complete. My Registrations separates hosted registrations from external self-reports. The external tracker cannot be used to register for a hosted event or write another user's status.
+- Staging migration `track_self_reported_external_registrations` is applied. Live verification: table exists with RLS enabled, exactly three owner-scoped policies, no anon SELECT, authenticated SELECT/INSERT/UPDATE, and zero rows after a rollback-only two-account isolation test.
+- The first new pgTAP run exposed a fixture defect: its hosted-event test row lacked an organizer owner; the follow-up exposed that the external event fixture also needed the official event URL required by the public-read policy. Both test-fixture issues were corrected; latest fresh-database CI is green.
+- Latest staging catalogue snapshot: 590 hackathons and 4 Auth users. Brabble.ai: 45 successful / 3 failed runs in 24h; Hackalendar: 47 successful / 1 failed. Both latest runs succeeded. Scheduled refresh, enrichment, expiry, reminder and WhatsApp-outbox jobs are active; recent refresh/enrichment function requests returned HTTP 200. Four source-run failures remain visible and should continue to be monitored.
+- Staging Auth logs show successful existing-user token refresh and user-session requests from the preview. They do not prove external signup confirmation or password-reset email delivery; those still require two real inboxes.
+- Production remains blocked: 0 Auth users, 0 hackathons, 48 migration entries versus 57 on staging, and only the three WhatsApp functions deployed. Production ingestion sources are not enabled and the discovery/refresh/expiry/enrichment functions are absent. Do not merge PR #20 or promote the preview.
+- Production Vercel environment variables are separated from Preview/Development: production VITE Supabase variables point to Production; Preview/Development point to staging. No secrets are included in this document.
+- Current security follow-ups: 18 intentional authenticated SECURITY DEFINER RPC warnings remain under caller-identity checks and hardened search paths; five internal RLS tables have no policies but are not granted to anon/authenticated. Leaked-password protection remains disabled. Do not weaken RLS or revoke the app RPCs wholesale.
