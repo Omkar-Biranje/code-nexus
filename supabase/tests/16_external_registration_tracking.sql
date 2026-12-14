@@ -2,6 +2,19 @@ begin;
 
 select no_plan();
 
+select is(
+  (select column_default from information_schema.columns
+   where table_schema='public' and table_name='external_event_registrations' and column_name='status'),
+  '''pending_external''::text',
+  'new external handoffs default to in-progress, never completed'
+);
+select is(
+  (select column_default from information_schema.columns
+   where table_schema='public' and table_name='external_event_registrations' and column_name='registration_method'),
+  '''code_nexus_handoff''::text',
+  'new external handoffs default to code nexus handoff provenance'
+);
+
 create temporary table cnx_external_registration_test_users (
   role_name text primary key,
   user_id uuid not null unique,
