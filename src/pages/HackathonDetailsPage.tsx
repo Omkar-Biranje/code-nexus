@@ -17,6 +17,7 @@ import {
 } from '../lib/hackathonFormat'
 import { getButtonClassName } from '../components/ui/buttonStyles'
 import HackathonActions from '../components/hackathons/HackathonActions'
+import ExternalRegistrationTracker from '../components/hackathons/ExternalRegistrationTracker'
 
 type LoadState = 'loading' | 'ready' | 'error' | 'not_configured' | 'not_found'
 
@@ -224,6 +225,14 @@ function HackathonDetailsPage() {
             ) : null}
           </div>
         </div>
+
+        {record.event_origin === 'external' && registrationLink ? (
+          <ExternalRegistrationTracker
+            hackathonId={record.id}
+            registrationUrl={registrationLink}
+            providerLabel={record.registration_host_name}
+          />
+        ) : null}
 
         {record.description?.trim() ? (
           <section className="mt-6 rounded-2xl border border-[#E5EAF2] bg-[#F7F9FC]/70 p-5 sm:p-6">
