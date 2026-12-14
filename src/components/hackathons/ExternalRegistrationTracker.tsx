@@ -95,7 +95,7 @@ function ExternalRegistrationTracker({
         const saved = await markExternalRegistration(userId, hackathonId, registrationUrl)
         setRegistrationId(saved.id)
         setStatus(saved.status)
-        setNotice('Saved to My Registrations as self-reported. The external organiser has not verified this status with Code Nexus.')
+        setNotice('Marked complete based on your confirmation. The external organiser has not sent Code Nexus a confirmation.')
       } else {
         await updateExternalRegistrationStatus(userId, registrationId, 'withdrawn')
         setStatus('withdrawn')
