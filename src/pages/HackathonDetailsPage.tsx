@@ -6,7 +6,6 @@ import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import {
   displayList,
-  displayText,
   formatDateTime,
   formatEntryFee,
   formatMode,
