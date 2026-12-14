@@ -31,4 +31,26 @@ begin
 end
 $capacity_constraint$;
 
+-- Ingestion persists a composite row that may explicitly contain NULL, which
+-- bypasses a column DEFAULT. Preserve the previous before-insert normaliser.
+create or replace function public.default_hackathon_registration_waitlist_enabled()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $function$
+begin
+  if new.registration_waitlist_enabled is null then
+    new.registration_waitlist_enabled := false;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.default_hackathon_registration_waitlist_enabled() from public, anon, authenticated;
+
+drop trigger if exists trg_hackathons_registration_waitlist_default on public.hackathons;
+create trigger trg_hackathons_registration_waitlist_default
+before insert on public.hackathons
+for each row execute function public.default_hackathon_registration_waitlist_enabled();
+
 commit;
