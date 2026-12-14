@@ -85,15 +85,6 @@ function HackathonDetailsPage() {
     () => (record && isSafeExternalHttpUrl(record.official_url) ? record.official_url : null),
     [record],
   )
-  const eventAndRegistrationSame = Boolean(
-    registrationLink &&
-    (
-      officialEventLink === registrationLink ||
-      (!officialEventLink && legacyEventLink === registrationLink)
-    ),
-  )
-  const registrationLinkLabel = eventAndRegistrationSame ? 'Event page / registration' : 'Register'
-
   const discoverySourceLink = useMemo(
     () => (record && isSafeExternalHttpUrl(record.discovery_source_url) ? record.discovery_source_url : null),
     [record],
