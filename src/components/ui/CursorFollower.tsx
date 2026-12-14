@@ -12,15 +12,25 @@ function CursorFollower() {
     const dot = dotRef.current
     const ring = ringRef.current
     if (!dot || !ring) return
+
+    let frame: number | null = null
+    let pointerX = 0
+    let pointerY = 0
     document.documentElement.classList.add('cnx-custom-cursor')
 
     const move = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return
-      const { clientX: x, clientY: y } = event
-      dot.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
-      ring.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
-      dot.classList.add('cnx-cursor-visible')
-      ring.classList.add('cnx-cursor-visible')
+      pointerX = event.clientX
+      pointerY = event.clientY
+      if (frame !== null) return
+      frame = window.requestAnimationFrame(() => {
+        const transform = `translate3d(${pointerX}px, ${pointerY}px, 0) translate(-50%, -50%)`
+        dot.style.transform = transform
+        ring.style.transform = transform
+        dot.classList.add('cnx-cursor-visible')
+        ring.classList.add('cnx-cursor-visible')
+        frame = null
+      })
     }
 
     const over = (event: PointerEvent) => {
@@ -40,6 +50,7 @@ function CursorFollower() {
     document.addEventListener('pointerover', over, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
     return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame)
       document.documentElement.classList.remove('cnx-custom-cursor')
       document.removeEventListener('pointermove', move)
       document.removeEventListener('pointerover', over)

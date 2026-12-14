@@ -129,7 +129,7 @@ begin
     denied := true;
   end;
   if not denied then raise exception 'external tracker unexpectedly accepted a hosted event'; end if;
-end
+end;
 $test$;
 select pass('the external tracker cannot be used for Code Nexus-hosted events');
 
@@ -149,7 +149,7 @@ begin
     denied := true;
   end;
   if not denied then raise exception 'student wrote another account registration'; end if;
-end
+end;
 $test$;
 select pass('a student cannot create an external registration for another user');
 
@@ -168,7 +168,7 @@ begin
     rejected := true;
   end;
   if not rejected then raise exception 'provider-verified status was accepted without integration'; end if;
-end
+end;
 $test$;
 select pass('the tracking record cannot claim provider-verified status');
 

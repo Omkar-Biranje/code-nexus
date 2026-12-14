@@ -308,9 +308,6 @@ main input, main textarea, main select {
   border-radius: 12px;
 }
 button:not(:disabled) { transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease; }
-.cnx-cursor-ring, .cnx-cursor-dot { display: none !important; }
-html.cnx-custom-cursor, html.cnx-custom-cursor body, html.cnx-custom-cursor a,
-html.cnx-custom-cursor button, html.cnx-custom-cursor [role="button"] { cursor: auto !important; }
 
 @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
   .cnx-card-3d:hover { transform: none; }

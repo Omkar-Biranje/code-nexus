@@ -50,6 +50,10 @@ function TeamFinderPage() {
   const [students, setStudents] = useState<StudentCardData[]>([])
   const [invitations, setInvitations] = useState<InvitationCardData[]>([])
   const [searchParams] = useSearchParams()
+  const rawRequestedHackathonId = searchParams.get('hackathonId') ?? ''
+  const requestedHackathonId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawRequestedHackathonId)
+    ? rawRequestedHackathonId
+    : ''
   const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>(() => {
     const requestedTab = searchParams.get('tab')
     return requestedTab === 'students' || requestedTab === 'invitations' ? requestedTab : 'teams'
@@ -59,8 +63,8 @@ function TeamFinderPage() {
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
-  const [teamDraft, setTeamDraft] = useState(emptyTeam)
+  const [createOpen, setCreateOpen] = useState(() => Boolean(requestedHackathonId))
+  const [teamDraft, setTeamDraft] = useState(() => ({ ...emptyTeam, hackathonId: requestedHackathonId }))
   const [hackathons, setHackathons] = useState<Array<{id:string;title:string}>>([])
 
   const load = useCallback(async () => {
@@ -80,10 +84,14 @@ function TeamFinderPage() {
     const id = auth.user.id
     setUserId(id)
 
+    const eventQuery = supabase.from('hackathons').select('id,title')
+    const eventFilter = requestedHackathonId
+      ? eventQuery.or(`publication_status.eq.published,id.eq.${requestedHackathonId}`)
+      : eventQuery.eq('publication_status','published')
     const [teamRes, studentsRes, eventsRes] = await Promise.all([
       supabase.from('team_projects').select('*').eq('visibility','discoverable').eq('status','recruiting').order('created_at',{ascending:false}),
       supabase.from('student_profiles').select('*').eq('discoverable',true).neq('user_id',id).order('updated_at',{ascending:false}).limit(60),
-      supabase.from('hackathons').select('id,title').eq('publication_status','published').order('registration_deadline',{ascending:true}).limit(100),
+      eventFilter.order('registration_deadline',{ascending:true}).limit(requestedHackathonId ? 101 : 100),
     ])
     const failed = [teamRes,studentsRes,eventsRes].find(item => item.error)
     if (failed?.error) {
