@@ -196,10 +196,9 @@ function HackathonDetailsPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             ) : registrationLink ? (
-              <a href={registrationLink} target="_blank" rel="noreferrer noopener" className={getButtonClassName('primary')}>
-                {registrationLinkLabel}
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">(opens in a new tab)</span>
+              <a href="#external-registration" className={getButtonClassName('primary')}>
+                Start registration
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
             ) : null}
             {officialEventLink && officialEventLink !== registrationLink ? (
