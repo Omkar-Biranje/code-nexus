@@ -292,7 +292,7 @@ function MyRegistrationsPage() {
                           <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + (row.status === 'registered' ? statusStyle.registered : row.status === 'pending_external' ? statusStyle.waitlisted : statusStyle.withdrawn)}>
                             {row.status === 'registered' ? 'Marked complete' : row.status === 'pending_external' ? 'In progress' : 'Marked withdrawn'}
                           </span>
-                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{row.status === 'registered' ? 'Self-reported' : 'External handoff'}</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{row.status === 'registered' ? 'You confirmed' : 'External handoff'}</span>
                         </div>
                         <h4 className="mt-3 text-lg font-semibold text-[#172033]">{row.event?.title ?? 'External hackathon'}</h4>
                         <div className="mt-2 flex flex-wrap gap-4 text-xs text-[#65738B]">
