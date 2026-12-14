@@ -78,15 +78,25 @@ select lives_ok($$
   )
   values(
     (select event_id from cnx_external_registration_test_events where event_type='external'),
-    auth.uid(),'registered','self_reported','https://example.invalid/external/register'
+    auth.uid(),'pending_external','code_nexus_handoff','https://example.invalid/external/register'
   )
-$$,'a student can record a self-reported external registration');
+$,'a student can start an external organiser registration handoff');
 
 select is(
   (select count(*) from public.external_event_registrations where user_id=auth.uid()),
   1::bigint,
   'a student can read their own external registration record'
 );
+select is(
+  (select status from public.external_event_registrations where user_id=auth.uid()),
+  'pending_external',
+  'a handoff is stored as in progress rather than falsely marked registered'
+);
+select lives_ok($
+  update public.external_event_registrations
+  set status='registered',registration_method='self_reported',updated_at=now()
+  where user_id=auth.uid()
+$,'a student can mark their external registration complete after returning from the organiser site');
 
 select throws_ok($$
   insert into public.external_event_registrations(
