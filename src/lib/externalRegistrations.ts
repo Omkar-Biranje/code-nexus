@@ -45,7 +45,7 @@ export async function startExternalRegistration(
     throw new Error('A secure organiser registration link is required.')
   }
   const existing = await getExternalRegistration(userId, hackathonId)
-  if (existing?.status === 'registered') return existing
+  if (existing?.status === 'registered' || existing?.status === 'pending_external') return existing
   const now = new Date().toISOString()
   const { data, error } = await client
     .from('external_event_registrations')
