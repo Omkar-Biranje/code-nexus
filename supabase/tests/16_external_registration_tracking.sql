@@ -92,11 +92,11 @@ select is(
   'pending_external',
   'a handoff is stored as in progress rather than falsely marked registered'
 );
-select lives_ok($
+select lives_ok($$
   update public.external_event_registrations
   set status='registered',registration_method='self_reported',updated_at=now()
   where user_id=auth.uid()
-$,'a student can mark their external registration complete after returning from the organiser site');
+$$,'a student can mark their external registration complete after returning from the organiser site');
 
 select throws_ok($$
   insert into public.external_event_registrations(
