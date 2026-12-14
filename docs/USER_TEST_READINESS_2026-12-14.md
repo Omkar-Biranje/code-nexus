@@ -1,135 +1,162 @@
-# Code Nexus — user testing readiness (14 December 2026)
+# Code Nexus — user-testing readiness (14 December 2026)
 
-## Current decision
+## Release decision
 
-**Staging user testing: conditionally ready. Production release: blocked.**
+**Staging: CI-verified and ready for a supervised two-account walkthrough after the Auth owner gates below. Public production: blocked.**
 
-The changes are on `design/figma-inspired-ui-refinement` and PR #21:
-https://github.com/Omkar-Biranje/code-nexus/pull/21
+Do not use the production domain for student testing. Do not merge PR #20 or promote a staging deployment to Production.
 
-Latest application code head at the time of this report: `925e888639bc6fc73fc915aa58a1d82c36e0e170`. The readiness-report update is commit `d355afd3093d4ca4ec75b53dadd3e263b877c745`.
+## Current code and preview
 
-PR #21 is stacked on PR #20's `feature/hosted-event-registration-whatsapp` branch. It has 43 commits on top of that base and remains open/mergeable. Do not merge PR #21 directly to `main` without first agreeing the release sequence: PR #20 is still open and the design branch contains the feature-branch history as well as the UI work. Do not merge PR #21 directly to `main` without first agreeing the release sequence: the design branch contains the feature branch history as well as the UI work, and PR #20 is still open.
+- Repository: [Omkar-Biranje/code-nexus](https://github.com/Omkar-Biranje/code-nexus)
+- Branch: `feature/hosted-event-registration-whatsapp`
+- Current code head: `55352d2d2b94d3b64c7a880d96c1f0de5c74d641`
+- PR #20 remains open against `main`: [hosted registration and participant notifications](https://github.com/Omkar-Biranje/code-nexus/pull/20)
+- PR #21 (Figma-inspired UI refinement) is already merged into this feature branch.
+- Stable tester alias: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
+- Exact latest READY preview: https://code-nexus-2cbvttew6-hackmind1.vercel.app
+- Latest Vercel preview deployment: `dpl_84J7pnaCHLH4W5QKMtz3XnheZQga`, commit `55352d2`.
+- Stable alias and exact latest preview were fetched successfully and served the same frontend asset bundle.
+- Both preview domains are wired to staging Supabase. Production has a separate backend connection.
 
-## Verified automated checks
+## Automated test evidence — current branch head
 
-GitHub Actions completed successfully on the branch head:
-- Push workflow run 49119052523.
-- Pull-request workflow run 49119056765.
-- Application tests, dependency audit, lint and TypeScript/Vite build.
-- Desktop and mobile Playwright smoke checks: navigation, Explore search, signup validation, password recovery screen, protected-route redirects, mobile menu and horizontal overflow.
-- Supabase Edge Function type checks and tests.
-- Fresh-database migration and pgTAP tests.
-- 25-user collaboration/isolation checks.
-- Pinned-egress proxy tests, Deno vet and build.
+GitHub Actions:
+- [Source integration CI #736](https://github.com/Omkar-Biranje/code-nexus/actions/runs/49332427065): **passed**.
+- CODE NEXUS build workflow #222: **passed**.
 
-The first CI pass caught an undefined `extractLinks` helper in organiser-page discovery. It was implemented with HTTPS-only URL validation, same-host filtering in the caller, and tests for unrelated, HTTP, external, credential-bearing and token-bearing links. Subsequent CI runs passed.
+The successful source integration workflow covered:
+- Application tests, dependency audit, ESLint, TypeScript and Vite production build.
+- Chromium Playwright desktop and mobile smoke tests, including the home page, Compare empty state, Explore search interaction, signup validation, password-reset/recovery screens, protected-route redirect, mobile menu/filter toggle, viewport overflow and uncaught page errors.
+- 51 Deno Edge Function tests and type checks.
+- 15 fresh-database pgTAP files / 310 database assertions, including the hosted registration lifecycle and RLS auth-context migration.
+- Disposable 25-user collaboration/isolation test: 25 teams created, invitation acceptance, join-request approvals, task assignment/status, comments, notifications, cross-account isolation and WhatsApp outbox consent gating.
+- Pinned egress proxy security tests, static analysis and Docker build.
 
-The latest application head has a READY Vercel preview at https://code-nexus-pr327b9z8-hackmind1.vercel.app (`dpl_7ivzdwFQASAuDz9sNp8yR4hc851R`), commit `925e888639bc6fc73fc915aa58a1d82c36e0e170`. GitHub's Vercel status is green. The web viewer could not fetch the preview directly, so this report relies on the Vercel READY state and automated browser checks, not a separate live manual visual audit.
+The browser job is an unauthenticated UI smoke suite. It does **not** send confirmation emails, create live student accounts, or replace a real two-person browser walkthrough. The 25-user workflow and hosted-registration tests use disposable local CI identities/data, not staging student accounts.
 
-## Staging catalogue audit
+## Feature acceptance status
 
-Staging Supabase project: `cdxrypnhpbklqxzjncso`.
+| Feature area | Implemented path | Automated evidence | Still required in the live browser |
+|---|---|---|---|
+| Home and navigation | Responsive hero, nav, workflow and CTAs | Desktop/mobile Playwright, route checks | Review visual hierarchy and all links with testers |
+| Explore | Supabase-backed published event catalogue, search and filters | Explore route + search interaction; live staging catalogue query | Try real filters, pagination, refresh, empty/error states |
+| Event details | Organiser, event and registration destinations kept separate | Route shell smoke, catalogue link/provenance checks | Open several events and check accuracy/expired links |
+| External registration | Opens the organiser/platform registration destination | Four verified listing destinations corrected in staging; registration policy is distinct from hosted flow | Open external destination on a real browser/device |
+| Saved events | User-scoped persisted Supabase bookmarks | Existing unit/DB/RLS coverage | Save, remove and refresh with a signed-in student |
+| Compare | Compare up to three real event records; shortlist selection is browser-local | Compare route and empty-state smoke | Add/remove several events and verify comparison facts |
+| Student profiles | Profile, skills, interests, availability, roles and discoverability | Auth profile bootstrap and database/RLS tests | Edit/save with two real student accounts; test opt-in privacy |
+| Team Finder | Rules-based explainable matching; unknown signals excluded/reweighted | Matching and skill-gap unit tests | Compare real opted-in profiles and send requests |
+| Skill gaps | Team requirements compared with member skills | Matching/skill-gap tests | Validate gaps update after profile/team changes |
+| Teams | Create, invite, join requests, accept/reject and member permissions | 25-user CI workflow and RLS isolation | Two students complete join/invite flow in browser |
+| Workspace and tasks | Persisted teams, tasks, owners, status, due dates and comments | 25-user workflow, notification and isolation tests | Cross-device realtime update and workspace usability |
+| Notifications | Persisted in-app notifications and read state | Notification pgTAP and 25-user recipient/isolation tests | Confirm correct live inbox, unread and mark-read behavior |
+| Project guides | Beginner project briefs and curated learning links | Build and public route checks | Open links and review usefulness |
+| Organizer dashboard | Organizer applications, hosted events, participant roster, status actions and announcements | Hosted-registration pgTAP; role/permission tests | Owner/editor browser walkthrough |
+| Hosted registration | In-app registration, capacity, waitlist, withdrawal, promotion, organizer actions | Capacity-one pgTAP lifecycle, duplicate and external-event rejection, targeted announcements/read state | Complete the clean staging QA event with two browser accounts |
+| Admin operations | Source and event verification controls; privileged admin-only checks | Database policies and CI checks; direct live permission review | Admin account walkthrough and verify non-admin denial |
 
-Final staging audit snapshot (13 December 2026):
-- 577 total event rows: 194 published, 330 archived and 53 draft.
-- 188 published rows are verified; 6 published rows remain pending review.
-- 185 rows pass the exact frontend visibility rules (verified external event or hosted event pending, verified registration URL, official event page, not cancelled, and not expired).
-- 187 published rows do not have a structured `event_start_at`.
-- 72 published rows have missing or very short eligibility text.
-- 69 published rows have no prize amount or prize description.
-- No published row is currently missing a registration URL after the placeholder records were archived.
-- Two duplicate published source records (Devpost entries for TechFiesta'27 and Inceptrix 3.0) and the malformed “This is a new event” Brabble placeholder were archived, not deleted. The verified canonical event rows remain.
+## Staging Supabase — current snapshot
 
-A missing prize is not necessarily an error: organisers may offer certificates, internships, credits or no cash prize. Multi-stage events may have dates in the description but no single meaningful start timestamp. Do not invent times or prizes to make fields appear complete.
+Project: `code-nexus-staging`, ref `cdxrypnhpbklqxzjncso`, region `ap-south-1`.
 
-## Manual event review completed in staging
+- Project health: ACTIVE_HEALTHY.
+- Catalogue: **580 total** — **192 published**, **335 archived**, **53 drafts**.
+- Published: **184 verified**, **8 pending**.
+- Four verified listings that previously had no verified registration destination now have organiser/platform-backed Unstop destinations and manual provenance.
+- One remaining published row without a verified registration destination is the separate pending DeFy duplicate; it remains pending review.
+- No published row is missing its official event URL.
+- Unknown/missing structured dates, fee, prize or eligibility are not automatically false data. Do not invent unavailable facts.
+- The original `Code Nexus Preview QA Event` has one existing registered participant. It has **not** been modified or cleared.
+- A separate clean QA event now exists: `code-nexus-qa-clean-capacity-2026-dec`. It is published as a clearly-labelled staging fixture, capacity 1, waitlist enabled, verified organizer, and has zero registrations.
 
-The following staging records received source-backed corrections or fuller summaries during the 13 December review:
-- WEBATHON 3.0 — organiser page, four-member team rule, team fee, submission round and offline finale.
-- Agentic Arena — online abstract screening, finalist-only fee and offline build stage.
-- Hack Sangram — PPT cutoff, results timing, team rule and 12-hour campus finale.
-- Zero-G Hacks — marked archived after its event ended.
-- ENIGMA 2.0 — Jaipur campus dates, registration fee, team range and prize breakdown.
-- DeFy'27 — hybrid stages, 4–6 member team range and cash-versus-sponsor value clarification.
-- CoMemor Contributor Challenge — contribution requirements and non-cash, selection-based rewards.
-- VYOM — software hackathon plus project expo, eligibility and separate PPT/registration cutoffs; removed a WhatsApp group from the organiser-website field.
-- IDC-THINK-WAVE — ₹150 team fee, Pune venue, team range and mandatory second form.
-- AI Agent Development & Enhancement — staged registration process and ₹24,000 prize split.
-- MANTRASTRA — online quiz and on-campus build rounds, eligibility and ₹12,000 prize split.
-- Singularity 2.0 — organiser schedule, Thane venue and conditional finalist fee; prize discrepancy is disclosed.
-- ABHINAVA – 2K26 — online assessment followed by campus event and exact four-person team rule.
-- Gronex Engineering Cup #2 — exact 7–8 PM IST contest slot and mandatory second registration.
+### Discovery source coverage and health
 
-Additional source-backed reviews on 13 December:
-- VishwaNova 2.0 — switched the registration destination to the official VishwaNova website, corrected teams to 2–4, and updated the ₹3 lakh school/college prize split and the 2027 submission/finale timeline. The official site's lower banner still says dates are to be announced, so confirm the Jan 30 finale with AViNYA before travel.
-- Odisha Energy Innovation Hackathon 2027 — registration now points directly to the official IdeaScores portal; corrected the total cash prize from ₹1.8 lakh to ₹10.5 lakh and added the Dec 15 Stage 1 / Dec 22 Stage 2 deadlines.
-- HackSmart 2.0 — added the organiser’s Gurugram venue, team size, prize breakdown and hiring caveats. Important: Geek Room's official page says 6–7 February 2027, while Unstop currently says 13–14 February. The mismatch is explicitly stated in the event description pending organiser confirmation.
-- CodeUnited India — updated to the current Dec 17–27 event window, Dec 16 registration cutoff, team size 1–6 and conditional ₹399 Round 3 fee.
-- The Frontier — added the six-hour individual challenge, three-attempt rule, FAIE evaluation and certificate/internship-only reward details; the six-hour start time is not published.
-- Ooty Hacks — added the exact Dec 19 1:30 PM–Dec 20 1:30 PM IST 24-hour sprint, venue, ₹1,000/team fee and ₹1 lakh prize pool.
-- IIT Madras CTF SHAASTRA 2027 — added the online prelims, Jan 6 offline IIT Madras final, up-to-two-person team rule and ₹60,000 prize split.
-- IIT Madras Road Safety Hackathon 2027 — corrected the total award pool to ₹6 lakh across three themes and added its Dec 20 submission cutoff, team size and submission requirements.
+Only these two integrations are enabled in staging:
+1. Brabble.ai
+2. Hackalendar
 
-Earlier reviewed records also include BUILDFEST 2026, DCC Hackathon 2026, Ghanex End-Of-Year Buildathon, HackZ'26, TechFiesta'27, Mango Hacks, HACKxCRAFT, PromptWars Hyderabad and Starlight Arena.
+There are no active direct crawler integrations for Devpost, MLH, Hack2Skill, Unstop or Reskilll.
 
-Manual facts have per-field provenance markers in `hackathon_enrichment.field_sources`. TechFiesta and DCC rollback-only integration tests simulated conflicting Brabble feed updates; manually researched description, deadlines, format, venue and team details were preserved. The rollback tests leave no fixture record behind.
+Latest 24-hour query:
+- Brabble.ai: 46 successful runs, 3 failed; latest run succeeded with 400 discovered / 338 updated.
+- Hackalendar: 48 successful runs, 1 failed; latest run succeeded with 3 discovered / 3 updated.
+- Both sources are enabled and their latest runs succeeded. Four failures remain in the 24-hour history, so do not describe the window as failure-free. Continue monitoring.
 
-## Enrichment protection and pipeline
+### Staging users and test data
 
-- The staging `enrich-events` Edge Function is ACTIVE at version 31.
-- The scheduled ingestion/enrichment jobs remain staging-only.
-- New migration files protect manual fields from feed ingestion; the enrichment worker also preserves manual field provenance and does not reapply lower-quality page values over those fields.
-- Brabble.ai had 49 successful runs and 7 failed runs in the last 24 hours at the final check; six were single-record processing failures and one was a source timeout. The stored run metadata does not identify the failing record for those generic “Record processing failed” results. Hackalendar had 58 successful runs. The source is functional but degraded; monitor and repair the unresolved record-level failures rather than declaring it fully healthy.
+Latest counts before the new fixture:
+- 4 Auth users / 4 student profiles.
+- 1 existing team.
+- 1 registration on the original QA event.
+- 0 project tasks and 0 comments.
 
+The new clean QA event is unregistered. Use two controlled, distinct student accounts for the browser walkthrough. Do not delete the original registration.
 
-### Brabble archived-event regression — fixed and replayed
+## Hosted-event browser test for Monday
 
-The seven Brabble failures in the earlier 24-hour audit were not a random outage. The same stale source record caused the repeated single-record failures:
-- Brabble record: `unstop-1837449`, “Zero-G Hacks — Free 72-Hour Online 3D CAD & Slicer Hackathon”.
-- The event is correctly archived in staging with `event_end_at = 9 December 2026 02:00 UTC` and no active registration deadline.
-- Brabble continued to send a stale registration deadline of 14 December 2026. This violated the database check `hackathons_registration_before_event_end`.
-- Added explicit manual provenance for the archived event’s absent registration deadline. The ingestion guard now retains the null value instead of re-importing the stale date.
-- A rollback-only replay of the exact discovered record passed. It preserved the archived event, end date, null deadline and manually enriched event description.
-- Then a real staging refresh was triggered through the same `refresh-events` endpoint used by the 30-minute scheduled job. The Brabble run `ca5209f3-45a1-4fbf-b946-0ead925f81b2` **succeeded**: 430 records discovered, 365 updated, 0 failed, 65 routed to review; the source health returned to `healthy`. A second consecutive scheduled run (`57b418a2-8936-4114-85d0-091990eaedd2`) also succeeded with 430 discovered, 365 updated and 0 failed. The Zero-G discovered-source row changed from `error` to `imported`, while its hackathon remained archived.
+Use the separate clean event, not the original QA event:
 
-This resolves the identified recurring Brabble record failure. It does not remove earlier failed run history; retain it for audit. Continue monitoring future runs.
+https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/hackathons/code-nexus-qa-clean-capacity-2026-dec
 
-## Before external student testing
+Registration page:
+https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/hackathons/code-nexus-qa-clean-capacity-2026-dec/register
 
-1. Use the READY preview, and label it as a staging build. It currently connects to staging data.
-2. Configure the staging Supabase Site URL and redirect allowlist for the preview domain.
-3. Configure a custom SMTP provider if external testers need confirmation and password-reset emails. Without SMTP, Supabase's hosted test mail restrictions can reject unrelated student addresses.
-4. Use two genuinely separate student accounts. Do not use an admin account as a tester.
-5. Walk through sign-up/confirmation, sign-in/out, password reset, profile completion, Explore filters/search/bookmark, hackathon details/source links, compare 2–4 events, teammate discovery/join request, team task/comment/announcement, notification read state and access isolation.
-6. Repeat the critical flows at mobile width on a real device, not only the automated viewport.
-7. Tell testers WhatsApp notifications are not live. No provider tokens, approved template or recipient-consent configuration was changed in this work.
+Test with two separate student browser profiles:
+1. Student A registers; status must be `registered`.
+2. Student B registers; status must be `waitlisted`.
+3. Student A withdraws; Student B must be promoted to `registered`.
+4. Organizer accepts/updates status and publishes an announcement.
+5. Verify only the correct active/consenting participant receives the announcement and notification; test unread/read state.
+6. Confirm an unrelated account cannot view another participant's private registration/workspace data.
 
-## Production release blockers
+External events have a different workflow: the registration action must open the organiser/platform page. Never use an external event to claim the hosted registration flow passed.
 
-Production Vercel environment metadata shows both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are targeted to **Production, Preview and Development**, with comments identifying them as staging-demo values. Production Supabase project `iwupkcprejgzqwgazgzf` currently has no hackathon catalogue rows, no Auth users and no enabled ingestion sources.
+## Authentication and email — owner action still required
 
-Therefore:
-- Do not promote the staging-linked preview to production.
-- Do not add real user or event data to the current production project until the production environment boundary and migration/data plan are agreed.
-- Separate Vercel production variables from preview/development and point production at the intended production Supabase project.
-- Deploy and verify production schema, RLS, Auth, storage, email and ingestion-source configuration; seed or migrate the event catalogue intentionally.
-- Only then merge the release PR sequence and promote a READY build.
+Playwright has tested signup validation and password-recovery screens, but not live inbox delivery. Before inviting external testers:
 
-The WhatsApp provider configuration remains unchanged and is outside this staging user-test release.
+1. In [Staging Auth URL Configuration](https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/url-configuration), set the Site URL to the stable preview alias and allow:
+   - `https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/**`
+   - `https://code-nexus-*-hackmind1.vercel.app/**`
+2. Configure custom SMTP in [Staging SMTP settings](https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/smtp). Use a verified Resend domain or a dedicated Gmail account with an App Password for a small pilot.
+3. Keep email confirmation enabled.
+4. With two genuinely different student inboxes, test signup, confirmation, login/logout, password-reset email delivery and successful recovery callback.
 
-## VS Code sync
+Enter SMTP credentials only in the Supabase dashboard, not this chat, source code, GitHub or frontend environment variables. Until the real messages arrive and links work, external signup/reset is **not verified**. If SMTP is not ready, test other features using controlled existing confirmed accounts and mark external signup/reset as pending.
 
-On the development PC, open the project folder and run:
+## Security and performance
 
-```powershell
-git fetch origin
-git switch design/figma-inspired-ui-refinement
-git pull --ff-only origin design/figma-inspired-ui-refinement
-npm ci
-npm run lint
-npm test
-npm run build
-```
+- RLS is enabled on all 28 public application tables.
+- Five internal tables with no client RLS policies have been checked: `anon` and `authenticated` have no table privileges; access is reserved for privileged database roles. Do not add broad client policies.
+- The 18 authenticated-callable SECURITY DEFINER RPC warnings remain. They are intended app RPCs; live review confirmed empty search paths, no anon EXECUTE and caller-identity scoping. Do not blanket-revoke them or the app flows break.
+- Staging now has the RLS auth-context optimization migration; Supabase Performance Advisor no longer reports the auth.uid init-plan finding. Six multiple-permissive-policy warnings remain on deliberately split admin/organizer/public access policies; avoid merging them without a policy equivalence review.
+- Leaked Password Protection remains disabled. Supabase documents it as Pro-plan only; do not incur an upgrade without owner approval.
+- WhatsApp is not live: no verified Meta sender/provider delivery. Keep it disclosed as not connected.
 
-The GitHub branch contains the code changes. Staging Supabase catalogue updates are database data, not local Git files; this report records the reviewed scope without exporting live catalogue rows as production seed data.
+## Production cutover — blocked, separate from Monday testing
+
+Vercel production and preview environments are now correctly separated:
+- Production `VITE_SUPABASE_URL` and public anon key target only Production and point to the production project.
+- Preview/Development `VITE_SUPABASE_URL` and anon key target only Preview/Development and point to staging.
+
+Production Supabase project `iwupkcprejgzqwgazgzf` is healthy, but it is not a populated public backend:
+- 0 Auth users, 0 hackathon rows and 0 enabled ingestion sources.
+- 46 production migration entries versus 56 staging entries; production also uses two alternate migration versions for the security/read-state changes.
+- Required discovery/refresh/expiry/enrichment Edge Functions are not deployed to Production; only three WhatsApp functions exist there.
+- Production Auth URLs/SMTP, ingestion secrets/proxy and reviewed catalogue import have not been completed.
+
+Do not run a blind `db push`, copy staging environment secrets into production, merge PR #20 or promote a staging build. Before public release, reconcile the migration/schema plan, seed a reviewed catalogue, deploy and configure the required functions/sources, set production Auth/SMTP/redirects, rerun security/data/RLS/E2E tests and build a fresh production deployment with production environment variables.
+
+## Figma/UI note
+
+The feature branch includes the previously adopted Figma-inspired patterns: the refined responsive hero, navigation and workflow sections, subtle layered/glass surfaces and motion, explainable match breakdown and real task-completion indicator. Demo percentages, mock events and local-only prototype interactions were deliberately not copied. The exact Figma Make file URL is not present in the current repository docs/PR context or Library search, so pixel-by-pixel comparison is still unverified. Keep the current Supabase-backed behavior; use the exact Figma link for a targeted visual pass when supplied.
+
+## Date and release plan
+
+The current calendar date is **Monday, 14 December 2026**. The planned sequence of Monday testing, Tuesday presentation and Wednesday public release therefore maps to:
+- Monday 14 December: supervised staging user test and P0 fixes.
+- Tuesday 15 December: presentation build and demo rehearsal.
+- Wednesday 16 December: public release only if production gates above are cleared.
+
+If the user-testing session is actually scheduled for tomorrow, Tuesday 15 December, that conflicts with the stated Tuesday presentation slot and needs rescheduling.
