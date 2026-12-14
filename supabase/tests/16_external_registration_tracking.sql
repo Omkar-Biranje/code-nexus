@@ -92,11 +92,14 @@ select is(
   'pending_external',
   'a handoff is stored as in progress rather than falsely marked registered'
 );
-select lives_ok($$
-  update public.external_event_registrations
-  set status='registered',registration_method='self_reported',updated_at=now()
-  where user_id=auth.uid()
-$$,'a student can mark their external registration complete after returning from the organiser site');
+update public.external_event_registrations
+set status='registered',registration_method='self_reported',updated_at=now()
+where user_id=auth.uid();
+select is(
+  (select status from public.external_event_registrations where user_id=auth.uid()),
+  'registered',
+  'a student can mark their external registration complete after returning from the organiser site'
+);
 
 select throws_ok($$
   insert into public.external_event_registrations(
@@ -156,12 +159,10 @@ select set_config(
   (select user_id::text from cnx_external_registration_test_users where role_name='student_a'),
   true
 );
-select lives_ok($$
-  update public.external_event_registrations
-  set status='withdrawn',updated_at=now()
-  where user_id=auth.uid()
-    and hackathon_id=(select event_id from cnx_external_registration_test_events where event_type='external')
-$$,'a student can update their own self-reported external status');
+update public.external_event_registrations
+set status='withdrawn',updated_at=now()
+where user_id=auth.uid()
+  and hackathon_id=(select event_id from cnx_external_registration_test_events where event_type='external');
 select is(
   (select status from public.external_event_registrations where user_id=auth.uid()),
   'withdrawn',
