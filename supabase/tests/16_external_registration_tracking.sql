@@ -85,15 +85,14 @@ select set_config(
   (select user_id::text from cnx_external_registration_test_users where role_name='student_a'),
   true
 );
-select lives_ok($$
-  insert into public.external_event_registrations(
-    hackathon_id,user_id,status,registration_method,registration_url_snapshot
-  )
-  values(
-    (select event_id from cnx_external_registration_test_events where event_type='external'),
-    auth.uid(),'pending_external','code_nexus_handoff','https://example.invalid/external/register'
-  )
-$,'a student can start an external organiser registration handoff');
+insert into public.external_event_registrations(
+  hackathon_id,user_id,status,registration_method,registration_url_snapshot
+)
+values(
+  (select event_id from cnx_external_registration_test_events where event_type='external'),
+  auth.uid(),'pending_external','code_nexus_handoff','https://example.invalid/external/register'
+);
+select pass('a student can start an external organiser registration handoff');
 
 select is(
   (select count(*) from public.external_event_registrations where user_id=auth.uid()),
@@ -183,16 +182,25 @@ select is(
   'a different student cannot read another users external registration'
 );
 
-select throws_ok($$
-  insert into public.external_event_registrations(
-    hackathon_id,user_id,status,registration_method,registration_url_snapshot
-  )
-  values(
-    (select event_id from cnx_external_registration_test_events where event_type='external'),
-    (select user_id from cnx_external_registration_test_users where role_name='student_a'),
-    'registered','self_reported','https://example.invalid/external/register'
-  )
-$$,'42501',null,'a different student cannot write another users registration');
+do $test$
+declare denied boolean := false;
+begin
+  begin
+    insert into public.external_event_registrations(
+      hackathon_id,user_id,status,registration_method,registration_url_snapshot
+    )
+    values(
+      (select event_id from cnx_external_registration_test_events where event_type='external'),
+      (select user_id from cnx_external_registration_test_users where role_name='student_a'),
+      'registered','self_reported','https://example.invalid/external/register'
+    );
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'student wrote another account registration'; end if;
+end;
+$test$;
+select pass('a different student cannot write another users registration');
 
 select set_config(
   'request.jwt.claim.sub',
