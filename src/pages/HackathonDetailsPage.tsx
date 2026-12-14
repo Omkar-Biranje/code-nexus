@@ -242,7 +242,11 @@ function HackathonDetailsPage() {
               <DetailRow label="Skills" value={displayList(record.skills)} />
               <DetailRow label="Technologies" value={displayList(record.technologies)} />
             </DetailSection>
-          ) : null}
+          ) : (
+            <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
+              <p className="text-sm leading-6 text-[#65738B]">The source listing does not include event mode, location, skills or other overview details yet. Check the official event page before applying.</p>
+            </DetailSection>
+          )}
           {hasDateDetails ? (
             <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
               <DetailRow label="Registration opens" value={record.registration_start_at ? formatDateTime(record.registration_start_at) : ''} />
@@ -251,7 +255,12 @@ function HackathonDetailsPage() {
               <DetailRow label="Event end" value={record.event_end_at ? formatDateTime(record.event_end_at) : ''} />
               <DetailRow label="Submission deadline" value={record.submission_deadline ? formatDateTime(record.submission_deadline) : ''} />
             </DetailSection>
-          ) : null}
+          ) : (
+            <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
+              <p className="text-sm leading-6 text-[#65738B]">The source listing does not publish registration or event dates yet. Check the official event page before making plans.</p>
+              {officialEventLink ? <SourceLink href={officialEventLink} label="Check official event page" /> : null}
+            </DetailSection>
+          )}
           {hasEligibilityDetails ? (
             <DetailSection title="Eligibility and team requirements" icon={<Users className="h-4.5 w-4.5" aria-hidden="true" />}>
               <DetailRow label="Eligibility" value={displayText(record.eligibility)} />

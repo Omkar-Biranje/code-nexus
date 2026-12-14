@@ -38,7 +38,7 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
       ? 'Starts ' + formatDate(hackathon.event_start_at)
       : hackathon.event_end_at
         ? 'Ends ' + formatDate(hackathon.event_end_at)
-        : ''
+        : 'Dates not published in the event listing'
   const themeSkillValues = [...(hackathon.themes ?? []), ...(hackathon.skills ?? [])].filter(Boolean).slice(0, 6)
 
   return (
@@ -72,15 +72,14 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
       </div>
 
       <dl className="mt-5 grid flex-1 gap-3 text-sm">
-        {modeText || locationText ? (
-          <div className="flex gap-3">
+        <div className="flex gap-3">
             <Globe2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
             <div>
               <dt className="font-medium text-[#172033]">Mode / location</dt>
-              <dd className="text-[#65738B]">{[modeText, locationText].filter(Boolean).join(' · ')}</dd>
+              <dd className="text-[#65738B]">{[modeText, locationText].filter(Boolean).join(' · ') || 'Not specified in the event listing'}</dd>
             </div>
           </div>
-        ) : null}
+        </div>
         {hackathon.registration_deadline ? (
           <div className="flex gap-3">
             <Calendar className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
@@ -90,15 +89,14 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
             </div>
           </div>
         ) : null}
-        {eventDateText ? (
-          <div className="flex gap-3">
+        <div className="flex gap-3">
             <Clock3 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
             <div>
               <dt className="font-medium text-[#172033]">Event dates</dt>
               <dd className="text-[#65738B]">{eventDateText}</dd>
             </div>
           </div>
-        ) : null}
+        </div>
         {hackathon.source_name?.trim() ? (
           <div className="flex gap-3">
             <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
