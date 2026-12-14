@@ -220,13 +220,23 @@ select is(
   'registered',
   'the next waitlisted participant is promoted automatically'
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_b'),
+  true
+);
 select is(
-  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_hosted_test_users where role_name='participant_b') and notification_type='event_registration_status' and payload->>'status'='registered'),
+  (select count(*) from public.user_notifications where user_id=auth.uid() and notification_type='event_registration_status' and payload->>'status'='registered'),
   1::bigint,
   'the promoted participant receives a targeted in-app notification'
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_a'),
+  true
+);
 select is(
-  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_hosted_test_users where role_name='participant_a') and payload->>'status'='withdrawn'),
+  (select count(*) from public.user_notifications where user_id=auth.uid() and payload->>'status'='withdrawn'),
   0::bigint,
   'withdrawal does not emit a misleading status notification to the withdrawing student'
 );
@@ -287,15 +297,30 @@ select is(
   1::bigint,
   'announcement is persisted for the hosted event'
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_b'),
+  true
+);
 select is(
-  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_hosted_test_users where role_name='participant_b') and notification_type='event_announcement'),
+  (select count(*) from public.user_notifications where user_id=auth.uid() and notification_type='event_announcement'),
   1::bigint,
   'only the active accepted participant receives the announcement notification'
 );
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='participant_a'),
+  true
+);
 select is(
-  (select count(*) from public.user_notifications where user_id=(select user_id from cnx_hosted_test_users where role_name='participant_a') and notification_type='event_announcement'),
+  (select count(*) from public.user_notifications where user_id=auth.uid() and notification_type='event_announcement'),
   0::bigint,
   'withdrawn participants do not receive new participant announcements'
+);
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_hosted_test_users where role_name='owner'),
+  true
 );
 select is(
   (select count(*) from public.get_event_participant_profiles((select id from cnx_hosted_test_refs where ref_name='hosted_event'))),
