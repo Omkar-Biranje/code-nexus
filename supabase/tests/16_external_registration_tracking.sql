@@ -114,36 +114,63 @@ select is(
   'a student can mark their external registration complete after returning from the organiser site'
 );
 
-select throws_ok($$
-  insert into public.external_event_registrations(
-    hackathon_id,user_id,status,registration_method,registration_url_snapshot
-  )
-  values(
-    (select event_id from cnx_external_registration_test_events where event_type='hosted'),
-    auth.uid(),'registered','self_reported','https://example.invalid/hosted/register'
-  )
-$$,'42501',null,'the external tracker cannot be used for Code Nexus-hosted events');
+do $test$
+declare denied boolean := false;
+begin
+  begin
+    insert into public.external_event_registrations(
+      hackathon_id,user_id,status,registration_method,registration_url_snapshot
+    )
+    values(
+      (select event_id from cnx_external_registration_test_events where event_type='hosted'),
+      auth.uid(),'registered','self_reported','https://example.invalid/hosted/register'
+    );
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'external tracker unexpectedly accepted a hosted event'; end if;
+end
+$test$;
+select pass('the external tracker cannot be used for Code Nexus-hosted events');
 
-select throws_ok($$
-  insert into public.external_event_registrations(
-    hackathon_id,user_id,status,registration_method,registration_url_snapshot
-  )
-  values(
-    (select event_id from cnx_external_registration_test_events where event_type='external'),
-    (select user_id from cnx_external_registration_test_users where role_name='student_b'),
-    'registered','self_reported','https://example.invalid/external/register'
-  )
-$$,'42501',null,'a student cannot create an external registration for another user');
+do $test$
+declare denied boolean := false;
+begin
+  begin
+    insert into public.external_event_registrations(
+      hackathon_id,user_id,status,registration_method,registration_url_snapshot
+    )
+    values(
+      (select event_id from cnx_external_registration_test_events where event_type='external'),
+      (select user_id from cnx_external_registration_test_users where role_name='student_b'),
+      'registered','self_reported','https://example.invalid/external/register'
+    );
+  exception when insufficient_privilege then
+    denied := true;
+  end;
+  if not denied then raise exception 'student wrote another account registration'; end if;
+end
+$test$;
+select pass('a student cannot create an external registration for another user');
 
-select throws_ok($$
-  insert into public.external_event_registrations(
-    hackathon_id,user_id,status,registration_method,registration_url_snapshot
-  )
-  values(
-    (select event_id from cnx_external_registration_test_events where event_type='external'),
-    auth.uid(),'registered','provider_verified','https://example.invalid/external/register'
-  )
-$$,'23514',null,'the tracking record cannot claim provider-verified status');
+do $test$
+declare rejected boolean := false;
+begin
+  begin
+    insert into public.external_event_registrations(
+      hackathon_id,user_id,status,registration_method,registration_url_snapshot
+    )
+    values(
+      (select event_id from cnx_external_registration_test_events where event_type='external'),
+      auth.uid(),'registered','provider_verified','https://example.invalid/external/register'
+    );
+  exception when check_violation then
+    rejected := true;
+  end;
+  if not rejected then raise exception 'provider-verified status was accepted without integration'; end if;
+end
+$test$;
+select pass('the tracking record cannot claim provider-verified status');
 
 select set_config(
   'request.jwt.claim.sub',
