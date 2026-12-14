@@ -197,6 +197,11 @@ function SiteHeader() {
               </NavLink>
             ),
           )}
+          {user ? (
+            <NavLink to="/my-registrations" className={({ isActive }) => `cnx-nav-link ${navLinkClassName({ isActive })}`}>
+              My registrations
+            </NavLink>
+          ) : null}
         </nav>
 
         <div className="hidden items-center gap-2 xl:flex">
@@ -250,6 +255,15 @@ function SiteHeader() {
                 </NavLink>
               ),
             )}
+            {user ? (
+              <NavLink
+                to="/my-registrations"
+                className={({ isActive }) => `rounded-lg px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-[#EEF2FF] text-[#4263EB]' : 'text-[#65738B] hover:bg-[#F7F9FC] hover:text-[#172033]'}`}
+                onClick={closeMenu}
+              >
+                My registrations
+              </NavLink>
+            ) : null}
             <div className={`mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 ${user ? 'sm:grid-cols-2' : 'sm:grid-cols-2'}`}>
               {accountActions(true)}
             </div>
