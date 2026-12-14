@@ -117,12 +117,14 @@ function MyRegistrationsPage() {
     const hostedConfirmed = rows.filter((row) => row.status === 'registered' || row.status === 'accepted').length
     const waitlisted = rows.filter((row) => row.status === 'waitlisted').length
     const externalActive = externalRows.filter((row) => row.status === 'registered').length
+    const externalPending = externalRows.filter((row) => row.status === 'pending_external').length
     const closed = rows.filter((row) => ['withdrawn', 'cancelled', 'rejected'].includes(row.status)).length
       + externalRows.filter((row) => row.status === 'withdrawn').length
     return {
-      active: hostedConfirmed + externalActive,
+      active: hostedConfirmed + externalActive + externalPending,
       hostedConfirmed,
       externalActive,
+      externalPending,
       waitlisted,
       closed,
       total: rows.length + externalRows.length,
@@ -136,7 +138,7 @@ function MyRegistrationsPage() {
     return true
   })
   const externalVisible = externalRows.filter((row) => {
-    if (filter === 'active') return row.status === 'registered'
+    if (filter === 'active') return row.status === 'registered' || row.status === 'pending_external'
     if (filter === 'closed') return row.status === 'withdrawn'
     if (filter === 'waitlist') return false
     return true
@@ -183,9 +185,9 @@ function MyRegistrationsPage() {
             <p className="mt-1 text-xs leading-5 text-[#8995A9]">Waiting for an organiser place</p>
           </article>
           <article className="rounded-2xl border border-[#E5EAF2] bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">External self-reports</p>
-            <p className="mt-2 text-3xl font-semibold tabular-nums text-[#5264CE]">{stats.externalActive}</p>
-            <p className="mt-1 text-xs leading-5 text-[#8995A9]">Not verified by the external organiser</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">External activity</p>
+            <p className="mt-2 text-3xl font-semibold tabular-nums text-[#5264CE]">{stats.externalActive + stats.externalPending}</p>
+            <p className="mt-1 text-xs leading-5 text-[#8995A9]">{stats.externalPending} in progress · {stats.externalActive} self-reported</p>
           </article>
         </div>
       ) : null}
@@ -279,7 +281,7 @@ function MyRegistrationsPage() {
                 <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{externalVisible.length}</span>
               </div>
               <div className="mb-3 rounded-2xl border border-[#DCE4FF] bg-[#F7F8FF] p-4 text-xs leading-5 text-[#65738B]">
-                Partner-site registrations are personal tracking entries until the organiser provides an authorised API or webhook confirmation. These entries are never presented as provider-verified.
+                In progress means you opened the organiser registration link from Code Nexus. Marked complete means you confirmed it yourself. Neither status is provider-verified until an authorised organiser API or webhook is connected.
               </div>
               <div className="space-y-3">
                 {externalVisible.map((row) => (
@@ -287,14 +289,14 @@ function MyRegistrationsPage() {
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + (row.status === 'registered' ? statusStyle.registered : statusStyle.withdrawn)}>
-                            {row.status === 'registered' ? 'Marked registered' : 'Marked withdrawn'}
+                          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + (row.status === 'registered' ? statusStyle.registered : row.status === 'pending_external' ? statusStyle.waitlisted : statusStyle.withdrawn)}>
+                            {row.status === 'registered' ? 'Marked complete' : row.status === 'pending_external' ? 'In progress' : 'Marked withdrawn'}
                           </span>
-                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Self-reported</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{row.status === 'registered' ? 'Self-reported' : 'External handoff'}</span>
                         </div>
                         <h4 className="mt-3 text-lg font-semibold text-[#172033]">{row.event?.title ?? 'External hackathon'}</h4>
                         <div className="mt-2 flex flex-wrap gap-4 text-xs text-[#65738B]">
-                          <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4" /> Marked on {formatDateTime(row.registered_at)}</span>
+                          <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4" /> {row.status === 'pending_external' ? 'Started' : 'Updated'} {formatDateTime(row.registered_at)}</span>
                           {row.event?.registration_deadline ? <span>Deadline {formatDateTime(row.event.registration_deadline)}</span> : null}
                         </div>
                       </div>
@@ -303,10 +305,10 @@ function MyRegistrationsPage() {
                         <a href={row.registration_url_snapshot} target="_blank" rel="noreferrer noopener" className={getButtonClassName('outline')}>
                           Open organiser page <ExternalLink className="h-4 w-4" />
                         </a>
-                        {row.status === 'registered' ? <Link to="/teams" className={getButtonClassName('secondary')}><Users className="h-4 w-4" /> Find teammates</Link> : null}
-                        {row.status === 'registered' ? <Link to="/tasks" className={getButtonClassName('secondary')}><Wrench className="h-4 w-4" /> Build tools</Link> : null}
+                        {['registered', 'pending_external'].includes(row.status) ? <Link to="/teams" className={getButtonClassName('secondary')}><Users className="h-4 w-4" /> Find teammates</Link> : null}
+                        {['registered', 'pending_external'].includes(row.status) ? <Link to="/tasks" className={getButtonClassName('secondary')}><Wrench className="h-4 w-4" /> Build tools</Link> : null}
                         <button type="button" disabled={busyId === 'external-' + row.id} onClick={() => void updateExternal(row)} className={getButtonClassName('outline', 'disabled:opacity-60')}>
-                          {busyId === 'external-' + row.id ? 'Saving…' : row.status === 'registered' ? 'Mark withdrawn' : 'Mark registered again'}
+                          {busyId === 'external-' + row.id ? 'Saving…' : row.status === 'registered' ? 'Mark withdrawn' : row.status === 'pending_external' ? 'I completed registration' : 'Mark registered again'}
                         </button>
                       </div>
                     </div>
