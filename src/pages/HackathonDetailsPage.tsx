@@ -234,13 +234,13 @@ function HackathonDetailsPage() {
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           {hasOverviewDetails ? (
             <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Mode" value={formatMode(record.mode)} />
-              <DetailRow label="Location" value={displayText(record.location)} />
-              <DetailRow label="Country" value={displayText(record.country)} />
-              <DetailRow label="Difficulty" value={displayText(record.difficulty)} />
-              <DetailRow label="Themes" value={displayList(record.themes)} />
-              <DetailRow label="Skills" value={displayList(record.skills)} />
-              <DetailRow label="Technologies" value={displayList(record.technologies)} />
+              <DetailRow label="Mode" value={record.mode && record.mode !== 'unknown' ? formatMode(record.mode) : 'Not supplied in the event listing'} />
+              <DetailRow label="Location" value={record.location?.trim() || 'Not supplied in the event listing'} />
+              <DetailRow label="Country" value={record.country?.trim() || 'Not supplied in the event listing'} />
+              <DetailRow label="Difficulty" value={record.difficulty?.trim() || 'Not supplied in the event listing'} />
+              <DetailRow label="Themes" value={record.themes?.length ? displayList(record.themes) : 'Not supplied in the event listing'} />
+              <DetailRow label="Skills" value={record.skills?.length ? displayList(record.skills) : 'Not supplied in the event listing'} />
+              <DetailRow label="Technologies" value={record.technologies?.length ? displayList(record.technologies) : 'Not supplied in the event listing'} />
             </DetailSection>
           ) : (
             <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
@@ -249,11 +249,11 @@ function HackathonDetailsPage() {
           )}
           {hasDateDetails ? (
             <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Registration opens" value={record.registration_start_at ? formatDateTime(record.registration_start_at) : ''} />
-              <DetailRow label="Registration deadline" value={record.registration_deadline ? formatDateTime(record.registration_deadline) : ''} />
-              <DetailRow label="Event start" value={record.event_start_at ? formatDateTime(record.event_start_at) : ''} />
-              <DetailRow label="Event end" value={record.event_end_at ? formatDateTime(record.event_end_at) : ''} />
-              <DetailRow label="Submission deadline" value={record.submission_deadline ? formatDateTime(record.submission_deadline) : ''} />
+              <DetailRow label="Registration opens" value={record.registration_start_at ? formatDateTime(record.registration_start_at) : 'Not supplied in the event listing'} />
+              <DetailRow label="Registration deadline" value={record.registration_deadline ? formatDateTime(record.registration_deadline) : 'Not supplied in the event listing'} />
+              <DetailRow label="Event start" value={record.event_start_at ? formatDateTime(record.event_start_at) : 'Not supplied in the event listing'} />
+              <DetailRow label="Event end" value={record.event_end_at ? formatDateTime(record.event_end_at) : 'Not supplied in the event listing'} />
+              <DetailRow label="Submission deadline" value={record.submission_deadline ? formatDateTime(record.submission_deadline) : 'Not supplied in the event listing'} />
             </DetailSection>
           ) : (
             <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
@@ -263,12 +263,12 @@ function HackathonDetailsPage() {
           )}
           {hasEligibilityDetails ? (
             <DetailSection title="Eligibility and team requirements" icon={<Users className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Eligibility" value={displayText(record.eligibility)} />
-              <DetailRow label="Eligible branches" value={displayList(record.eligible_branches)} />
-              <DetailRow label="Eligible years" value={displayList(record.eligible_years)} />
-              <DetailRow label="Team size" value={formatTeamSize(record.team_size_min, record.team_size_max)} />
-              <DetailRow label="Entry fee" value={formatEntryFee(record.entry_fee, record.currency)} />
-              <DetailRow label="Prize" value={formatPrize(record)} />
+              <DetailRow label="Eligibility" value={record.eligibility?.trim() || 'Not supplied in the event listing'} />
+              <DetailRow label="Eligible branches" value={record.eligible_branches?.length ? displayList(record.eligible_branches) : 'Not supplied in the event listing'} />
+              <DetailRow label="Eligible years" value={record.eligible_years?.length ? displayList(record.eligible_years) : 'Not supplied in the event listing'} />
+              <DetailRow label="Team size" value={record.team_size_min != null || record.team_size_max != null ? formatTeamSize(record.team_size_min, record.team_size_max) : 'Not supplied in the event listing'} />
+              <DetailRow label="Entry fee" value={record.entry_fee != null ? formatEntryFee(record.entry_fee, record.currency) : 'Not supplied in the event listing'} />
+              <DetailRow label="Prize" value={record.prize_description?.trim() || record.prize_amount != null ? formatPrize(record) : 'Not supplied in the event listing'} />
             </DetailSection>
           ) : null}
         </div>
