@@ -29,9 +29,18 @@ grant select on cnx_external_registration_test_events to authenticated;
 insert into cnx_external_registration_test_events(event_type,event_id)
 values ('external',gen_random_uuid()),('hosted',gen_random_uuid());
 
+-- Hosted events must reference a real organizer profile and creator. Provision
+-- that owner in the disposable transaction so the fixture satisfies the same
+-- ownership invariant enforced for production rows.
+insert into public.organizer_profiles(display_name,organizer_type,created_by)
+select 'CI Hosted Organizer','community',user_id
+from cnx_external_registration_test_users
+where role_name='student_a';
+
 insert into public.hackathons(
   id,title,slug,event_origin,publication_status,verification_status,
-  registration_url,registration_host_type,registration_url_verified_at
+  registration_url,registration_host_type,registration_url_verified_at,
+  organizer_profile_id,created_by
 )
 select
   e.event_id,
@@ -42,7 +51,15 @@ select
   'verified',
   'https://example.invalid/'||e.event_type||'/register',
   case e.event_type when 'external' then 'official_event_platform' else 'code_nexus' end,
-  now()
+  now(),
+  case when e.event_type='hosted' then (
+    select op.id from public.organizer_profiles op
+    where op.created_by=(select user_id from cnx_external_registration_test_users where role_name='student_a')
+    order by op.created_at desc limit 1
+  ) else null end,
+  case when e.event_type='hosted' then (
+    select user_id from cnx_external_registration_test_users where role_name='student_a'
+  ) else null end
 from cnx_external_registration_test_events e;
 
 select set_config('request.jwt.claim.role','authenticated',true);
