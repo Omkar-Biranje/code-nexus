@@ -79,7 +79,6 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
               <dd className="text-[#65738B]">{[modeText, locationText].filter(Boolean).join(' · ') || 'Not specified in the event listing'}</dd>
             </div>
           </div>
-        </div>
         {hackathon.registration_deadline ? (
           <div className="flex gap-3">
             <Calendar className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
@@ -96,7 +95,6 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
               <dd className="text-[#65738B]">{eventDateText}</dd>
             </div>
           </div>
-        </div>
         {hackathon.source_name?.trim() ? (
           <div className="flex gap-3">
             <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
