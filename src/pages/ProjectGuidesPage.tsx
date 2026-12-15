@@ -123,6 +123,33 @@ function ProjectGuidesPage() {
         </p>
       </div>
 
+
+      <section className="mt-8 rounded-3xl border border-[#E5EAF2] bg-white p-6 sm:p-8" aria-labelledby="team-collaboration-guide-title">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 flex-none items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4263EB]"><Users className="h-5 w-5" aria-hidden="true"/></span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#4263EB]">Working together in Code Nexus</p>
+            <h2 id="team-collaboration-guide-title" className="mt-1 text-xl font-semibold text-[#172033]">From a team request to shared tasks</h2>
+            <p className="mt-2 text-sm leading-6 text-[#65738B]">Send a short introduction when requesting to join, track the decision in Teams → My requests, and check Notifications for the leader’s response. Once you are a member, open a task and use Discuss to keep comments with the work they relate to.</p>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
+          <div className="rounded-2xl bg-[#F7F9FC] p-4">
+            <p className="text-sm font-semibold text-[#172033]">1. Introduce yourself</p>
+            <p className="mt-1 text-xs leading-5 text-[#65738B]">Add up to 500 characters about your skills, interests or how you can contribute to a recruiting team.</p>
+          </div>
+          <div className="rounded-2xl bg-[#F7F9FC] p-4">
+            <p className="text-sm font-semibold text-[#172033]">2. Track the decision</p>
+            <p className="mt-1 text-xs leading-5 text-[#65738B]">See pending, accepted, declined or withdrawn requests. You can withdraw an application while it is pending.</p>
+          </div>
+          <div className="rounded-2xl bg-[#F7F9FC] p-4">
+            <p className="text-sm font-semibold text-[#172033]">3. Discuss each task</p>
+            <p className="mt-1 text-xs leading-5 text-[#65738B]">Task comments are the current in-team discussion channel. Code Nexus does not yet provide a separate team-wide chat or direct messages.</p>
+          </div>
+        </div>
+        <Link to="/teams" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB] hover:text-[#2F4EC9]">Find a team <ArrowRight className="h-4 w-4" aria-hidden="true"/></Link>
+      </section>
+
       <div className="mt-9 grid gap-5 lg:grid-cols-2">
         {starters.map((starter, index) => (
           <article key={starter.title} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm sm:p-7">
