@@ -25,6 +25,24 @@ describe('withRequestTimeout', () => {
     expect(signal?.aborted).toBe(true)
   })
 
+  it('allows a caller to cancel an in-flight operation', async () => {
+    const caller = new AbortController()
+    let operationSignal: AbortSignal | undefined
+    const operation = withRequestTimeout(
+      signal => {
+        operationSignal = signal
+        return new Promise<string>(() => undefined)
+      },
+      100,
+      'Request timed out.',
+      { signal: caller.signal },
+    )
+
+    caller.abort()
+    await expect(operation).rejects.toMatchObject({ name: 'AbortError' })
+    expect(operationSignal?.aborted).toBe(true)
+  })
+
   it('preserves errors thrown by the underlying operation', async () => {
     const failure = new Error('Database request failed.')
     await expect(withRequestTimeout(() => Promise.reject(failure), 100)).rejects.toBe(failure)
