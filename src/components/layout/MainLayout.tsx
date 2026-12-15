@@ -1,8 +1,25 @@
-import { Outlet } from 'react-router'
+import { useEffect } from 'react'
+import { Outlet, useLocation } from 'react-router'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
 
 function MainLayout() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    const canonicalUrl = new URL(pathname, 'https://code-nexus-nu.vercel.app').toString()
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!canonical) {
+      canonical = document.createElement('link')
+      canonical.rel = 'canonical'
+      document.head.appendChild(canonical)
+    }
+    canonical.href = canonicalUrl
+
+    const openGraphUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')
+    if (openGraphUrl) openGraphUrl.content = canonicalUrl
+  }, [pathname])
+
   return (
     <div className="cnx-layout flex min-h-screen flex-col text-[#172033]">
       <div className="cnx-atmosphere" aria-hidden="true">
