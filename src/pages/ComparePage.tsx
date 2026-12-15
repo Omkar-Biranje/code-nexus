@@ -132,7 +132,7 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
               <span className="inline-flex items-center gap-1.5">
                 <span className={signalTone(signal.score)}>{signal.score === null ? 'Unknown' : signal.score + '%'}</span>
                 {signal.score === null ? (
-                  <span className="cnx-compare-unknown-help" title="Not enough listing/profile data to score this signal." aria-label="Not enough listing/profile data to score this signal.">
+                  <span className="cnx-compare-unknown-help" role="img" title="Not enough listing/profile data to score this signal." aria-label="Not enough listing/profile data to score this signal.">
                     <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                 ) : null}
