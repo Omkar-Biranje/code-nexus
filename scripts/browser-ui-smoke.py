@@ -104,6 +104,7 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
 
     delay_hackathons = False
     compare_fixture_enabled = False
+    compare_profile_mode = "complete"
     compare_records = make_compare_fixtures()
 
     def log_message(self, _format: str, *_args: object) -> None:
@@ -156,6 +157,18 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
                 query = parse_qs(parsed.query)
                 id_filter = query.get("id", [""])[0]
                 selected = self.__class__.compare_records
+                if self.__class__.compare_profile_mode == "screenshot":
+                    selected = [dict(record) for record in selected]
+                    for record in selected:
+                        if record["id"] == "11111111-1111-4111-8111-111111111111":
+                            record.update({
+                                "skills": [],
+                                "technologies": [],
+                                "themes": ["Health"],
+                                "eligible_branches": [],
+                                "eligible_years": [],
+                                "mode": "online",
+                            })
                 if id_filter.startswith("eq."):
                     event_id = id_filter[3:]
                     selected = [record for record in selected if record["id"] == event_id]
@@ -172,18 +185,29 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             self._send_json(SMOKE_USER)
             return
         if path == "/rest/v1/student_profiles":
-            self._send_json({
-                "branch": "Computer Science",
-                "semester": 1,
-                "country": "India",
-                "interests": ["AI", "Web Development"],
-            })
+            if self.__class__.compare_profile_mode == "screenshot":
+                self._send_json({
+                    "branch": "Computer Science",
+                    "semester": 1,
+                    "country": "India",
+                    "interests": ["AI"],
+                })
+            else:
+                self._send_json({
+                    "branch": "Computer Science",
+                    "semester": 1,
+                    "country": "India",
+                    "interests": ["AI", "Web Development"],
+                })
             return
         if path == "/rest/v1/student_skills":
-            self._send_json([
-                {"skill_name": "React", "proficiency": 5},
-                {"skill_name": "Python", "proficiency": 3},
-            ])
+            if self.__class__.compare_profile_mode == "screenshot":
+                self._send_json([])
+            else:
+                self._send_json([
+                    {"skill_name": "React", "proficiency": 5},
+                    {"skill_name": "Python", "proficiency": 3},
+                ])
             return
         if path == "/rest/v1/saved_hackathons":
             self._send_json(None)
@@ -340,6 +364,28 @@ def main() -> None:
         compare_browser.get_by_role("button", name="Clear board").click()
         expect(compare_browser.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
         print("PASS: Compare remove, reload persistence and clear-board action")
+
+        # Screenshot regression: unknown skills/eligibility plus 0% interest and online format
+        # must produce 10% fit at 35% evidence coverage, never a definitive best-match label.
+        MockSupabaseHandler.compare_profile_mode = "screenshot"
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', JSON.stringify(['11111111-1111-4111-8111-111111111111']))")
+        compare_browser.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        screenshot_card = compare_browser.locator(".cnx-compare-card").first
+        expect(screenshot_card.get_by_text("10%", exact=True)).to_be_visible()
+        expect(screenshot_card.get_by_text("Evidence coverage: 35%", exact=False)).to_be_visible()
+        expect(screenshot_card.get_by_text("Provisional best option — incomplete profile data", exact=True)).to_be_visible()
+        expect(screenshot_card.get_by_text("Low evidence", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_text("Your profile is incomplete", exact=True)).to_be_visible()
+        expect(compare_browser.locator(".cnx-compare-card.is-best")).to_have_count(0)
+        unknown_row = screenshot_card.locator(".cnx-compare-signal-row").filter(has=screenshot_card.locator(".cnx-compare-signal.is-unknown")).first
+        expect(unknown_row.locator(".cnx-compare-signal-track")).to_have_count(0)
+        methodology = compare_browser.locator(".cnx-compare-method")
+        methodology.locator("summary").click()
+        expect(methodology).to_contain_text("Skills 45%, Interests 25%, Branch/year eligibility 20%, and Format/location 10%")
+        expect(methodology).to_contain_text("Unknown signals count as 0 points")
+        expect(methodology).to_contain_text("Evidence coverage equals the total weight of known signals divided by 100")
+        print("PASS: incomplete-profile 10%/35% fixture, provisional recommendation and unknown-signal presentation")
+        MockSupabaseHandler.compare_profile_mode = "complete"
 
         # Verify the account menu and dashboard workspace surfaces with a non-admin session.
         compare_browser.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
