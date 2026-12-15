@@ -9,13 +9,76 @@ from __future__ import annotations
 
 import os
 import re
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
 
 BASE_URL = os.environ.get("CODE_NEXUS_BASE_URL", "http://127.0.0.1:4173").rstrip("/")
 ARTIFACTS = Path("artifacts/browser-ui-smoke")
+
+
+class MockSupabaseHandler(BaseHTTPRequestHandler):
+    """Small deterministic PostgREST stub for cold-load and timeout UI tests."""
+
+    delay_next_hackathons = False
+
+    def log_message(self, _format: str, *_args: object) -> None:
+        return
+
+    def _write_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            self.headers.get("Access-Control-Request-Headers", "*"),
+        )
+        self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Range-Unit, Content-Type")
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._write_cors_headers()
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        if urlsplit(self.path).path != "/rest/v1/hackathons":
+            body = b"{}"
+            self.send_response(200)
+        else:
+            should_delay = self.__class__.delay_next_hackathons
+            self.__class__.delay_next_hackathons = False
+            if should_delay:
+                # Stay pending beyond the app's 8-second request deadline.
+                time.sleep(10)
+            body = b"[]"
+            self.send_response(200)
+
+        self._write_cors_headers()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Range", "0-0/0")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # The browser correctly aborts the deliberately delayed request.
+            pass
+
+
+def wait_for_explore_terminal_state(page) -> None:
+    page.wait_for_function(
+        r"""() => {
+          const content = document.querySelector('main')?.innerText ?? document.body.innerText;
+          return /Showing\s+\d+\s+of\s+\d+\s+published opportunities/.test(content)
+            || /No hackathons discovered yet|No matching hackathons found|Unable to load hackathons|Supabase setup required/.test(content);
+        }""",
+        timeout=10_000,
+    )
+
 
 
 def assert_no_horizontal_overflow(page, width: int) -> None:
@@ -28,6 +91,10 @@ def assert_no_horizontal_overflow(page, width: int) -> None:
 
 def main() -> None:
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    mock_supabase = None
+    if os.environ.get("CODE_NEXUS_USE_MOCK_SUPABASE") == "1":
+        mock_supabase = ThreadingHTTPServer(("127.0.0.1", 8765), MockSupabaseHandler)
+        Thread(target=mock_supabase.serve_forever, daemon=True).start()
     page_errors: list[str] = []
 
     with sync_playwright() as playwright:
@@ -64,6 +131,32 @@ def main() -> None:
         expect(desktop.locator("#search")).to_have_value("browser smoke query")
         expect(desktop.get_by_role("heading", name="Filters")).to_be_visible()
         print("PASS: Explore navigation and search input interaction")
+
+        # A first-time visitor must never remain on the loading skeleton.
+        # Attempt one returns an empty published feed; attempt two holds the
+        # PostgREST request past the 8-second deadline and must show Retry.
+        for attempt in range(2):
+            cold_page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+            if attempt == 1:
+                MockSupabaseHandler.delay_next_hackathons = True
+            started_at = time.monotonic()
+            cold_page.goto(BASE_URL + "/explore", wait_until="domcontentloaded", timeout=60000)
+            expect(cold_page.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
+            wait_for_explore_terminal_state(cold_page)
+            elapsed = time.monotonic() - started_at
+            assert elapsed <= 10.0, f"Explore cold load took {elapsed:.2f}s to reach a terminal state"
+            if attempt == 0:
+                expect(cold_page.get_by_role("heading", name="No hackathons discovered yet")).to_be_visible()
+                print(f"PASS: cold Explore load reached empty state in {elapsed:.2f}s")
+            else:
+                expect(cold_page.get_by_role("heading", name="Unable to load hackathons")).to_be_visible()
+                expect(cold_page.get_by_role("alert")).to_contain_text("8 seconds")
+                retry_button = cold_page.get_by_role("button", name="Try again")
+                expect(retry_button).to_be_visible()
+                retry_button.click()
+                expect(cold_page.get_by_role("heading", name="No hackathons discovered yet")).to_be_visible(timeout=5000)
+                print(f"PASS: stalled Explore request timed out in {elapsed:.2f}s and Retry recovered")
+            cold_page.close()
 
         # Form validation must stop before the Supabase network layer is invoked.
         desktop.goto(BASE_URL + "/signup", wait_until="networkidle", timeout=60000)
@@ -153,6 +246,10 @@ def main() -> None:
             raise AssertionError("Uncaught browser page errors: " + " | ".join(page_errors))
 
         browser.close()
+
+    if mock_supabase is not None:
+        mock_supabase.shutdown()
+        mock_supabase.server_close()
 
     print("PASS: all Code Nexus browser UI smoke checks completed")
     print("NOTE: These tests do not send confirmation/reset emails or sign in to real Supabase accounts.")
