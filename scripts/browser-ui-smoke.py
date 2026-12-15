@@ -327,7 +327,7 @@ def main() -> None:
         best_title = compare_browser.locator(".cnx-compare-card.is-best h3").inner_text()
         assert best_title == "CNX QA Hackathon 3", f"Unexpected best-match result: {best_title}"
         expect(compare_browser.get_by_role("heading", name="Quick decision matrix")).to_be_visible()
-        expect(compare_browser.get_by_text("Compatibility estimate", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="Compatibility breakdown")).to_be_visible()
         print("PASS: populated Compare board, profile compatibility and best-match highlight")
 
         compare_browser.get_by_role("button", name="Remove CNX QA Hackathon 2").click()
