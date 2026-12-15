@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /notifications
+Disallow: /teams
+Disallow: /skill-gaps
+Disallow: /tasks
+Disallow: /workspace/
+Disallow: /organizer
+Disallow: /my-registrations
+Disallow: /admin
+Sitemap: https://code-nexus-hackmind1.vercel.app/sitemap.xml

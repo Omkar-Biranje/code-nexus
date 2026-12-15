@@ -6,20 +6,26 @@ describe('Supabase auth email error messages', () => {
     expect(authActionErrorMessage({
       code: 'email_address_not_authorized',
       message: 'Email address not authorized',
-    })).toContain('configure custom SMTP')
+    })).toContain('try again later')
   })
 
   it('recognizes the external-recipient restriction in an error message', () => {
-    expect(authActionErrorMessage(new Error('email_address_not_authorized'))).toContain('No email was delivered')
+    expect(authActionErrorMessage(new Error('email_address_not_authorized'))).toContain('support contact')
   })
 
   it('recognizes the provider wording without the error-code underscores', () => {
-    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('configure custom SMTP')
-    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('No email was delivered')
+    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('try again later')
+    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('support contact')
   })
 
   it('explains the hosted email rate limit', () => {
-    expect(authActionErrorMessage({ code: 'over_email_send_rate_limit' })).toContain('sending limit')
+    expect(authActionErrorMessage({ code: 'over_email_send_rate_limit' })).toContain('Wait a little')
+  })
+
+  it('does not expose backend setup details in student-facing messages', () => {
+    const message = authActionErrorMessage(new Error('SMTP error in Supabase project owner redirect URL'))
+    expect(message).not.toMatch(/supabase|smtp|project owner|redirect url/i)
+    expect(message).toContain('try again later')
   })
 
   it('preserves unrelated provider errors for diagnosis', () => {

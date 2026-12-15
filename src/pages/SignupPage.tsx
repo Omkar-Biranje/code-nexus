@@ -17,10 +17,15 @@ function SignupPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    if (!termsAccepted) {
+      setError('Please review and accept the Terms of Use and Privacy Notice.')
+      return
+    }
     if (password.length < 8) {
       setError('Use a password with at least 8 characters.')
       return
@@ -47,6 +52,8 @@ function SignupPage() {
             full_name: fullName.trim(),
             college: college.trim() || null,
             branch: branch.trim() || null,
+            terms_accepted_at: new Date().toISOString(),
+            privacy_notice_version: '2026-12-15',
           },
         },
       })
@@ -74,15 +81,13 @@ function SignupPage() {
           <p className="mt-7 text-sm font-semibold text-[#4263EB]">One last step</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">Check your inbox</h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-[#65738B]">
-            Supabase accepted the sign-up request for <strong className="font-semibold text-[#172033]">{email}</strong>.
-            If this address is eligible for a new account, a confirmation email should arrive. Check your inbox and spam folder.
-            If it does not arrive, continue to sign in and use the resend option, or ask the project owner to verify custom SMTP.
+            We received the sign-up request for <strong className="font-semibold text-[#172033]">{email}</strong>.
+            If this address is eligible for a new account, a confirmation message should arrive. Check your inbox and spam folder.
           </p>
-          <Link to="/login" className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556d8]">
+          <Link to={'/login?resend=1&email=' + encodeURIComponent(email)} className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556d8]">
             Continue to sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <p className="mt-5 text-xs leading-5 text-[#8995A9]">If the message does not arrive, ask the project owner to verify custom SMTP in Supabase. External tester addresses cannot receive mail from the built-in sender. Email confirmation stays enabled.</p>
-        </div>
+          <p className="mt-5 text-xs leading-5 text-[#8995A9]">Didn’t receive a message? You can request another confirmation link from the sign-in page.</p>        </div>
       </section>
     )
   }
@@ -167,8 +172,12 @@ function SignupPage() {
               </div>
             </div>
 
+            <label className="flex items-start gap-3 text-xs leading-5 text-[#65738B]">
+              <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#4263EB] focus:ring-[#4263EB]" />
+              <span>I agree to the <Link to="/terms" className="font-semibold text-[#4263EB] underline">Terms of Use</Link> and acknowledge the <Link to="/privacy" className="font-semibold text-[#4263EB] underline">Privacy Notice</Link>.</span>
+            </label>
             <p className="text-xs leading-5 text-[#8995A9]">Your college and branch are saved as profile details. They do not grant admin or organizer permissions.</p>
-            <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#4263EB]/20 transition hover:bg-[#3556d8] disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={busy || !termsAccepted} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#4263EB]/20 transition hover:bg-[#3556d8] disabled:cursor-not-allowed disabled:opacity-60">
               {busy ? 'Creating account…' : 'Create account'}
               {!busy ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
             </button>

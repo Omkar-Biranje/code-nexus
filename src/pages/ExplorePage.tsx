@@ -50,6 +50,10 @@ function ExplorePage() {
   )
   const filterDebounceRef = useRef<number | null>(null)
   const appliedFiltersRef = useRef(appliedFilters)
+  const requestSequenceRef = useRef(0)
+  const recordsRef = useRef(records)
+
+  useEffect(() => { recordsRef.current = records }, [records])
 
   useEffect(() => {
     const supabase = getSupabaseClient()
@@ -120,40 +124,64 @@ function ExplorePage() {
   }
 
   const load = useCallback(async (filters: HackathonFilters, quiet = false) => {
-    if (!quiet) setState('loading')
-    setError(undefined)
-    const result = await fetchPublishedHackathons(filters)
-    setLastRefreshedAt(new Date())
-
-    if (result.status === 'not_configured') {
+    const requestId = ++requestSequenceRef.current
+    if (!quiet) {
+      setState('loading')
+      setError(undefined)
+    }
+    let timeoutId: number | undefined
+    try {
+      const result = await Promise.race([
+        fetchPublishedHackathons(filters),
+        new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => reject(new Error('timeout')), 10_000)
+        }),
+      ])
+      if (requestId !== requestSequenceRef.current) return
+      setLastRefreshedAt(new Date())
+      if (result.status === 'not_configured') {
+        setRecords([])
+        setTotal(0)
+        setState('not_configured')
+        return
+      }
+      if (result.status === 'error') {
+        if (quiet && recordsRef.current.length > 0) {
+          setRefreshNotice('Could not refresh listings. Your current results are still shown; try Refresh listings again.')
+          return
+        }
+        setRecords([])
+        setTotal(0)
+        setError('We could not load hackathons right now. Check your connection and try again.')
+        setState('error')
+        return
+      }
+      if (result.status === 'empty') {
+        setRecords(result.data?.records ?? [])
+        setTotal(result.data?.total ?? 0)
+        setState('empty')
+        return
+      }
+      if (result.status === 'ready' && result.data) {
+        setRecords(result.data.records)
+        setTotal(result.data.total)
+        setState(result.data.records.length === 0 ? 'empty' : 'ready')
+        return
+      }
       setRecords([])
       setTotal(0)
-      setState('not_configured')
-      return
-    }
-    if (result.status === 'error') {
-      setRecords([])
-      setTotal(0)
-      setError(result.error)
-      setState('error')
-      return
-    }
-    if (result.status === 'empty') {
-      setRecords(result.data?.records ?? [])
-      setTotal(result.data?.total ?? 0)
       setState('empty')
-      return
+    } catch {
+      if (requestId !== requestSequenceRef.current) return
+      if (quiet && recordsRef.current.length > 0) {
+        setRefreshNotice('The latest refresh took too long. Your current results are still shown.')
+        return
+      }
+      setError('This is taking longer than expected. Please try loading the hackathons again.')
+      setState('error')
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
     }
-    if (result.status === 'ready' && result.data) {
-      setRecords(result.data.records)
-      setTotal(result.data.total)
-      setState(result.data.records.length === 0 ? 'empty' : 'ready')
-      return
-    }
-
-    setRecords([])
-    setTotal(0)
-    setState('empty')
   }, [])
 
   useEffect(() => {
@@ -360,6 +388,12 @@ function ExplorePage() {
               </div>
             </div>
 
+            <details className="rounded-2xl border border-[#E8EDF5] bg-[#F8FAFD] p-3">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-[#34445E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4263EB]">
+                Advanced filters
+                <span className="mt-1 block text-xs font-normal text-[#8995A9]">Skills, technology, team size, fees, dates and eligibility</span>
+              </summary>
+              <div className="mt-4 space-y-4">
             <FilterInput id="skills" label="Skills (comma-separated)" value={draftFilters.skills} onChange={(v) => updateDraft('skills', v)} placeholder="React, Python" />
             <FilterInput id="technologies" label="Technologies (comma-separated)" value={draftFilters.technologies} onChange={(v) => updateDraft('technologies', v)} placeholder="AI, Web3" />
             <FilterInput id="themes" label="Themes (comma-separated)" value={draftFilters.themes} onChange={(v) => updateDraft('themes', v)} placeholder="Health, Sustainability" />
@@ -442,6 +476,8 @@ function ExplorePage() {
               </select>
             </div>
 
+              </div>
+            </details>
             <div className="flex flex-col gap-2 pt-2 sm:flex-row lg:flex-col">
               <Button type="submit" className="w-full justify-center">Apply filters</Button>
               <Button type="button" variant="secondary" className="w-full justify-center" onClick={resetFilters}>Reset</Button>

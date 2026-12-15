@@ -18,7 +18,7 @@ function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [mode, setMode] = useState<FormMode>(searchParams.get('recovery') === '1' ? 'recovery' : 'login')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(searchParams.get('email') ?? '')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -27,7 +27,7 @@ function LoginPage() {
   const [notice, setNotice] = useState(
     searchParams.get('confirmed') === '1' ? 'Your email is confirmed. Sign in to continue.' : '',
   )
-  const [canResendConfirmation, setCanResendConfirmation] = useState(false)
+  const [canResendConfirmation, setCanResendConfirmation] = useState(searchParams.get('resend') === '1')
 
   useEffect(() => {
     const supabase = getSupabaseClient()
@@ -58,7 +58,7 @@ function LoginPage() {
           redirectTo: `${window.location.origin}/login?recovery=1`,
         })
         if (resetError) throw resetError
-        setNotice('Supabase accepted the password-reset request. Check your inbox and spam folder. If no message arrives, ask the project owner to verify custom SMTP and the allowed redirect URLs.')
+        setNotice('If this address is eligible, a password-reset message should arrive soon. Check your inbox and spam folder.')
         setMode('login')
         return
       }
@@ -111,7 +111,7 @@ function LoginPage() {
         options: { emailRedirectTo: window.location.origin + '/login?confirmed=1' },
       })
       if (resendError) throw resendError
-      setNotice('Supabase accepted the confirmation resend request. Check your inbox and spam folder. If no message arrives, the project owner should verify custom SMTP and the allowed redirect URLs.')
+      setNotice('If this address is eligible, a confirmation message should arrive soon. Check your inbox and spam folder.')
       setCanResendConfirmation(false)
     } catch (caught) {
       setError(authActionErrorMessage(caught))
@@ -258,7 +258,7 @@ function LoginPage() {
             <Link to="/signup" className="font-semibold text-[#4263EB] hover:text-[#2949c8]">Create an account</Link>
           </p>
           <p className="mt-5 text-center text-xs leading-5 text-[#8995A9]">
-            Your account is secured by Supabase. Never share your password or verification link.
+            Keep your password private. Code Nexus will never ask you to share a password or verification link.
           </p>
         </div>
       </div>

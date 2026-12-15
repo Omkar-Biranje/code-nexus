@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import MainLayout from '../components/layout/MainLayout'
 import RequireAuth from './RequireAuth'
 
@@ -18,6 +18,7 @@ const ProfilePage = lazy(() => import('../pages/ProfilePage'))
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'))
 const ProjectWorkspacePage = lazy(() => import('../pages/ProjectWorkspacePage'))
 const ProjectGuidesPage = lazy(() => import('../pages/ProjectGuidesPage'))
+const LegalPage = lazy(() => import('../pages/LegalPage'))
 const SignupPage = lazy(() => import('../pages/SignupPage'))
 const TeamFinderPage = lazy(() => import('../pages/TeamFinderPage'))
 const SkillGapAnalysisPage = lazy(() => import('../pages/SkillGapAnalysisPage'))
@@ -50,6 +51,11 @@ function AppRoutes() {
         <Route path="hackathons/:hackathonId" element={withPageLoading(<HackathonDetailsPage />)} />
         <Route path="compare" element={withPageLoading(<ComparePage />)} />
         <Route path="project-guides" element={withPageLoading(<ProjectGuidesPage />)} />
+        <Route path="terms" element={withPageLoading(<LegalPage kind="terms" />)} />
+        <Route path="privacy" element={withPageLoading(<LegalPage kind="privacy" />)} />
+        <Route path="build" element={<Navigate to="/tasks" replace />} />
+        <Route path="guides" element={<Navigate to="/project-guides" replace />} />
+        <Route path="team-finder" element={<Navigate to="/teams" replace />} />
         <Route path="login" element={withPageLoading(<LoginPage />)} />
         <Route path="signup" element={withPageLoading(<SignupPage />)} />
         <Route element={<RequireAuth />}>

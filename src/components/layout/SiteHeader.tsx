@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
-import { Bell, BookOpen, CalendarDays, ChevronDown, Menu, Network, ShieldCheck, UserRound, Users, X } from 'lucide-react'
+import { Bell, BookOpen, CalendarDays, ChevronDown, Menu, Network, ShieldCheck, Target, UserRound, Users, X } from 'lucide-react'
 import { getButtonClassName } from '../ui/buttonStyles'
 import { getSupabaseClient } from '../../lib/supabase'
 
@@ -10,8 +10,6 @@ const primaryNavigation = [
   { label: 'Compare', to: '/compare' },
   { label: 'Teams', to: '/teams' },
   { label: 'Build', to: '/tasks' },
-  { label: 'Skill gaps', to: '/skill-gaps' },
-  { label: 'Guides', to: '/project-guides' },
 ]
 
 function navLinkClassName({ isActive }: { isActive: boolean }): string {
@@ -138,6 +136,7 @@ function SiteHeader() {
                 <Link to="/profile" onClick={closeMenu} className="cnx-menu-item"><UserRound className="h-4 w-4" />Profile</Link>
                 <Link to="/my-registrations" onClick={closeMenu} className="cnx-menu-item"><CalendarDays className="h-4 w-4" />My registrations</Link>
                 <Link to="/organizer" onClick={closeMenu} className="cnx-menu-item"><Users className="h-4 w-4" />Organizer portal</Link>
+                <Link to="/skill-gaps" onClick={closeMenu} className="cnx-menu-item"><Target className="h-4 w-4" />Skill gap analysis</Link>
                 <Link to="/project-guides" onClick={closeMenu} className="cnx-menu-item"><BookOpen className="h-4 w-4" />Project guides</Link>
                 {isAdmin ? <Link to="/admin" onClick={closeMenu} className="cnx-menu-item"><ShieldCheck className="h-4 w-4" />Admin operations</Link> : null}
               </div>
@@ -197,12 +196,7 @@ function SiteHeader() {
               </NavLink>
             ),
           )}
-          {user ? (
-            <NavLink to="/my-registrations" className={({ isActive }) => `cnx-nav-link ${navLinkClassName({ isActive })}`}>
-              My registrations
-            </NavLink>
-          ) : null}
-        </nav>
+</nav>
 
         <div className="hidden items-center gap-2 xl:flex">
           {desktopAccountActions()}
