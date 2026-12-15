@@ -102,19 +102,19 @@ select is(
 
 select is(
   (select pronargdefaults from pg_proc where oid='public.is_organizer_member(uuid,text[])'::regprocedure),
-  1,
+  1::smallint,
   'the organizer helper default argument remains compatible'
 );
 
 select is(
   (select pronargdefaults from pg_proc where oid='public.register_for_hosted_event(uuid,text,text,boolean)'::regprocedure),
-  3,
+  3::smallint,
   'hosted registration optional arguments remain compatible'
 );
 
 select is(
   (select pronargdefaults from pg_proc where oid='public.request_organizer_profile(text,text,text,text)'::regprocedure),
-  2,
+  2::smallint,
   'organizer request optional arguments remain compatible'
 );
 
