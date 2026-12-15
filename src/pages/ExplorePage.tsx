@@ -11,6 +11,7 @@ import Button from '../components/ui/Button'
 import type { HackathonFilters, HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathons, getDefaultHackathonFilters } from '../lib/hackathons'
 import { getSupabaseClient } from '../lib/supabase'
+import { RequestTimeoutError, withRequestTimeout } from '../lib/requestTimeout'
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
@@ -52,6 +53,18 @@ function ExplorePage() {
   const appliedFiltersRef = useRef(appliedFilters)
   const requestSequenceRef = useRef(0)
   const recordsRef = useRef(records)
+  const loadStateRef = useRef<LoadState>('loading')
+  const activeRequestRef = useRef<AbortController | null>(null)
+
+  const updateLoadState = useCallback((nextState: LoadState) => {
+    loadStateRef.current = nextState
+    setState(nextState)
+  }, [])
+
+  const updateRecords = useCallback((nextRecords: HackathonRecord[]) => {
+    recordsRef.current = nextRecords
+    setRecords(nextRecords)
+  }, [])
 
   useEffect(() => { recordsRef.current = records }, [records])
 
@@ -124,65 +137,91 @@ function ExplorePage() {
   }
 
   const load = useCallback(async (filters: HackathonFilters, quiet = false) => {
+    // Realtime/polling must never replace or supersede the first visible request.
+    // Also avoid spawning overlapping quiet refreshes during a busy source update.
+    if (quiet && (loadStateRef.current === 'loading' || activeRequestRef.current)) return
+
+    activeRequestRef.current?.abort()
+    const controller = new AbortController()
+    activeRequestRef.current = controller
     const requestId = ++requestSequenceRef.current
+
     if (!quiet) {
-      setState('loading')
+      updateLoadState('loading')
       setError(undefined)
+      setRefreshNotice('')
     }
-    let timeoutId: number | undefined
+
     try {
-      const result = await Promise.race([
-        fetchPublishedHackathons(filters),
-        new Promise<never>((_, reject) => {
-          timeoutId = window.setTimeout(() => reject(new Error('timeout')), 10_000)
-        }),
-      ])
+      const result = await withRequestTimeout(
+        signal => fetchPublishedHackathons(filters, { signal }),
+        8_000,
+        'The event database did not respond within 8 seconds. Please try again.',
+        { signal: controller.signal },
+      )
+
       if (requestId !== requestSequenceRef.current) return
       setLastRefreshedAt(new Date())
+
       if (result.status === 'not_configured') {
-        setRecords([])
+        updateRecords([])
         setTotal(0)
-        setState('not_configured')
+        updateLoadState('not_configured')
         return
       }
+
       if (result.status === 'error') {
         if (quiet && recordsRef.current.length > 0) {
           setRefreshNotice('Could not refresh listings. Your current results are still shown; try Refresh listings again.')
           return
         }
-        setRecords([])
+        updateRecords([])
         setTotal(0)
         setError('We could not load hackathons right now. Check your connection and try again.')
-        setState('error')
+        updateLoadState('error')
         return
       }
+
       if (result.status === 'empty') {
-        setRecords(result.data?.records ?? [])
+        updateRecords(result.data?.records ?? [])
         setTotal(result.data?.total ?? 0)
-        setState('empty')
+        updateLoadState('empty')
         return
       }
+
       if (result.status === 'ready' && result.data) {
-        setRecords(result.data.records)
+        updateRecords(result.data.records)
         setTotal(result.data.total)
-        setState(result.data.records.length === 0 ? 'empty' : 'ready')
+        updateLoadState(result.data.records.length === 0 ? 'empty' : 'ready')
         return
       }
-      setRecords([])
+
+      updateRecords([])
       setTotal(0)
-      setState('empty')
-    } catch {
+      updateLoadState('empty')
+    } catch (caught) {
       if (requestId !== requestSequenceRef.current) return
+
+      const timedOut = caught instanceof RequestTimeoutError
+      const message = timedOut
+        ? caught.message
+        : 'We could not load hackathons right now. Check your connection and try again.'
+
       if (quiet && recordsRef.current.length > 0) {
-        setRefreshNotice('The latest refresh took too long. Your current results are still shown.')
+        setRefreshNotice(timedOut
+          ? 'The latest refresh took too long. Your current results are still shown.'
+          : 'Could not refresh listings. Your current results are still shown.')
         return
       }
-      setError('This is taking longer than expected. Please try loading the hackathons again.')
-      setState('error')
+
+      updateRecords([])
+      setTotal(0)
+      setError(message)
+      updateLoadState('error')
     } finally {
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+      if (activeRequestRef.current === controller) activeRequestRef.current = null
     }
-  }, [])
+  }, [updateLoadState, updateRecords])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -191,6 +230,12 @@ function ExplorePage() {
 
     return () => window.clearTimeout(timeoutId)
   }, [appliedFilters, load, reloadKey])
+
+  useEffect(() => () => {
+    requestSequenceRef.current += 1
+    activeRequestRef.current?.abort()
+    activeRequestRef.current = null
+  }, [])
 
   useEffect(() => () => {
     if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
@@ -226,6 +271,7 @@ function ExplorePage() {
       })
 
     // A 60-second database check remains active as a fallback if Realtime disconnects.
+    // The load function skips background reads while the first request is still pending.
     const pollingId = window.setInterval(() => {
       void load(appliedFiltersRef.current, true)
     }, 60_000)
@@ -303,22 +349,22 @@ function ExplorePage() {
     <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="cnx-hero-panel flex flex-col gap-4 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
+          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Discover opportunities</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
             Find opportunities with checked event pages and registration destinations. A closed registration is removed even when the event itself takes place later. Details that organisers have not published remain unavailable rather than guessed.
           </p>
           <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
-            {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
+            {lastRefreshedAt ? `Last updated: ${lastRefreshedAt.toLocaleTimeString()}` : 'Checking available opportunities…'}
           </p>
           <p className="mt-1 text-xs text-[#8995A9]" aria-live="polite">
             {liveStatus === 'connected'
-              ? 'Live updates connected · automatic 60-second safety refresh active.'
+              ? 'Live event updates are on.'
               : liveStatus === 'polling'
-                ? 'Live connection unavailable · automatically checking the database every 60 seconds.'
+                ? 'Live updates are temporarily unavailable. We will keep your current results visible.'
                 : liveStatus === 'offline'
-                  ? 'Live updates unavailable because Supabase is not configured.'
-                  : 'Connecting to live updates · automatic 60-second safety refresh active.'}
+                  ? 'Live event updates are unavailable right now.'
+                  : 'Connecting to event updates…'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -327,7 +373,7 @@ function ExplorePage() {
             {syncing ? 'Syncing sources…' : isAdmin ? 'Sync & refresh' : 'Refresh listings'}
           </Button>
           <div className="max-w-60">
-            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Reloads the current database feed. Source discovery runs on schedule.'}</p>
+            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Refreshes the latest published opportunities.'}</p>
             {refreshNotice ? <p role="status" aria-live="polite" className="mt-2 max-w-72 text-xs leading-5 text-[#4263EB]">{refreshNotice}</p> : null}
           </div>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
@@ -486,7 +532,7 @@ function ExplorePage() {
         </aside>
 
         <div className="min-w-0">
-          {state === 'loading' ? <HackathonLoadingState label="Loading hackathon records…" /> : null}
+          {state === 'loading' ? <HackathonLoadingState label="Loading available hackathons…" /> : null}
           {state === 'not_configured' ? <HackathonConfigState /> : null}
           {state === 'error' ? <HackathonErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
           {state === 'empty' ? (
@@ -494,8 +540,8 @@ function ExplorePage() {
               title={activeFilterCount > 0 ? 'No matching hackathons found' : 'No hackathons discovered yet'}
               message={
                 activeFilterCount > 0
-                  ? 'No published, non-expired hackathon records match your current filters. Try adjusting or clearing filters.'
-                  : 'No published hackathon records are available in the database yet. This is not a placeholder—records will appear here only when real events are discovered, reviewed, and published.'
+                  ? 'No available opportunities match your current filters. Try adjusting or clearing your filters.'
+                  : 'No published opportunities are available yet. New events appear here after they are checked and published.'
               }
               action={
                 activeFilterCount > 0 ? (
@@ -512,7 +558,7 @@ function ExplorePage() {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[#65738B]">
                 <p>
                   Showing <span className="font-medium text-[#172033]">{records.length}</span> of{' '}
-                  <span className="font-medium text-[#172033]">{total}</span> published records
+                  <span className="font-medium text-[#172033]">{total}</span> published opportunities
                 </p>
                 <p>Expired registrations are not shown as open.</p>
               </div>

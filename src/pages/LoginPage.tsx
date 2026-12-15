@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getSupabaseClient } from '../lib/supabase'
 import { supabaseConfigMessage } from '../lib/env'
 import { authActionErrorMessage, isEmailConfirmationRequired } from '../lib/authErrors'
+import SupportLink from '../components/ui/SupportLink'
 
 type FormMode = 'login' | 'forgot' | 'recovery'
 
@@ -14,9 +15,23 @@ function safeNextPath(value: string | null): string {
   return value
 }
 
+function destinationLabel(path: string): string {
+  if (path === '/teams' || path.startsWith('/teams/')) return 'Teams'
+  if (path === '/tasks' || path.startsWith('/tasks/')) return 'the Build workspace'
+  if (path.startsWith('/workspace/')) return 'your team workspace'
+  if (path === '/profile' || path.startsWith('/profile/')) return 'your profile'
+  if (path === '/notifications' || path.startsWith('/notifications/')) return 'your notifications'
+  if (path === '/organizer' || path.startsWith('/organizer/')) return 'the Organizer portal'
+  if (path === '/my-registrations' || path.startsWith('/my-registrations/')) return 'your registrations'
+  return 'the page you requested'
+}
+
 function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const requestedNext = searchParams.get('next')
+  const safeRedirect = requestedNext ? safeNextPath(requestedNext) : null
+  const redirectNotice = safeRedirect ? 'Sign in to continue to ' + destinationLabel(safeRedirect) + '.' : ''
   const [mode, setMode] = useState<FormMode>(searchParams.get('recovery') === '1' ? 'recovery' : 'login')
   const [email, setEmail] = useState(searchParams.get('email') ?? '')
   const [password, setPassword] = useState('')
@@ -25,7 +40,7 @@ function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(
-    searchParams.get('confirmed') === '1' ? 'Your email is confirmed. Sign in to continue.' : '',
+    searchParams.get('confirmed') === '1' ? 'Your email is confirmed. Sign in to continue.' : redirectNotice,
   )
   const [canResendConfirmation, setCanResendConfirmation] = useState(searchParams.get('resend') === '1')
 
@@ -157,12 +172,12 @@ function LoginPage() {
           <p className="mt-3 text-sm leading-6 text-[#65738B]">{subtitle}</p>
 
           {notice ? (
-            <div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
+            <div role="status" aria-live="polite" aria-atomic="true" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
               {notice}
             </div>
           ) : null}
           {error ? (
-            <div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">
+            <div role="alert" aria-live="assertive" aria-atomic="true" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">
               {error}
             </div>
           ) : null}
@@ -215,12 +230,14 @@ function LoginPage() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Enter your password"
+                    aria-describedby="login-password-guidance"
                     className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-10 pr-12 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10"
                   />
                   <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8995A9] hover:text-[#4263EB]">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <p id="login-password-guidance" className="mt-2 text-xs leading-5 text-[#8995A9]">Use a unique passphrase. Longer passwords of 12 or more characters are recommended.</p>
               </div>
             ) : null}
 
@@ -260,6 +277,7 @@ function LoginPage() {
           <p className="mt-5 text-center text-xs leading-5 text-[#8995A9]">
             Keep your password private. Code Nexus will never ask you to share a password or verification link.
           </p>
+          <SupportLink className="mt-5 text-center" />
         </div>
       </div>
     </section>

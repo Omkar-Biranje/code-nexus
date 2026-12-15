@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import MainLayout from '../components/layout/MainLayout'
 import RequireAuth from './RequireAuth'
 
@@ -38,8 +38,31 @@ function PageLoading() {
   )
 }
 
+function FocusPageHeading({ children }: { children: ReactNode }) {
+  const pageRef = useRef<HTMLDivElement>(null)
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => {
+      const heading = pageRef.current?.querySelector('h1')
+      if (heading instanceof HTMLElement) {
+        heading.tabIndex = -1
+        heading.focus({ preventScroll: true })
+      }
+    })
+
+    return () => window.cancelAnimationFrame(frameId)
+  }, [pathname])
+
+  return <div ref={pageRef}>{children}</div>
+}
+
 function withPageLoading(element: ReactNode) {
-  return <Suspense fallback={<PageLoading />}>{element}</Suspense>
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <FocusPageHeading>{element}</FocusPageHeading>
+    </Suspense>
+  )
 }
 
 function AppRoutes() {

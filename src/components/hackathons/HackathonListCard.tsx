@@ -95,6 +95,15 @@ function HackathonListCard({ hackathon }: HackathonListCardProps) {
           </dt>
           <dd className="mt-0.5 pl-7 text-[#65738B]">{eventDateText}</dd>
         </div>
+        {hackathon.last_checked_at ? (
+          <div className="min-w-0">
+            <dt className="flex items-center gap-3 font-medium text-[#172033]">
+              <CheckCircle2 className="h-4 w-4 flex-none text-[#4263EB]" aria-hidden="true" />
+              Last checked
+            </dt>
+            <dd className="mt-0.5 pl-7 text-[#65738B]">{formatDateTime(hackathon.last_checked_at)}</dd>
+          </div>
+        ) : null}
         {hackathon.source_name?.trim() ? (
           <div className="min-w-0">
             <dt className="flex items-center gap-3 font-medium text-[#172033]">

@@ -133,6 +133,7 @@ function applySort(query: any, sort: HackathonSortOption) {
 
 export async function fetchPublishedHackathons(
   filters: HackathonFilters,
+  options: { signal?: AbortSignal } = {},
 ): Promise<HackathonDataResult<HackathonListResult>> {
   if (isMissingCredentials()) {
     return { status: 'not_configured' }
@@ -165,6 +166,7 @@ export async function fetchPublishedHackathons(
 
   query = applyCommonFilters(query, filters)
   query = applySort(query, filters.sort).range(from, to)
+  if (options.signal) query = query.abortSignal(options.signal)
 
   const { data, error, count } = await query
 
@@ -243,6 +245,7 @@ export async function fetchPublishedHackathonById(
 
 export async function fetchHomepageHackathons(
   limit = 3,
+  options: { signal?: AbortSignal } = {},
 ): Promise<HackathonDataResult<HackathonRecord[]>> {
   if (isMissingCredentials()) {
     return { status: 'not_configured' }
@@ -254,7 +257,7 @@ export async function fetchHomepageHackathons(
   }
 
   const nowIso = new Date().toISOString()
-  const { data, error } = await client
+  let query = client
     .from('hackathons')
     .select(HACKATHON_SELECT)
     .eq('publication_status', 'published')
@@ -267,6 +270,9 @@ export async function fetchHomepageHackathons(
     .order('registration_deadline', { ascending: true, nullsFirst: false })
     .order('event_start_at', { ascending: true, nullsFirst: false })
     .limit(limit)
+
+  if (options.signal) query = query.abortSignal(options.signal)
+  const { data, error } = await query
 
   if (error) {
     return { status: 'error', error: toErrorMessage(error) }

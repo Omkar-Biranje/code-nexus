@@ -37,7 +37,7 @@ function NetworkIllustration() {
             <div className="cnx-visual-info-card"><span className="cnx-visual-info-icon"><BadgeCheck className="h-4 w-4" aria-hidden="true" /></span><div><strong>Know why a match fits</strong><small>Skills · Interests · Availability · Roles</small></div><ArrowUpRight className="cnx-visual-info-arrow h-4 w-4" aria-hidden="true" /></div>
             <div className="cnx-visual-info-card"><span className="cnx-visual-info-icon cnx-visual-info-icon--teal"><CalendarDays className="h-4 w-4" aria-hidden="true" /></span><div><strong>Keep work moving</strong><small>Shared tasks · Owners · Milestones</small></div><ArrowUpRight className="cnx-visual-info-arrow h-4 w-4" aria-hidden="true" /></div>
           </div>
-          <div className="cnx-visual-footnote"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> Product workflow preview · no sample event or member data</div>
+          <div className="cnx-visual-footnote"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> One workspace for your journey from discovery to submission</div>
         </div>
       </div>
       <div className="cnx-visual-float cnx-visual-float--top"><span className="cnx-visual-float-icon"><BadgeCheck className="h-4 w-4" aria-hidden="true" /></span><span><strong>Official event details</strong><small>Clear source and registration links</small></span><Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /></div>
