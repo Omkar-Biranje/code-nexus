@@ -69,7 +69,10 @@ jobs:
       - name: Install locked Node dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Build the production app
+      - name: Build the production app with an isolated Supabase test endpoint
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:8765
+          VITE_SUPABASE_ANON_KEY: browser-smoke-anon-key
         run: npm run build
 
       - name: Install pinned Playwright
@@ -96,6 +99,7 @@ jobs:
       - name: Run desktop and mobile browser flows
         env:
           CODE_NEXUS_BASE_URL: http://127.0.0.1:4173
+          CODE_NEXUS_USE_MOCK_SUPABASE: "1"
         run: python scripts/browser-ui-smoke.py
 
       - name: Upload browser screenshots and server log
