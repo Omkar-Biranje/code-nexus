@@ -470,7 +470,7 @@ main aside { box-shadow:0 10px 28px rgba(21,34,56,.045); backdrop-filter:none; }
 .cnx-visual-content { padding:clamp(1rem,2.8vw,1.5rem); }
 .cnx-visual-heading { display:flex;align-items:flex-start;justify-content:space-between;gap:1rem; }
 .cnx-visual-overline { color:#6879c9;font-size:.59rem;font-weight:800;letter-spacing:.16em; }
-.cnx-visual-heading h3 { margin-top:.45rem;color:#182740;font-size:clamp(1.12rem,2.3vw,1.45rem);font-weight:750;letter-spacing:-.035em; }
+.cnx-visual-heading h2 { margin-top:.45rem;color:#182740;font-size:clamp(1.12rem,2.3vw,1.45rem);font-weight:750;letter-spacing:-.035em; }
 .cnx-visual-heading p:last-child { margin-top:.2rem;color:#8995a9;font-size:.73rem; }
 .cnx-visual-heading-icon {
   display:grid;width:2.6rem;height:2.6rem;flex:none;place-items:center;
