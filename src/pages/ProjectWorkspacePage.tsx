@@ -277,7 +277,12 @@ function ProjectWorkspacePage(){
     setBusy(true);setError('')
     const {error:commentError}=await supabase.from('task_comments').insert({task_id:selectedTask,author_id:userId,body:commentDraft.trim()})
     if(commentError)setError(commentError.message)
-    else{setCommentDraft('');await loadComments(selectedTask);setNotice('Comment added.')}
+    else{
+      setCommentDraft('')
+      setCommentCounts(current=>({...current,[selectedTask]:(current[selectedTask]??0)+1}))
+      await loadComments(selectedTask)
+      setNotice('Comment added.')
+    }
     setBusy(false)
   }
 
