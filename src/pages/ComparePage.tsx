@@ -13,7 +13,21 @@ type Comparison = { record: HackathonRecord; compatibility: CompatibilityResult 
 
 function daysUntil(value: string | null) {
   if (!value) return null
-  const timestamp = Date.parse(value)
+
+  const raw = value.trim()
+  const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (dateOnly) {
+    const year = Number(dateOnly[1])
+    const month = Number(dateOnly[2])
+    const day = Number(dateOnly[3])
+    const target = new Date(year, month - 1, day)
+    if (target.getFullYear() !== year || target.getMonth() !== month - 1 || target.getDate() !== day) return null
+    const today = new Date()
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    return Math.round((target.getTime() - todayStart.getTime()) / 86_400_000)
+  }
+
+  const timestamp = Date.parse(raw)
   if (!Number.isFinite(timestamp)) return null
   return Math.ceil((timestamp - Date.now()) / 86_400_000)
 }
@@ -140,62 +154,115 @@ function ComparePage() {
   const [hasProfile, setHasProfile] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [error, setError] = useState('')
+  const [profileWarning, setProfileWarning] = useState('')
+  const [selectionNotice, setSelectionNotice] = useState('')
   const [differencesOnly, setDifferencesOnly] = useState(false)
 
   useEffect(() => {
     let active = true
+    const resetProfile = () => {
+      setHasProfile(false)
+      setProfile({ branch: null, semester: null, country: null, interests: [], skills: [] })
+    }
+
     const load = async () => {
       setState('loading')
       setError('')
-      const ids = getCompareSelection()
-      if (!ids.length) {
-        setRecords([])
-        setState('empty')
-        return
-      }
-      const eventResults = await Promise.all(ids.map(id => fetchPublishedHackathonById(id)))
-      const supabase = getSupabaseClient()
-      if (!active) return
-      const failed = eventResults.find(result => result.status === 'error')
-      if (failed?.status === 'error') {
-        setError(failed.error ?? 'A shortlisted hackathon could not be loaded.')
-        setState('error')
-        return
-      }
-      const next = eventResults.flatMap(result => result.status === 'ready' && result.data ? [result.data] : [])
-      setRecords(next)
-      if (supabase) {
-        const { data: auth, error: authError } = await supabase.auth.getUser()
-        if (authError) {
-          if (active) setError(authError.message)
-        } else if (auth.user) {
-          const [profileResult, skillResult] = await Promise.all([
-            supabase.from('student_profiles').select('branch,semester,country,interests').eq('user_id', auth.user.id).maybeSingle(),
-            supabase.from('student_skills').select('skill_name,proficiency').eq('user_id', auth.user.id),
-          ])
-          if (!active) return
-          if (profileResult.error) setError(profileResult.error.message)
-          if (skillResult.error) setError(skillResult.error.message)
-          setHasProfile(Boolean(profileResult.data))
-          setProfile({
-            branch: profileResult.data?.branch ?? null,
-            semester: profileResult.data?.semester ?? null,
-            country: profileResult.data?.country ?? null,
-            interests: profileResult.data?.interests ?? [],
-            skills: skillResult.data ?? [],
-          })
+      setProfileWarning('')
+      setSelectionNotice('')
+
+      try {
+        const ids = getCompareSelection()
+        if (!ids.length) {
+          setRecords([])
+          resetProfile()
+          setState('empty')
+          return
+        }
+
+        const eventResults = await Promise.all(ids.map(id => fetchPublishedHackathonById(id)))
+        if (!active) return
+
+        const failed = eventResults.find(result => result.status === 'error')
+        if (failed?.status === 'error') {
+          setError(failed.error ?? 'A shortlisted hackathon could not be loaded.')
+          setState('error')
+          return
+        }
+
+        if (eventResults.some(result => result.status === 'not_configured')) {
+          setError('Compare is temporarily unavailable because the event service is not configured. Please try again later.')
+          setState('error')
+          return
+        }
+
+        const unavailableIds = eventResults.flatMap((result, index) =>
+          result.status === 'not_found' || result.status === 'empty' ? [ids[index]] : [],
+        )
+        unavailableIds.forEach(id => removeCompareSelection(id))
+        if (unavailableIds.length) {
+          setSelectionNotice(
+            unavailableIds.length === 1
+              ? 'One selected event is no longer available and was removed from your shortlist.'
+              : `${unavailableIds.length} selected events are no longer available and were removed from your shortlist.`,
+          )
+        }
+
+        const next = eventResults.flatMap(result => result.status === 'ready' && result.data ? [result.data] : [])
+        setRecords(next)
+        if (!next.length) {
+          resetProfile()
+          setState('empty')
+          return
+        }
+
+        const supabase = getSupabaseClient()
+        if (!supabase) {
+          resetProfile()
         } else {
-          if (active) {
-            setHasProfile(false)
-            setProfile({ branch: null, semester: null, country: null, interests: [], skills: [] })
+          const { data: auth, error: authError } = await supabase.auth.getUser()
+          if (!active) return
+
+          if (authError) {
+            resetProfile()
+            setProfileWarning('Your events loaded, but your profile could not be checked. Event facts remain available; personal match scores are unavailable until your profile can be loaded.')
+          } else if (auth.user) {
+            const [profileResult, skillResult] = await Promise.all([
+              supabase.from('student_profiles').select('branch,semester,country,interests').eq('user_id', auth.user.id).maybeSingle(),
+              supabase.from('student_skills').select('skill_name,proficiency').eq('user_id', auth.user.id),
+            ])
+            if (!active) return
+
+            if (profileResult.error || skillResult.error) {
+              setProfileWarning('Some profile information could not be loaded. Event details remain available, but the personal match may be incomplete. Retry the comparison to try again.')
+            }
+
+            const profileData = profileResult.error ? null : profileResult.data
+            setHasProfile(Boolean(profileData))
+            setProfile({
+              branch: profileData?.branch ?? null,
+              semester: profileData?.semester ?? null,
+              country: profileData?.country ?? null,
+              interests: profileData?.interests ?? [],
+              skills: skillResult.error ? [] : skillResult.data ?? [],
+            })
+          } else {
+            resetProfile()
           }
         }
+
+        if (active) setState('ready')
+      } catch {
+        if (active) {
+          setError('We could not build your comparison. Check your connection and try again.')
+          setState('error')
+        }
       }
-      if (active) setState(next.length ? 'ready' : 'empty')
     }
+
     void load()
     return () => { active = false }
-  }, [reloadKey])
+  }, [reloadKey])  }, [reloadKey])
 
   const comparisons = useMemo<Comparison[]>(() => records.map(record => ({
     record,
@@ -234,6 +301,8 @@ function ComparePage() {
   function clear() {
     clearCompareSelection()
     setRecords([])
+    setSelectionNotice('')
+    setProfileWarning('')
     setState('empty')
   }
 
@@ -259,12 +328,25 @@ function ComparePage() {
       </div>
 
       {state === 'loading' ? <p role="status" className="mt-8 text-sm text-[#65738B]">Building your profile comparison…</p> : null}
-      {state === 'error' ? <p role="alert" className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error}</p> : null}
+      {selectionNotice ? <p role="status" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{selectionNotice}</p> : null}
+      {state === 'error' ? (
+        <div role="alert" className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          <p>{error}</p>
+          <button type="button" onClick={() => setReloadKey(value => value + 1)} className="rounded-lg border border-rose-200 bg-white px-3 py-2 font-semibold text-rose-800 hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500">Try again</button>
+        </div>
+      ) : null}
+      {profileWarning && state === 'ready' ? (
+        <div role="status" className="mt-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <p className="max-w-3xl leading-6">{profileWarning}</p>
+          <button type="button" onClick={() => setReloadKey(value => value + 1)} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500">Retry</button>
+        </div>
+      ) : null}
       {state === 'empty' ? (
         <div className="cnx-compare-empty mt-8 rounded-3xl border border-dashed border-[#CCD5EA] bg-white px-6 py-14 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4263EB]"><GitCompareArrows className="h-7 w-7" /></div>
           <h2 className="mt-5 text-xl font-semibold text-[#172033]">Your decision board is empty</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Choose up to four events in Explore, then see which one best matches your current profile.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Choose one to four published events in Explore. Compare their key facts and, when your profile is available, see how their requirements fit your skills and interests.</p>
+          <p className="mx-auto mt-3 max-w-md text-xs leading-5 text-[#8793A7]">Your shortlist is saved in this browser only. It does not currently sync between devices.</p>
           <Link to="/explore" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556D8]">Build your shortlist <ArrowRight className="h-4 w-4" /></Link>
         </div>
       ) : null}
@@ -277,9 +359,9 @@ function ComparePage() {
             <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'See event page'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
           </div>
 
-          {!hasProfile || profile.skills.length === 0 || profile.interests?.length === 0 ? (
+          {!profileWarning && (!hasProfile || profile.skills.length === 0 || profile.interests?.length === 0) ? (
             <section className="cnx-compare-profile-hint mt-6">
-              <div><p className="font-semibold text-[#24324B]">Make this comparison more personal</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Add your current skills, interests, branch and semester. First-year and beginner profiles are welcome. Any missing facts stay unknown instead of being guessed.</p></div>
+              <div><p className="font-semibold text-[#24324B]">Make this comparison more personal</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Sign in and add your current skills, interests, branch and semester. First-year and beginner profiles are welcome. Missing facts stay unknown instead of being guessed.</p></div>
               <Link to="/profile" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#3F58C7] shadow-sm">Complete profile <ArrowRight className="h-4 w-4" /></Link>
             </section>
           ) : null}
@@ -299,7 +381,15 @@ function ComparePage() {
               </div>
             </section>
           ) : (
-            <section className="cnx-compare-profile-hint mt-6"><div><p className="font-semibold text-[#24324B]">No event can be recommended yet</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Add profile details or review the event rules. Every selected event may be closed, cancelled, explicitly ineligible, or missing enough information for a fair comparison.</p></div><Link to="/profile" className="inline-flex items-center gap-2 text-sm font-semibold text-[#3F58C7]">Review profile <ArrowRight className="h-4 w-4" /></Link></section>
+            <section className="cnx-compare-profile-hint mt-6">
+              <div>
+                <p className="font-semibold text-[#24324B]">{profileWarning ? 'Personal match is temporarily unavailable' : 'No event can be recommended yet'}</p>
+                <p className="mt-1 text-sm leading-6 text-[#6F7D92]">{profileWarning ? 'You can still compare the event facts above. Retry profile loading to restore the personalised compatibility estimate.' : 'Add profile details or review the event rules. The selected events may be closed, cancelled, explicitly ineligible, or missing enough information for a fair comparison.'}</p>
+              </div>
+              {profileWarning
+                ? <button type="button" onClick={() => setReloadKey(value => value + 1)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#3F58C7]">Retry profile <ArrowRight className="h-4 w-4" /></button>
+                : <Link to="/profile" className="inline-flex items-center gap-2 text-sm font-semibold text-[#3F58C7]">Review profile <ArrowRight className="h-4 w-4" /></Link>}
+            </section>
           )}
 
           <details className="cnx-compare-method mt-6">
