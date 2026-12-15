@@ -142,7 +142,7 @@ This reflects source/schema checks and the PR branch as of 15 December 2026. **A
 | D6 / F12 | Infrastructure/developer wording | PR branch removes visible setup strings from app states; keep implementation details out of UI |
 | D7 | 404 navigation | Updated 404 navigation exists |
 | D8 / F7 | Homepage footer | Already rendered by MainLayout; not a current code gap |
-| D9 / F17 | Custom cursor | No custom-cursor component or `cursor:none` rule found in current app source; recheck visually on touch and reduced-motion |
+| D9 / F17 | Custom cursor | `CursorFollower.tsx` exists but is not mounted by app routes/layout; CSS only hides the native pointer if its class is applied. The component itself gates activation to a fine hover pointer and disables for reduced motion. Browser smoke now asserts no custom cursor class/elements are active on the homepage |
 | D10 | “No sample event/member data” developer copy | Exact quoted phrase not present in current source; configuration state now uses student-facing copy in PR branch |
 | D11 / F13 | Verification freshness/source metadata | Event cards and details already show source and last-checked information |
 | D12 / F14 | Beginner guide CTA | Homepage CTA already links to `/project-guides` |
