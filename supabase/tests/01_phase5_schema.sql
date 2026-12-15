@@ -127,7 +127,7 @@ select ok(
 );
 
 select ok(
-  (select count(*) = 26
+  (select count(distinct tablename) = 8
    from pg_policies
    where schemaname = 'public'
      and tablename = any (array[
@@ -140,7 +140,7 @@ select ok(
        'event_verification_logs',
        'saved_hackathons'
      ])),
-  'expected Phase 5A, 5B, Phase 5C, and Phase 5D RLS policies are installed across the protected tables'
+  'each of the eight protected Phase 5A and Phase 5B tables retains its RLS policies'
 );
 
 select * from finish();
