@@ -144,7 +144,7 @@ function ProjectGuidesPage() {
           </div>
           <div className="rounded-2xl bg-[#F7F9FC] p-4">
             <p className="text-sm font-semibold text-[#172033]">3. Discuss each task</p>
-            <p className="mt-1 text-xs leading-5 text-[#65738B]">Task comments are the current in-team discussion channel. Code Nexus does not yet provide a separate team-wide chat or direct messages.</p>
+            <p className="mt-1 text-xs leading-5 text-[#65738B]">A separate team-wide chat is not available yet. Task comments are the current in-team discussion channel.</p>
           </div>
         </div>
         <Link to="/teams" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB] hover:text-[#2F4EC9]">Find a team <ArrowRight className="h-4 w-4" aria-hidden="true"/></Link>
