@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { getSupabaseClient } from '../lib/supabase'
 import { supabaseConfigMessage } from '../lib/env'
 import { authActionErrorMessage } from '../lib/authErrors'
+import SupportLink from '../components/ui/SupportLink'
 
 function SignupPage() {
   const navigate = useNavigate()
@@ -18,7 +19,34 @@ function SignupPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [termsAccepted, setTermsAccepted] = useState(false)
+  const [resendBusy, setResendBusy] = useState(false)
+  const [resendNotice, setResendNotice] = useState('')
+  const [resendError, setResendError] = useState('')
 
+  async function handleResendConfirmation() {
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setResendError(supabaseConfigMessage)
+      return
+    }
+
+    setResendError('')
+    setResendNotice('')
+    setResendBusy(true)
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin + '/login?confirmed=1' },
+      })
+      if (resendError) throw resendError
+      setResendNotice('If this address is eligible, a new confirmation message should arrive soon. Check your inbox and spam folder.')
+    } catch (caught) {
+      setResendError(authActionErrorMessage(caught))
+    } finally {
+      setResendBusy(false)
+    }
+  }
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -87,7 +115,18 @@ function SignupPage() {
           <Link to={'/login?resend=1&email=' + encodeURIComponent(email)} className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556d8]">
             Continue to sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <p className="mt-5 text-xs leading-5 text-[#8995A9]">Didn’t receive a message? You can request another confirmation link from the sign-in page.</p>        </div>
+          <div className="mt-6 space-y-3">
+            <button
+              type="button"
+              onClick={() => void handleResendConfirmation()}
+              disabled={resendBusy}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#DCE3EF] px-5 py-3 text-sm font-semibold text-[#4263EB] transition hover:bg-[#F5F7FF] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {resendBusy ? 'Sending confirmation email…' : 'Resend confirmation email'}
+            </button>
+            {resendNotice ? <p role="status" aria-live="polite" className="text-sm leading-6 text-emerald-800">{resendNotice}</p> : null}
+            {resendError ? <p role="alert" aria-live="assertive" className="text-sm leading-6 text-rose-700">{resendError}</p> : null}
+          </div>        </div>
       </section>
     )
   }
@@ -122,7 +161,7 @@ function SignupPage() {
           <p className="mt-3 text-sm leading-6 text-[#65738B]">A few details help us set up your student profile.</p>
 
           {error ? (
-            <div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">{error}</div>
+            <div role="alert" aria-live="assertive" aria-atomic="true" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700">{error}</div>
           ) : null}
 
           <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
@@ -160,12 +199,13 @@ function SignupPage() {
               <div>
                 <label htmlFor="signup-password" className="mb-2 block text-sm font-semibold text-[#172033]">Password</label>
                 <div className="relative">
-                  <input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 pr-10 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
+                  <input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" aria-describedby="signup-password-guidance" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 pr-10 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
                   <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8995A9] hover:text-[#4263EB]">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
+              <p id="signup-password-guidance" className="text-xs leading-5 text-[#8995A9] sm:col-span-2">Use at least 8 characters. A unique passphrase of 12 or more characters is recommended.</p>
               <div>
                 <label htmlFor="signup-confirm" className="mb-2 block text-sm font-semibold text-[#172033]">Confirm password</label>
                 <input id="signup-confirm" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter password" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
@@ -176,7 +216,7 @@ function SignupPage() {
               <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#4263EB] focus:ring-[#4263EB]" />
               <span>I agree to the <Link to="/terms" className="font-semibold text-[#4263EB] underline">Terms of Use</Link> and acknowledge the <Link to="/privacy" className="font-semibold text-[#4263EB] underline">Privacy Notice</Link>.</span>
             </label>
-            <p className="text-xs leading-5 text-[#8995A9]">Your college and branch are saved as profile details. They do not grant admin or organizer permissions.</p>
+            <p className="text-xs leading-5 text-[#8995A9]">Your college and branch help personalise your student profile and give potential teammates useful context.</p>
             <button type="submit" disabled={busy || !termsAccepted} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#4263EB]/20 transition hover:bg-[#3556d8] disabled:cursor-not-allowed disabled:opacity-60">
               {busy ? 'Creating account…' : 'Create account'}
               {!busy ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : null}
@@ -189,6 +229,7 @@ function SignupPage() {
           <p className="mt-5 text-center text-xs leading-5 text-[#8995A9]">
             By creating an account, you agree to use Code Nexus responsibly and keep your sign-in details secure.
           </p>
+          <SupportLink className="mt-5 text-center" />
         </div>
       </div>
     </section>
