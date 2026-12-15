@@ -44,7 +44,7 @@ select ok(
   'concurrent invitations serialize on the parent team row'
 );
 select ok(
-  pg_get_functiondef('public.respond_to_team_join_request(uuid,boolean)'::regprocedure)
+  pg_get_functiondef('private.respond_to_team_join_request(uuid,boolean)'::regprocedure)
     like '%code_nexus.join_request_approval%',
   'join approval uses a transaction-local capability marker'
 );
