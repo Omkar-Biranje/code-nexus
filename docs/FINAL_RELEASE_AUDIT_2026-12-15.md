@@ -1,86 +1,116 @@
 # Code Nexus — Final Release Audit (15 December 2026)
 
-## Release identity
+## Current release
 
 - Repository: https://github.com/Omkar-Biranje/code-nexus
 - Default branch: `main`
-- Production URL: https://code-nexus-hackmind1.vercel.app
-- Vercel deployment: `dpl_A8wjSUm3DT4TwuuVMTP83JoZmT2d` — `READY`, target `production`
-- Deployment commit: `3e740df40fd23dcc96c15197bf9fb8a4fe82174e`
-- Supabase project ref inspected: `cdxrypnhpbklqxzjncso`, region `ap-south-1`, display name `code-nexus-staging`, status `ACTIVE_HEALTHY`.
+- Canonical production URL: https://code-nexus-nu.vercel.app
+- Legacy URL: https://code-nexus-hackmind1.vercel.app (permanent HTTP 308 redirect to the canonical URL)
+- Vercel deployment: `dpl_ERoVXa6DEpTcvGYXY7UtwMVGb229` — `READY`, target `production`
+- Deployed main commit: `d875c3a1422eafa89d7225e9f481dcb8f1642eca`
+- Supabase project ref: `cdxrypnhpbklqxzjncso`, region `ap-south-1`, status `ACTIVE_HEALTHY`, display name `code-nexus-staging`.
 
-The Vercel production alias is deployed from `main`. The Supabase project used for the live application has a staging-labelled display name; treat this as a shared testing/live backend until the owner deliberately provisions and verifies environment separation. Do not assume it is a clean, isolated production database.
+The registered Vercel production hostname is `code-nexus-nu.vercel.app`. The previous `code-nexus-hackmind1.vercel.app` address was a deployment alias and received Vercel's crawler-safety `X-Robots-Tag: noindex`; it now redirects to the registered production hostname. The canonical host returns HTTP 200 without that header, and the canonical URL is set on route changes.
 
-## What was verified in this audit
+The deployed website is currently connected to the Supabase project with the staging-labelled display name above. A second project named `code-nexus` exists but is not the active production data store and must not be selected without a deliberate data migration. Treat the current database as shared live/testing data until environment separation is approved and implemented.
 
-### GitHub and deployment
+## Changes delivered in this release
 
-- GitHub repository exists, is public, and `main` points to the deployment commit above.
-- The task-progress feature is included in `main`; PR #25 was merged.
-- GitHub Actions push run #273 for the deployment commit completed successfully. Its build job passed the Apps Script syntax check, discovery normalization/safety tests and TypeScript/Vite production build.
-- Vercel reports the deployment as `READY` and confirms the stable production alias is attached.
-- Live HTTP fetches returned `200 OK` for `/`, `/explore`, `/teams`, `/login`, `/signup` and `/forgot-password`. Each returned the Vite SPA HTML shell with the application root and versioned JS/CSS references. This is an HTTP/route-shell check, not a full interactive browser test of each authenticated feature.
+### UX and functionality
 
-### Previously completed CI and automated test suites
+- Added working `/terms` and `/privacy` pages and links in signup and the site footer.
+- Added backward-compatible redirects for `/build`, `/guides` and `/team-finder`.
+- Simplified the primary navigation; moved Skill Gap Analysis and Project Guides into the Account menu.
+- Added Dashboard shortcuts for Teams, Tasks, Profile and Notifications.
+- Collapsed Explore's advanced filters and added a 10-second timeout with recoverable error messaging; quiet refresh failures preserve current listings.
+- Improved Profile save behaviour by reloading the persisted database row and displaying a saved-profile snapshot.
+- Made pending join requests visible on leader Team cards with a request count and a direct review link. The workspace listens for join-request changes via Supabase Realtime.
+- Replaced student-facing infrastructure messages with recovery-oriented copy and added a signup confirmation resend entry point.
+- Added signup acknowledgement of the Terms and Privacy Notice.
+- Removed the custom cursor, added a keyboard skip link and improved heading hierarchy, definition-list semantics and text contrast.
 
-The full release CI evidence recorded before this audit includes:
+### Security
 
-- Application tests: 124 passed across 13 files.
-- Dependency audit: 0 vulnerabilities at the configured high-severity threshold.
-- ESLint and TypeScript/Vite production build passed.
-- Edge Function checks and tests: 51 passed, 0 failed.
-- Fresh local Supabase migrations and pgTAP: 338 tests passed across 17 files.
-- Isolated 25-user collaboration simulation passed: 25 teams created, 25 invitations accepted, 25 join requests approved, 25 tasks and 25 comments created; task assignment/status updates, notifications and cross-account isolation were exercised.
-- Playwright Chromium smoke checks passed for public navigation, Explore search, signup validation, forgot-password/recovery views, protected-route redirects and mobile navigation/overflow.
+- Moved 18 privileged `SECURITY DEFINER` implementations into the private schema while retaining the public RPC compatibility functions for signed-in application callers.
+- Anonymous users do not have private-schema access or execute permission on the team-approval RPC.
+- RLS remains enabled; no blanket policy weakening or RPC revocations were used.
+- The Supabase migration history is aligned with migration version `20261215142525`.
 
-These checks do not prove that real confirmation/reset emails reach recipient inboxes or that two human students completed the entire workflow. The 25-user simulation is automated, not 25 real accounts.
+### SEO and accessibility
 
-### Live Supabase data snapshot (read-only queries)
+- Added Open Graph/Twitter metadata, canonical tags updated on route navigation, `robots.txt` and `sitemap.xml`.
+- Added a permanent redirect from the legacy Vercel deployment alias to the registered production host.
+- Keyboard check: skip link is the first tab stop after hydration; page language is `en`; legal links are in the footer; custom cursor is absent.
 
-- Public tables: 29; RLS enabled on 29/29.
-- Hackathon rows: 595 total across all origins and publication/verification states.
-- External events published and verified: 178.
-- External events published but pending verification: 21. Do not describe these 21 as verified.
-- Teams: 1; active team memberships: 1; live project tasks: 0. The new My Teams progress bar currently has no live task rows to count and should show 0% until tasks are created.
-- Ingestion sources: 2/2 enabled (Brabble.ai and Hackalendar).
-- In the 24 hours preceding this audit query: Brabble.ai had 46 successful and 4 failed runs; Hackalendar had 50 successful runs. The latest run for each source succeeded. These are run counts, not a guarantee that every source listing was imported or fully enriched.
+## Verification evidence
 
-Active scheduled jobs observed in `cron.job`:
+### Build and automated tests
 
-| Job | Schedule | State |
-|---|---|---|
-| Event-source refresh | Every 30 minutes | Active |
-| Event enrichment | Every 5 minutes | Active |
-| Event expiry | Daily at 02:30 UTC | Active |
-| Hackathon deadline reminders | Hourly at minute 15 | Active |
-| Hosted-event reminders | Every 30 minutes | Active |
-| WhatsApp outbox dispatch | Every minute | Disabled intentionally |
+- Application unit tests: **125 passed** across 13 files.
+- Discovery automation tests: **7 passed**.
+- ESLint: passed.
+- TypeScript and Vite production build: passed.
+- GitHub CI for PR #29 and PR #30 passed build, application, browser UI, pinned egress and edge/database jobs; optional package-URL automation patch was skipped.
+- Database integration: **351 pgTAP tests passed across 19 files**.
+- Collaboration load simulation: **25 virtual-user scenarios** passed, including team creation, invitations, join-request approvals, task creation/assignment/status updates, comments, notifications and cross-account isolation. These were automated virtual-user tests, not real students.
 
-### Supabase security/performance advisor
+### Production browser and smoke testing
 
-- Critical findings: 0.
-- Warnings remain: leaked-password protection disabled; 18 authenticated-callable `SECURITY DEFINER` RPC findings; and 6 multiple-permissive-policy table/action findings.
-- Informational findings include RLS-enabled internal tables with no client policies, 18 unindexed foreign keys and 8 unused indexes.
-- Do not blanket-revoke application RPCs or loosen RLS to silence the advisor. Review each function's intended authorization and policy overlap individually.
-- Leaked-password protection is not available on the current Supabase Free plan; enabling it requires a plan upgrade. No paid upgrade was made.
+- Production smoke script passed: **19 routes**, **3 versioned assets**, HTTPS/HSTS and **3 backend security guards** (invalid WhatsApp verification, unauthenticated phone-link and unauthenticated dispatcher).
+- Desktop and 360px mobile Chromium smoke tests passed for Home, Explore, Compare, Terms, Privacy, Signup, Login, legacy routes, robots and sitemap.
+- No page-level JavaScript errors were observed in those public-route tests.
+- Explore reached its ready state and displayed real published opportunities; the checked session showed 9 of 175 published records. Advanced filters started collapsed and expanded on click.
+- Signup's Create Account button remains disabled until the Terms/Privacy acknowledgement is selected.
+- The legacy hostname returned 308 to the canonical host; the canonical host returned 200 without an `X-Robots-Tag: noindex` header.
 
-## Remaining human/owner acceptance checks
+### Lighthouse — canonical production hostname, mobile emulation
 
-1. **Two real students:** use two separate accounts and browsers to create a team, request/approve membership, create/assign/update tasks, verify both members see the same progress, check comments/notifications, and exercise hosted-event registration. Do not use the production dataset for destructive QA.
-2. **Email recipient delivery:** sender-side Sent-folder evidence confirms outbound sending/handoff only. Confirm signup and password-reset messages arrive in a real recipient Inbox or Spam folder and complete both flows.
-3. **Google Search Console:** the property owner must open Security & Manual Actions → Security Issues for the verified production property. A public Safe Browsing lookup with no available data is not a clean Search Console report.
-4. **WhatsApp:** not live. Meta business sender, webhook setup, approved template and real opted-in recipient delivery remain unconfigured/unverified. Dispatch cron remains disabled by design.
-5. **Environment separation:** the deployed Vercel production alias is currently associated with a Supabase project whose display name is `code-nexus-staging`. Before broad public launch, establish and verify a dedicated production backend or formally approve this shared backend, including Auth redirect URLs, SMTP, backups and data ownership.
+| Category | Score |
+|---|---:|
+| Performance | **95** |
+| Accessibility | **100** |
+| Best Practices | **100** |
+| SEO | **100** |
 
-## Production smoke automation
+- First Contentful Paint: 0.9s
+- Largest Contentful Paint: 3.0s
+- Total Blocking Time: 50ms
+- Cumulative Layout Shift: 0
 
-This branch adds:
+This is a single Lighthouse run on the canonical URL, not a guarantee of identical results on every device/network. A dedicated NVDA/VoiceOver screen-reader pass and moderated student usability session remain outstanding.
 
-- `scripts/smoke-test-production.mjs`: checks 19 SPA routes, versioned JS/CSS assets, HTTPS/HSTS and that unauthenticated WhatsApp phone-link/dispatcher requests and invalid webhook verification are rejected.
-- `.github/workflows/production-smoke.yml`: runs after a successful `CODE NEXUS build` on `main`, and supports manual dispatch.
+## Live database snapshot and ingestion
 
-The smoke script makes only HTTP GET requests to the website and deliberately rejected unauthenticated requests to backend endpoints; it does not create or modify application records. Its workflow must be observed passing after merge before claiming the new production smoke job is green.
+Read-only snapshot during this audit:
+
+- 29 public tables; RLS enabled on 29/29.
+- 595 hackathon records total.
+- 178 external events published and verified.
+- 21 external events published but awaiting verification; do not label those verified.
+- 1 team, 1 active team member, 2 pending join requests, 0 accepted join requests, 0 project tasks and 0 task comments. These existing live rows were not modified during this release.
+- Brabble.ai and Hackalendar ingestion sources are enabled.
+- In the 24 hours preceding the source audit: Brabble had 46 successful and 4 failed runs; Hackalendar had 50 successful runs. The latest run for each source succeeded. Brabble failures were timeouts and one pagination-snapshot change; continue monitoring source completeness and registration-link quality.
+- WhatsApp outbox dispatch cron remains disabled intentionally.
+
+## Supabase advisor status
+
+- Critical findings: **0**.
+- Previous 18 authenticated-callable `SECURITY DEFINER` and 6 multiple-permissive-policy warnings are no longer reported after the security hardening/policy consolidation.
+- Remaining warning: leaked-password protection is disabled because the Supabase Free plan does not include this capability.
+- Informational findings remain for internal RLS-only tables, unindexed foreign keys and unused indexes. These should be reviewed deliberately; do not weaken RLS to silence informational findings.
+
+## Remaining owner / human acceptance gates
+
+The software release and automated checks are deployed, but the service is **not yet fully production-accepted** until these external checks are completed:
+
+1. **Two real students:** complete a browser walkthrough using separate accounts/browsers: signup, profile completion, team creation, join request, leader approval, membership visibility, task creation/assignment/completion, shared progress, comments, notifications and hosted-event registration/waitlist. Use isolated QA data; do not run destructive tests against students' real records. The current database still has 2 pending join requests; they were deliberately left untouched.
+2. **Recipient-side email:** test signup confirmation/resend and password reset using real inboxes; confirm delivery in Inbox or Spam and complete each flow. Sender-side Sent-folder evidence is not proof of recipient delivery.
+3. **Google Search Console:** the verified property owner must inspect Security & Manual Actions → Security Issues for the canonical production property. A public Safe Browsing result with no available data is not a clean Search Console result.
+4. **WhatsApp:** Meta business sender credentials, webhook, approved message template and real opted-in delivery remain unconfigured. Dispatch remains disabled.
+5. **Backend separation:** either migrate to a dedicated production Supabase project with validated data/Auth/Storage/Edge/cron/SMTP/backup cutover, or formally approve the current shared backend. Do not simply point Vercel at the empty `code-nexus` project.
+6. **Legal owner review:** the Terms and Privacy pages are plain-language product drafts. The service operator must confirm legal identity, jurisdiction, monitored privacy contact, retention schedule and account deletion/access request process before broad public launch.
+7. **Human accessibility/usability:** complete a real screen-reader pass and a 5–10 student moderated usability test.
 
 ## Release decision
 
-The current `main` commit is deployed and the Vercel deployment is ready. Build, application, Edge Function, migration/pgTAP, collaboration simulation and prior browser-smoke suites have passed. This is a **deployed user-testing candidate**, not a claim that every live user workflow or third-party delivery channel has been fully accepted. Complete the human checks above before declaring the platform fully production-accepted.
+**Status: Deployed and automated release checks passed; human/owner acceptance remains pending.** The production site is live on the canonical domain. The remaining items above require real inboxes, verified-owner access, Meta business setup, backend architecture decisions or real student participants and must not be represented as completed by automated code tests.
