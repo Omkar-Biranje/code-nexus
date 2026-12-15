@@ -253,8 +253,8 @@ begin
      'Let us pin the Firebase schema before we write loader code. Please share the JSON sample in the task discussion.',
      now() - interval '2 minutes'),
     ('44444444-4444-4444-4444-444444444442',
-     '33333333-3333-3333-3333-333333333332', v_applicant,
-     'The sample is ready. Markers are keyed by campus_id and floor_id.',
+     '33333333-3333-3333-3333-333333333332', v_leader,
+     'Thanks. I have added the marker contract to the task description so the team can start implementing against it.',
      now() - interval '1 minute')
   on conflict (id) do update set
     body = excluded.body;
