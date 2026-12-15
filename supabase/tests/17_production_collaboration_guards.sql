@@ -15,13 +15,17 @@ select has_trigger('public','team_members','team_members_guard_invitation_capaci
 select has_trigger('public','student_profiles','student_profiles_skip_duplicate_insert','student profile inserts are serialised and idempotent');
 
 select ok(
-  (select count(*) = 2 from pg_trigger t
-   join pg_class c on c.oid=t.tgrelid
-   join pg_namespace n on n.oid=c.relnamespace
-   where n.nspname='public' and c.relname='team_members'
-     and t.tgname='team_members_guard_invitation_capacity'
-     and not t.tgisinternal),
-  'team invitation capacity is checked on both insert and update'
+  exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relname='team_members'
+      and t.tgname='team_members_guard_invitation_capacity'
+      and not t.tgisinternal
+      and (t.tgtype & 4) = 4
+      and (t.tgtype & 16) = 16
+  ),
+  'the same team invitation capacity trigger checks both insert and update'
 );
 
 select ok(
