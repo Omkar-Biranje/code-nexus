@@ -96,7 +96,7 @@ select is(
 
 select is(
   (select pronargdefaults from pg_proc where oid='public.is_admin(uuid)'::regprocedure),
-  1,
+  1::smallint,
   'the is_admin default argument remains compatible'
 );
 
