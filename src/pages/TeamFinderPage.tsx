@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { AlertCircle, ArrowRight, Check, Clock3, Plus, Search, Sparkles, Users } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, Clock3, ListChecks, Plus, Search, Sparkles, Users } from 'lucide-react'
+import { getTeamTaskProgress, type TeamTaskProgress } from '../lib/teamTaskProgress'
 import { getSupabaseClient } from '../lib/supabase'
 import { analyseSkillGaps, matchCandidates } from '../lib/matching'
 import type { MatchCandidate, TeamSkillRequirement } from '../lib/matchingTypes'
@@ -31,6 +32,13 @@ type StudentCardData = {
   skills: Skill[]
 }
 
+type MyTeamCardData = {
+  team: Team
+  memberRole: 'leader' | 'member'
+  activeMembers: number
+  taskProgress: TeamTaskProgress
+}
+
 const emptyTeam = {
   name: '',
   description: '',
@@ -47,6 +55,7 @@ function TeamFinderPage() {
   const [userId, setUserId] = useState('')
   const [teams, setTeams] = useState<TeamCardData[]>([])
   const [myTeams, setMyTeams] = useState<TeamCardData[]>([])
+  const [myTeamCards, setMyTeamCards] = useState<MyTeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
   const [invitations, setInvitations] = useState<InvitationCardData[]>([])
   const [searchParams] = useSearchParams()
@@ -54,9 +63,9 @@ function TeamFinderPage() {
   const requestedHackathonId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawRequestedHackathonId)
     ? rawRequestedHackathonId
     : ''
-  const [tab, setTab] = useState<'teams' | 'students' | 'invitations'>(() => {
+  const [tab, setTab] = useState<'teams' | 'my-teams' | 'students' | 'invitations'>(() => {
     const requestedTab = searchParams.get('tab')
-    return requestedTab === 'students' || requestedTab === 'invitations' ? requestedTab : 'teams'
+    return requestedTab === 'my-teams' || requestedTab === 'students' || requestedTab === 'invitations' ? requestedTab : 'teams'
   })
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -115,20 +124,30 @@ function TeamFinderPage() {
     }
 
     const ownMemberships = ownMembershipRes.data ?? []
+    const activeTeamIds = [...new Set(ownMemberships.map(row=>row.team_id))]
     const ownTeamIds = new Set(ownMemberships.map(row=>row.team_id))
     const leaderTeamIds = new Set(ownMemberships.filter(row=>row.member_role==='leader').map(row=>row.team_id))
     const invitedMemberships = invitationRes.data ?? []
     const invitedTeamIds = [...new Set(invitedMemberships.map(row=>row.team_id))]
     for (const teamId of invitedTeamIds) ownTeamIds.add(teamId)
-    const [leaderTeamsRes,invitedTeamsRes] = await Promise.all([
+    const [leaderTeamsRes,invitedTeamsRes,myTeamRowsRes,myTaskRowsRes,myMemberRowsRes] = await Promise.all([
       leaderTeamIds.size
         ? supabase.from('team_projects').select('*').in('id',[...leaderTeamIds]).in('status',['recruiting','active'])
         : Promise.resolve({data:[],error:null}),
       invitedTeamIds.length
         ? supabase.from('team_projects').select('*').in('id',invitedTeamIds)
         : Promise.resolve({data:[],error:null}),
+      activeTeamIds.length
+        ? supabase.from('team_projects').select('*').in('id',activeTeamIds)
+        : Promise.resolve({data:[],error:null}),
+      activeTeamIds.length
+        ? supabase.from('project_tasks').select('team_id,status').in('team_id',activeTeamIds)
+        : Promise.resolve({data:[],error:null}),
+      activeTeamIds.length
+        ? supabase.from('team_members').select('team_id').eq('status','active').in('team_id',activeTeamIds)
+        : Promise.resolve({data:[],error:null}),
     ])
-    const teamAccessError = [leaderTeamsRes,invitedTeamsRes].find(item=>item.error)
+    const teamAccessError = [leaderTeamsRes,invitedTeamsRes,myTeamRowsRes,myTaskRowsRes,myMemberRowsRes].find(item=>item.error)
     if (teamAccessError?.error) {
       setError(teamAccessError.error.message)
       setLoading(false)
@@ -136,6 +155,9 @@ function TeamFinderPage() {
     }
 
     const leaderTeamRows = leaderTeamsRes.data ?? []
+    const myTeamRows = myTeamRowsRes.data ?? []
+    const myTaskRows = myTaskRowsRes.data ?? []
+    const myMemberRows = myMemberRowsRes.data ?? []
     const invitedTeamById = new Map((invitedTeamsRes.data ?? []).map(team=>[team.id,team]))
     setInvitations(invitedMemberships.map(membership=>({
       membership,
@@ -192,6 +214,16 @@ function TeamFinderPage() {
     // Leaders can invite into recruiting or active projects; join requests are
     // only exposed for recruiting teams by the public discovery policy.
     setMyTeams(leaderTeamRows.map(toCard))
+    setMyTeamCards(myTeamRows.map(team=>{
+      const membership = ownMemberships.find(row=>row.team_id===team.id)
+      const teamTasks = myTaskRows.filter(row=>row.team_id===team.id)
+      return {
+        team,
+        memberRole: membership?.member_role==='leader' ? 'leader' : 'member',
+        activeMembers: myMemberRows.filter(row=>row.team_id===team.id).length,
+        taskProgress: getTeamTaskProgress(teamTasks),
+      }
+    }))
 
     const alreadyAttached = new Set(teamMembers
       .filter(row=>leaderTeamIds.has(row.team_id))
@@ -216,6 +248,10 @@ function TeamFinderPage() {
     const haystack = [item.team.name,item.team.description,item.team.goal ?? '',...item.requirements.map(r=>r.skill_name)].join(' ').toLocaleLowerCase()
     return haystack.includes(search.toLocaleLowerCase())
   }),[teams,search])
+  const filteredMyTeams=useMemo(()=>myTeamCards.filter(item=>{
+    const haystack=[item.team.name,item.team.description,item.team.goal ?? ''].join(' ').toLocaleLowerCase()
+    return haystack.includes(search.toLocaleLowerCase())
+  }),[myTeamCards,search])
   const filteredStudents=useMemo(()=>students.filter(item=>{
     const haystack=[item.profile.display_name,item.profile.college ?? '',item.profile.branch ?? '',...item.profile.interests,...item.profile.preferred_roles,...item.skills.map(s=>s.skill_name)].join(' ').toLocaleLowerCase()
     return haystack.includes(search.toLocaleLowerCase())
@@ -373,6 +409,7 @@ function TeamFinderPage() {
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="cnx-segmented-tabs inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1">
           <button onClick={()=>setTab('teams')} className={tab==='teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Users className="mr-2 inline h-4 w-4"/> Teams</button>
+          <button onClick={()=>setTab('my-teams')} className={tab==='my-teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><ListChecks className="mr-2 inline h-4 w-4"/> My teams ({myTeamCards.length})</button>
           <button onClick={()=>setTab('students')} className={tab==='students'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Sparkles className="mr-2 inline h-4 w-4"/> Teammates</button>
           <button onClick={()=>setTab('invitations')} className={tab==='invitations'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}>Invitations ({invitations.length})</button>
         </div>
@@ -393,6 +430,45 @@ function TeamFinderPage() {
             </article>
           }):<Empty title="No recruiting teams yet" description="There are no public recruiting teams to show. Create one for your project, or check back after students publish their teams."/>}
         </div>
+      ):null}
+
+      {!loading && tab==='my-teams' ? (
+        <section className="mt-6" aria-labelledby="my-teams-title">
+          <div className="mb-5">
+            <h2 id="my-teams-title" className="text-xl font-semibold text-[#172033]">Your team task bars</h2>
+            <p className="mt-1 text-sm text-[#65738B]">Track shared work across every team you have joined or created.</p>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {filteredMyTeams.length ? filteredMyTeams.map(item=>{
+              const {total,completed,percent}=item.taskProgress
+              return <article key={item.team.id} className="cnx-feature-card cnx-glass-card rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold capitalize text-[#4263EB]">{item.team.status}</span>
+                  <span className="text-xs font-semibold text-[#65738B]">{item.memberRole==='leader'?'Team leader':'Team member'}</span>
+                </div>
+                <h3 className="mt-4 text-lg font-semibold text-[#172033]">{item.team.name}</h3>
+                <p className="mt-2 min-h-10 text-sm leading-6 text-[#65738B]">{item.team.description || item.team.goal || 'Your shared project workspace.'}</p>
+                <div className="mt-5 rounded-2xl border border-[#E8EDF5] bg-[#F8FAFD] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-[#65738B]">Task progress</span>
+                    <span className="text-sm font-bold tabular-nums text-[#365DE8]">{percent}%</span>
+                  </div>
+                  <div role="progressbar" aria-label={`${item.team.name} task progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#E5EAF3]">
+                    <div className="h-full rounded-full bg-gradient-to-r from-[#4263EB] to-[#7466E8] transition-[width] duration-500" style={{width:`${percent}%`}} />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-3 text-xs text-[#65738B]">
+                    <span>{completed} of {total} tasks complete</span>
+                    <span>{total-completed} remaining</span>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4">
+                  <span className="text-xs text-[#8995A9]"><Users className="mr-1 inline h-3.5 w-3.5"/>{item.activeMembers} active members</span>
+                  <Link to={`/workspace/${item.team.id}#task-board`} className="inline-flex items-center gap-1.5 rounded-xl bg-[#172033] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#30415F]"><ListChecks className="h-3.5 w-3.5"/> Open tasks</Link>
+                </div>
+              </article>
+            }) : <Empty title="No joined teams yet" description="Accept a team invitation or request to join a recruiting team. Your shared task bars will appear here once you are an active member."/>}
+          </div>
+        </section>
       ):null}
 
       {!loading && tab==='students' ? (
