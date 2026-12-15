@@ -17,7 +17,7 @@ export async function withRequestTimeout<T>(
 
   const controller = new AbortController()
   const externalSignal = options.signal
-  let removeExternalAbortListener = () => undefined
+  let removeExternalAbortListener: () => void = () => {}
 
   const callerAbortPromise = new Promise<never>((_, reject) => {
     const abort = () => {
