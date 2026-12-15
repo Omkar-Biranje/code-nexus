@@ -72,6 +72,8 @@ def main() -> None:
         desktop.locator("#signup-email").fill("browser-test@example.invalid")
         desktop.locator("#signup-password").fill("CodeNexus123")
         desktop.locator("#signup-confirm").fill("Different123")
+        # Consent is mandatory now; accept it so this test reaches password validation.
+        desktop.get_by_role("checkbox").check()
         signup_requests: list[str] = []
         desktop.on("request", lambda request: signup_requests.append(request.url) if "/auth/v1/signup" in request.url else None)
         desktop.get_by_role("button", name="Create account").click()
