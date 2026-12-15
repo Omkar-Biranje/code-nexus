@@ -5,6 +5,7 @@ import type { HackathonRecord } from '../../types/hackathon'
 import { fetchHomepageHackathons } from '../../lib/hackathons'
 import { getButtonClassName } from '../ui/buttonStyles'
 import HackathonListCard from '../hackathons/HackathonListCard'
+import { RequestTimeoutError, withRequestTimeout } from '../../lib/requestTimeout'
 import { HackathonConfigState, HackathonEmptyState, HackathonErrorState, HackathonLoadingState } from '../hackathons/HackathonStates'
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
@@ -17,36 +18,52 @@ function PublishedHackathonsSection() {
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
 
     async function load() {
       setState('loading')
       setError(undefined)
-      const result = await fetchHomepageHackathons(3)
-      if (cancelled) return
+      try {
+        const result = await withRequestTimeout(
+          signal => fetchHomepageHackathons(3, { signal }),
+          8_000,
+          'Published opportunities did not load within 8 seconds. Please try again.',
+          { signal: controller.signal },
+        )
+        if (cancelled) return
 
-      if (result.status === 'ready') {
-        setRecords(result.data ?? [])
-        setState('ready')
-        return
-      }
-      if (result.status === 'empty') {
+        if (result.status === 'ready') {
+          setRecords(result.data ?? [])
+          setState('ready')
+          return
+        }
+        if (result.status === 'empty') {
+          setRecords([])
+          setState('empty')
+          return
+        }
+        if (result.status === 'not_configured') {
+          setRecords([])
+          setState('not_configured')
+          return
+        }
         setRecords([])
-        setState('empty')
-        return
-      }
-      if (result.status === 'not_configured') {
+        setError('We could not load published opportunities. Please try again.')
+        setState('error')
+      } catch (caught) {
+        if (cancelled) return
         setRecords([])
-        setState('not_configured')
-        return
+        setError(caught instanceof RequestTimeoutError
+          ? caught.message
+          : 'We could not load published opportunities. Check your connection and try again.')
+        setState('error')
       }
-      setRecords([])
-      setError(result.error)
-      setState('error')
     }
 
     void load()
     return () => {
       cancelled = true
+      controller.abort()
     }
   }, [reloadKey])
 
