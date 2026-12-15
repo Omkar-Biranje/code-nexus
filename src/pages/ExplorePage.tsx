@@ -349,22 +349,22 @@ function ExplorePage() {
     <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="cnx-hero-panel flex flex-col gap-4 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Database-driven discovery</p>
+          <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Discover opportunities</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Explore Hackathons</h1>
           <p className="mt-3 text-base leading-7 text-[#65738B]">
             Find opportunities with checked event pages and registration destinations. A closed registration is removed even when the event itself takes place later. Details that organisers have not published remain unavailable rather than guessed.
           </p>
           <p className="mt-2 text-xs text-[#8995A9]" aria-live="polite">
-            {lastRefreshedAt ? `Latest database check: ${lastRefreshedAt.toLocaleTimeString()}` : 'Loading the latest database records…'}
+            {lastRefreshedAt ? `Last updated: ${lastRefreshedAt.toLocaleTimeString()}` : 'Checking available opportunities…'}
           </p>
           <p className="mt-1 text-xs text-[#8995A9]" aria-live="polite">
             {liveStatus === 'connected'
-              ? 'Live updates connected · automatic 60-second safety refresh active.'
+              ? 'Live event updates are on.'
               : liveStatus === 'polling'
-                ? 'Live connection unavailable · automatically checking the database every 60 seconds.'
+                ? 'Live updates are temporarily unavailable. We will keep your current results visible.'
                 : liveStatus === 'offline'
-                  ? 'Live updates unavailable because Supabase is not configured.'
-                  : 'Connecting to live updates · automatic 60-second safety refresh active.'}
+                  ? 'Live event updates are unavailable right now.'
+                  : 'Connecting to event updates…'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -373,7 +373,7 @@ function ExplorePage() {
             {syncing ? 'Syncing sources…' : isAdmin ? 'Sync & refresh' : 'Refresh listings'}
           </Button>
           <div className="max-w-60">
-            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Reloads the current database feed. Source discovery runs on schedule.'}</p>
+            <p className="text-xs leading-5 text-[#8995A9]">{isAdmin ? 'Checks the connected sources, then reloads the verified public feed.' : 'Refreshes the latest published opportunities.'}</p>
             {refreshNotice ? <p role="status" aria-live="polite" className="mt-2 max-w-72 text-xs leading-5 text-[#4263EB]">{refreshNotice}</p> : null}
           </div>
           <label htmlFor="sort" className="text-sm font-medium text-[#172033]">
@@ -532,7 +532,7 @@ function ExplorePage() {
         </aside>
 
         <div className="min-w-0">
-          {state === 'loading' ? <HackathonLoadingState label="Loading hackathon records…" /> : null}
+          {state === 'loading' ? <HackathonLoadingState label="Loading available hackathons…" /> : null}
           {state === 'not_configured' ? <HackathonConfigState /> : null}
           {state === 'error' ? <HackathonErrorState message={error} onRetry={() => setReloadKey((k) => k + 1)} /> : null}
           {state === 'empty' ? (
@@ -540,8 +540,8 @@ function ExplorePage() {
               title={activeFilterCount > 0 ? 'No matching hackathons found' : 'No hackathons discovered yet'}
               message={
                 activeFilterCount > 0
-                  ? 'No published, non-expired hackathon records match your current filters. Try adjusting or clearing filters.'
-                  : 'No published hackathon records are available in the database yet. This is not a placeholder—records will appear here only when real events are discovered, reviewed, and published.'
+                  ? 'No available opportunities match your current filters. Try adjusting or clearing your filters.'
+                  : 'No published opportunities are available yet. New events appear here after they are checked and published.'
               }
               action={
                 activeFilterCount > 0 ? (
@@ -558,7 +558,7 @@ function ExplorePage() {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-[#65738B]">
                 <p>
                   Showing <span className="font-medium text-[#172033]">{records.length}</span> of{' '}
-                  <span className="font-medium text-[#172033]">{total}</span> published records
+                  <span className="font-medium text-[#172033]">{total}</span> published opportunities
                 </p>
                 <p>Expired registrations are not shown as open.</p>
               </div>
