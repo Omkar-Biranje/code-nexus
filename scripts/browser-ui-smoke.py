@@ -106,6 +106,17 @@ def main() -> None:
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
         expect(desktop.get_by_role("group", name=re.compile("Illustrative Code Nexus workflow")).get_by_role("heading", name="One connected journey")).to_be_visible()
+        footer = desktop.locator("footer")
+        footer.scroll_into_view_if_needed()
+        expect(footer.get_by_role("link", name="Project Guides")).to_be_visible()
+        expect(footer.get_by_role("link", name="Terms of Use")).to_be_visible()
+        expect(footer.get_by_role("link", name="Privacy Notice")).to_be_visible()
+        expect(footer.get_by_role("link", name="Report a technical issue")).to_be_visible()
+        for legal_path in ["/terms", "/privacy", "/project-guides"]:
+            legal_response = desktop.request.get(BASE_URL + legal_path)
+            assert legal_response.status == 200, f"{legal_path} did not return HTTP 200"
+        print("PASS: homepage footer, legal routes, project guide and issue-report link")
+        desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
         cta_actions = desktop.locator(".cnx-final-cta-actions")
         cta_actions.scroll_into_view_if_needed()
@@ -170,10 +181,15 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Create your account")).to_be_visible()
         desktop.locator("#signup-name").fill("Browser Test")
         desktop.locator("#signup-email").fill("browser-test@example.invalid")
+        expect(desktop.locator("#signup-password")).to_have_attribute("minlength", "12")
+        desktop.locator("#signup-password").fill("TooShort123")
+        desktop.locator("#signup-confirm").fill("TooShort123")
+        desktop.get_by_role("checkbox").check()
+        desktop.get_by_role("button", name="Create account").click()
+        expect(desktop.get_by_role("alert")).to_contain_text("Use a password with at least 12 characters.")
         desktop.locator("#signup-password").fill("CodeNexus123")
         desktop.locator("#signup-confirm").fill("Different123")
-        # Consent is mandatory now; accept it so this test reaches password validation.
-        desktop.get_by_role("checkbox").check()
+        # Consent is mandatory; the short-password case was checked above.
         signup_requests: list[str] = []
         desktop.on("request", lambda request: signup_requests.append(request.url) if "/auth/v1/signup" in request.url else None)
         desktop.get_by_role("button", name="Create account").click()
@@ -205,6 +221,7 @@ def main() -> None:
         desktop.goto(BASE_URL + "/login?recovery=1", wait_until="networkidle", timeout=60000)
         expect(desktop.get_by_role("heading", name="Create a new password")).to_be_visible()
         expect(desktop.locator("#new-password")).to_be_visible()
+        expect(desktop.locator("#new-password")).to_have_attribute("minlength", "12")
         expect(desktop.get_by_role("button", name="Update password")).to_be_visible()
         print("PASS: password-recovery callback view")
 
