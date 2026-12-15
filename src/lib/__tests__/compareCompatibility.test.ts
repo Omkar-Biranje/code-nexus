@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HackathonRecord } from '../../types/hackathon'
-import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile } from '../compareCompatibility'
+import { calculateHackathonCompatibility, getCompatibilityRecommendation, isRecommendedCandidate, type CompatibilityProfile } from '../compareCompatibility'
 
 const profile: CompatibilityProfile = {
   branch: 'CSE',
@@ -72,6 +72,8 @@ describe('profile-aware hackathon comparison', () => {
     expect(result.status).toBe('eligible')
     expect(result.sharedSkills).toEqual(['Python', 'React'])
     expect(result.sharedInterests).toEqual(['AI/ML'])
+    expect(result.confidence).toBe(100)
+    expect(getCompatibilityRecommendation(result)).toBe('confident')
     expect(isRecommendedCandidate(result)).toBe(true)
   })
 
@@ -105,7 +107,54 @@ describe('profile-aware hackathon comparison', () => {
     expect(profileWithoutSkills.score).toBe(43)
     expect(profileWithoutSkills.score).toBeLessThan(fullProfile.score ?? 0)
     expect(profileWithoutSkills.confidence).toBe(55)
+    expect(getCompatibilityRecommendation(profileWithoutSkills)).toBe('provisional')
     expect(profileWithoutSkills.signals.find(signal => signal.key === 'skills')?.score).toBeNull()
+  })
+
+  it('scores the screenshot fixture at 10% fit with 35% evidence coverage and keeps it provisional', () => {
+    const screenshotFixture = calculateHackathonCompatibility(
+      event({
+        skills: [],
+        technologies: [],
+        themes: ['Health'],
+        eligible_branches: [],
+        eligible_years: [],
+        mode: 'online',
+      }),
+      { ...profile, skills: [], interests: ['AI/ML'] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(screenshotFixture.score).toBe(10)
+    expect(screenshotFixture.confidence).toBe(35)
+    expect(screenshotFixture.signals.find(signal => signal.key === 'skills')?.score).toBeNull()
+    expect(screenshotFixture.signals.find(signal => signal.key === 'interests')?.score).toBe(0)
+    expect(getCompatibilityRecommendation(screenshotFixture)).toBe('provisional')
+    expect(isRecommendedCandidate(screenshotFixture)).toBe(true)
+  })
+
+  it('does not present format-only or low-coverage results as recommendations', () => {
+    const formatOnly = calculateHackathonCompatibility(
+      event({ skills: [], technologies: [], themes: [], eligible_branches: [], eligible_years: [], mode: 'online' }),
+      { branch: null, semester: null, country: null, interests: [], skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(formatOnly.score).toBeNull()
+    expect(getCompatibilityRecommendation(formatOnly)).toBe('insufficient')
+    expect(isRecommendedCandidate(formatOnly)).toBe(false)
+  })
+
+  it('uses a provisional state whenever the fit is below 50 even with at least 50% coverage', () => {
+    const result = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [{ skill_name: 'Python', proficiency: 1 }], interests: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(result.confidence).toBeGreaterThanOrEqual(50)
+    expect(result.score).toBeLessThan(50)
+    expect(getCompatibilityRecommendation(result)).toBe('provisional')
   })
 
   it('does not include unknown signals in the weighted score', () => {
