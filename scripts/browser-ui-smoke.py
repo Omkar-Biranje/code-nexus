@@ -123,7 +123,7 @@ def main() -> None:
         # The student guide must explain the current team-request and discussion workflow.
         desktop.goto(BASE_URL + "/project-guides", wait_until="networkidle", timeout=60000)
         expect(desktop.get_by_role("heading", name="From a team request to shared tasks")).to_be_visible()
-        expect(desktop.get_by_text("a separate team-wide chat is not available yet")).to_be_visible()
+        expect(desktop.get_by_text("A separate team-wide chat is not available yet")).to_be_visible()
         expect(desktop.get_by_role("link", name="Find a team")).to_be_visible()
         print("PASS: team collaboration guide and honest communication scope")
 
