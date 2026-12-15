@@ -916,3 +916,8 @@ main aside { box-shadow:0 10px 28px rgba(21,34,56,.045); backdrop-filter:none; }
   .cnx-compare-card { transition:none; }
   .cnx-compare-card:hover { transform:none; }
 }
+
+@keyframes cnx-workspace-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
