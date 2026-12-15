@@ -45,7 +45,7 @@ function WorkspacePreviewSection() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    <span className="text-xs font-semibold tabular-nums text-[#A0A9B8]">{number}</span>
+                    <span className="text-xs font-semibold tabular-nums text-[#65738B]">{number}</span>
                   </div>
                   <h4 className="mt-3 text-sm font-semibold text-[#172033]">{name}</h4>
                   <p className="mt-1 text-xs leading-5 text-[#65738B]">{detail}</p>
@@ -53,7 +53,7 @@ function WorkspacePreviewSection() {
               ))}
             </div>
 
-            <p className="mt-4 flex items-start gap-2 border-t border-[#E5EAF2] pt-4 text-xs leading-5 text-[#8995A9]">
+            <p className="mt-4 flex items-start gap-2 border-t border-[#E5EAF2] pt-4 text-xs leading-5 text-[#65738B]">
               <Sparkles className="mt-0.5 h-3.5 w-3.5 flex-none text-[#6475D8]" aria-hidden="true" />
               The pipeline is a guide to the team's journey. Live task status and completion are shown inside each saved project workspace.
             </p>
