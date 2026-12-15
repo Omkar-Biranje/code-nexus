@@ -114,7 +114,7 @@ const resources = [
 
 function ProjectGuidesPage() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+    <section className="cnx-page-shell mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <div className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#4263EB]">Learn • Explore • Build</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Project ideas and learning paths</h1>

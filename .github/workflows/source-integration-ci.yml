@@ -3,6 +3,7 @@ name: CODE NEXUS source integration CI
 on:
   push:
     branches:
+      - design/figma-inspired-ui-refinement
       - automation/brabble-source-adapter
       - feature/team-matching-collaboration
       - feature/tuesday-completion
@@ -10,6 +11,7 @@ on:
   pull_request:
     branches:
       - integration/phase5-code-nexus
+      - feature/hosted-event-registration-whatsapp
       - main
   workflow_dispatch:
 
@@ -45,6 +47,67 @@ jobs:
       - name: Production build and TypeScript checks
         run: npm run build
 
+
+  browser-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install locked Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the production app
+        run: npm run build
+
+      - name: Install pinned Playwright
+        run: python -m pip install --disable-pip-version-check playwright==1.66.0
+
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Start the built app
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/code-nexus-preview.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/code-nexus-preview.pid"
+          for attempt in {1..40}; do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/code-nexus-preview.log"
+          exit 1
+
+      - name: Run desktop and mobile browser flows
+        env:
+          CODE_NEXUS_BASE_URL: http://127.0.0.1:4173
+        run: python scripts/browser-ui-smoke.py
+
+      - name: Upload browser screenshots and server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-nexus-browser-ui-smoke
+          path: |
+            artifacts/browser-ui-smoke/
+            ${{ runner.temp }}/code-nexus-preview.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   pinned-egress-proxy:
     runs-on: ubuntu-latest
@@ -113,7 +176,19 @@ jobs:
         run: deno test --allow-all --config supabase/functions/ingest-events/deno.json supabase/functions/tests
 
       - name: Start an isolated Supabase Auth and Data API stack
-        run: npx supabase start --exclude studio,functions,storage,realtime,mail,analytics,pooler
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use a dedicated local Postgres port so other runner services cannot
+          # collide with Supabase's default 54322 mapping.
+          cat >> supabase/config.toml <<'EOF'
+
+          [db]
+          port = 54329
+          EOF
+          # Exclude only valid Supabase container names; keep Postgres, Auth,
+          # Kong and PostgREST so migrations and pgTAP execute normally.
+          npx supabase start --exclude studio,edge-runtime,imgproxy,logflare,mailpit,postgres-meta,realtime,storage-api,supavisor,vector
 
       - name: Apply migrations and run pgTAP tests from a fresh database
         run: npx supabase test db

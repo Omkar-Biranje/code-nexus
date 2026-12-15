@@ -15,6 +15,7 @@ import {
   sameHttpsPageUrl,
 } from '../_shared/registrationVerification.ts'
 import {
+  discoverOrganizerEventLinks,
   extractEventDescription,
   extractPrizeFromText,
   isBoilerplateDescription,
@@ -31,6 +32,7 @@ import {
   type SecureFetchDependencies,
 } from '../_shared/secureFetch.ts'
 import { hasRegistrationUrlGap, shouldSkipEnrichment } from '../_shared/enrichmentPolicy.ts'
+import { mergeFieldSourcesPreservingManual, removeManuallySourcedPatchFields } from '../_shared/enrichmentProvenance.ts'
 
 type HackathonRow = Record<string, unknown> & {
   id: string
@@ -217,10 +219,10 @@ async function resolvePublicAddresses(hostname: string): Promise<string[]> {
 }
 
 async function loadEnrichmentState(client: ServiceClient) {
-  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null }>()
+  const map = new Map<string, { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null; field_sources: unknown }>()
   const { data, error } = await client
     .from('hackathon_enrichment')
-    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code')
+    .select('hackathon_id,status,attempted_at,enriched_at,attempts,error_code,field_sources')
     .limit(2_000)
   if (error) throw new Error('enrichment_state_lookup_failed')
   for (const row of data ?? []) map.set(row.hackathon_id, row)
@@ -313,7 +315,7 @@ function hasEnrichmentGaps(row: HackathonRow): boolean {
 async function enrichOne(
   client: ServiceClient,
   row: HackathonRow,
-  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null },
+  prior?: { status: string; attempted_at: string | null; enriched_at: string | null; attempts: number; error_code: string | null; field_sources: unknown },
 ): Promise<Record<string, unknown>> {
   const now = new Date().toISOString()
   const pageUrls = choosePageUrls(row)
@@ -407,6 +409,65 @@ async function enrichOne(
           code: 'page_candidate_unavailable',
           detail: `${host}:${code}:${detail}`.slice(0, 240),
         })
+      }
+    }
+
+    const organizerHomepageUrl =
+      (typeof row.organizer_website_url === 'string' ? row.organizer_website_url : null) ??
+      selectedPage?.facts.organizerWebsiteUrl ??
+      mismatchFacts?.organizerWebsiteUrl ??
+      null
+
+    if (organizerHomepageUrl && isTrustedOrganizerWebsite(organizerHomepageUrl) &&
+        (!selectedPage || hasCoreEventFactGaps(selectedPage.facts))) {
+      try {
+        const organizerHomepage = validatePageUrl(organizerHomepageUrl)
+        const organizerHtml = await fetchSecureSource({
+          url: organizerHomepage.toString(),
+          allowedHosts: [organizerHomepage.hostname],
+          kind: 'html',
+          maxBytes: MAX_HTML_BYTES,
+          timeoutMs: 8_000,
+          maxAttempts: 1,
+          redirectMode: 'same_host',
+        }, fetchDependencies)
+        const discoveredPages = discoverOrganizerEventLinks(
+          organizerHtml, organizerHomepage.toString(), row.title, 4,
+        )
+        let bestScore = selectedPage ? scoreEventFacts(selectedPage.facts) : -1
+        const attemptedPages = new Set(pageUrls.map(normalizeUrlForCompare))
+
+        for (const candidateUrl of discoveredPages) {
+          const normalizedCandidate = normalizeUrlForCompare(candidateUrl)
+          if (attemptedPages.has(normalizedCandidate)) continue
+          attemptedPages.add(normalizedCandidate)
+          try {
+            const candidatePage = validatePageUrl(candidateUrl)
+            if (candidatePage.hostname.toLowerCase() !== organizerHomepage.hostname.toLowerCase()) continue
+            const candidateHtml = await fetchSecureSource({
+              url: candidatePage.toString(),
+              allowedHosts: [candidatePage.hostname],
+              kind: 'html',
+              maxBytes: MAX_HTML_BYTES,
+              timeoutMs: 10_000,
+              maxAttempts: 1,
+              redirectMode: 'same_host',
+            }, fetchDependencies)
+            const candidateFacts = extractEventFacts(candidateHtml, candidatePage.toString())
+            const titleMatches = Boolean(candidateFacts.title && titlesMatch(row.title, candidateFacts.title)) ||
+              Boolean(candidateFacts.pageTitle && titlesMatch(row.title, candidateFacts.pageTitle))
+            if (!titleMatches) continue
+            const candidateScore = scoreEventFacts(candidateFacts)
+            if (candidateScore > bestScore) {
+              selectedPage = { parsed: candidatePage, facts: candidateFacts }
+              bestScore = candidateScore
+            }
+          } catch {
+            // One unavailable subpage must not discard existing event facts.
+          }
+        }
+      } catch {
+        // Organiser discovery is best-effort; existing trusted sources remain usable.
       }
     }
 
@@ -672,6 +733,10 @@ async function enrichOne(
       })
     }
 
+    // A manual source marker is an explicit, field-level override. Keep those
+    // values even when an event page later exposes a conflicting or stale value.
+    removeManuallySourcedPatchFields(patch, prior?.field_sources)
+
     if (Object.keys(patch).length > 0) {
       patch.last_updated_at = now
       const { error } = await client.from('hackathons').update(patch as Database['public']['Tables']['hackathons']['Update']).eq('id', row.id)
@@ -721,8 +786,52 @@ async function enrichOne(
   }
 }
 
+function isTrustedOrganizerWebsite(value: string): boolean {
+  const excludedHosts = [
+    'hackalendar.com', 'brabble.ai', 'devpost.com', 'devfolio.co', 'unstop.com',
+    'hack2skill.com', 'hack2skill.in', 'lu.ma', 'luma.com', 'ethglobal.com',
+    'mlh.io', 'agorize.com', 'apartresearch.com', 'eventbrite.com',
+    'linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
+    'discord.com', 'github.com', 'whatsapp.com', 'wa.me', 'telegram.org',
+  ]
+  try {
+    const url = new URL(value)
+    const hostname = url.hostname.toLowerCase()
+    return url.protocol === 'https:' &&
+      !excludedHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
+  } catch { return false }
+}
+
+function hasCoreEventFactGaps(facts: EventFacts): boolean {
+  return !facts.description || !facts.eligibility ||
+    facts.teamSizeMin == null || facts.teamSizeMax == null ||
+    !facts.prizeDescription ||
+    (!facts.registrationDeadline && !facts.eventStartAt)
+}
+
+function scoreEventFacts(facts: EventFacts): number {
+  return [
+    facts.description ? 2 : 0,
+    facts.organizerName ? 1 : 0,
+    facts.eligibility ? 2 : 0,
+    facts.teamSizeMin != null && facts.teamSizeMax != null ? 1 : 0,
+    facts.prizeDescription ? 2 : 0,
+    facts.registrationDeadline ? 2 : 0,
+    facts.eventStartAt ? 1 : 0,
+    facts.eventEndAt ? 1 : 0,
+    facts.mode ? 1 : 0,
+    facts.location ? 1 : 0,
+    facts.themes.length ? 1 : 0,
+    facts.skills.length ? 1 : 0,
+    facts.technologies.length ? 1 : 0,
+  ].reduce((total, score) => total + score, 0)
+}
+
 function choosePageUrls(row: HackathonRow): string[] {
-  const sourceCandidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url]
+  const organizerHomepage = typeof row.organizer_website_url === 'string' && isTrustedOrganizerWebsite(row.organizer_website_url)
+    ? row.organizer_website_url
+    : null
+  const sourceCandidates = [row.official_event_url, row.official_url, row.registration_url, row.discovery_source_url, organizerHomepage]
   const candidates: string[] = []
   for (const value of sourceCandidates) {
     if (typeof value !== 'string' || !value.trim()) continue
@@ -801,6 +910,13 @@ async function finishEnrichment(
   },
 ) {
   const now = new Date().toISOString()
+  const { data: previous, error: previousError } = await client
+    .from('hackathon_enrichment')
+    .select('field_sources')
+    .eq('hackathon_id', hackathonId)
+    .maybeSingle()
+  if (previousError) throw new Error('enrichment_source_lookup_failed')
+  const fieldSources = mergeFieldSourcesPreservingManual(previous?.field_sources, input.fieldSources)
   const { error } = await client.from('hackathon_enrichment').upsert({
     hackathon_id: hackathonId,
     status: input.status,
@@ -810,7 +926,7 @@ async function finishEnrichment(
     page_url: input.pageUrl,
     page_title: input.pageTitle ?? null,
     extracted_fields: input.extracted as Exclude<Json, null>,
-    field_sources: input.fieldSources as Exclude<Json, null>,
+    field_sources: fieldSources as Exclude<Json, null>,
     issues: input.issues,
     error_code: input.errorCode,
     updated_at: now,
@@ -1049,12 +1165,13 @@ function isLikelyOrganizerWebsite(value: string, pageUrl: string): boolean {
     'hack2skill.com', 'hack2skill.in', 'lu.ma', 'luma.com', 'ethglobal.com',
     'mlh.io', 'agorize.com', 'apartresearch.com', 'eventbrite.com',
     'linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com',
-    'discord.com', 'github.com',
+    'discord.com', 'github.com', 'whatsapp.com', 'wa.me', 'telegram.org',
   ]
   try {
     const hostname = new URL(value).hostname.toLowerCase()
     if (hostname === new URL(pageUrl).hostname.toLowerCase()) return false
-    return !platformHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
+    return isTrustedOrganizerWebsite(value) &&
+      !platformHosts.some((host) => hostname === host || hostname.endsWith('.' + host))
   } catch {
     return false
   }

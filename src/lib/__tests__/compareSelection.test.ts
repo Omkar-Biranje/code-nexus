@@ -30,14 +30,15 @@ describe('compare selection', () => {
     expect(getCompareSelection()).toEqual(['event-1'])
   })
 
-  it('limits the comparison to three hackathons', () => {
+  it('supports comparing up to four hackathons', () => {
     toggleCompareSelection('event-1')
     toggleCompareSelection('event-2')
     toggleCompareSelection('event-3')
-    const result = toggleCompareSelection('event-4')
+    expect(toggleCompareSelection('event-4')).toMatchObject({ added: true, limitReached: false })
+    const result = toggleCompareSelection('event-5')
 
     expect(result.limitReached).toBe(true)
-    expect(result.ids).toEqual(['event-1', 'event-2', 'event-3'])
+    expect(result.ids).toEqual(['event-1', 'event-2', 'event-3', 'event-4'])
   })
 
   it('supports removing one item and clearing the selection', () => {

@@ -3,6 +3,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Network, ShieldCheck } from
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getSupabaseClient } from '../lib/supabase'
 import { supabaseConfigMessage } from '../lib/env'
+import { authActionErrorMessage } from '../lib/authErrors'
 
 type FormMode = 'login' | 'forgot' | 'recovery'
 
@@ -11,10 +12,6 @@ function safeNextPath(value: string | null): string {
     return '/dashboard'
   }
   return value
-}
-
-function messageFromError(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 }
 
 function LoginPage() {
@@ -59,7 +56,7 @@ function LoginPage() {
           redirectTo: `${window.location.origin}/login?recovery=1`,
         })
         if (resetError) throw resetError
-        setNotice('Password reset instructions have been sent, if an account exists for that email.')
+        setNotice('Supabase accepted the password-reset request. Check your inbox and spam folder. If no message arrives, ask the project owner to verify custom SMTP and the allowed redirect URLs.')
         setMode('login')
         return
       }
@@ -84,7 +81,7 @@ function LoginPage() {
       }
       navigate(safeNextPath(searchParams.get('next')), { replace: true })
     } catch (caught) {
-      setError(messageFromError(caught))
+      setError(authActionErrorMessage(caught))
     } finally {
       setBusy(false)
     }
@@ -98,7 +95,7 @@ function LoginPage() {
       : 'Sign in to discover events, connect with builders, and manage your projects.'
 
   return (
-    <section className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-16">
+    <section className="cnx-page-shell mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-16">
       <div className="hidden rounded-3xl bg-[#172033] p-10 text-white shadow-xl shadow-[#172033]/10 lg:block">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white">
           <Network className="h-6 w-6" aria-hidden="true" />

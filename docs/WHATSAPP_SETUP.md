@@ -1,6 +1,6 @@
 # WhatsApp Cloud API setup for Code Nexus
 
-Status: schema and the three Edge Functions are deployed on staging. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking now fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No outbound WhatsApp message has been sent or verified.
+Status: schema and all three Edge Functions are deployed on staging. The WhatsApp webhook command interface is deployed as version 4 with `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS` and `DEADLINES`. The dispatcher safely pauses while Meta provider credentials are absent. Phone linking fails closed with HTTP 503 and lists missing configuration variable names (never their values), rather than generating an unusable code when the sender, webhook or template setup is incomplete. No real WhatsApp message has been sent or verified.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ Status: schema and the three Edge Functions are deployed on staging. The dispatc
 4. Inserts into `user_notifications` are copied to a service-role-only outbox only when WhatsApp is enabled, phone-verified and opted in.
 5. A one-minute Supabase cron invokes `whatsapp-dispatch`. The job reads `CODE_NEXUS_PROJECT_URL` and `CODE_NEXUS_CRON_SECRET` from Vault at execution time and does not embed a literal credential. The dispatcher re-checks consent immediately before each send and uses an approved Utility template. Retry/backoff and provider message IDs are stored.
 6. Meta status webhooks update the outbox to sent, delivered, read or failed. Provider acceptance is not described as delivery.
-7. Inbound commands: `HELP`, `TASKS`, `TEAMS`, `DEADLINES`. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
+7. Inbound commands: `HELP`, `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS` and `DEADLINES`. Event search returns only published upcoming events; personal registrations and team/task details are scoped to the verified linked account. `STOP`, `UNSUBSCRIBE` or `CANCEL` immediately disable WhatsApp, clear the stored number and cancel pending messages. `START` does not re-enable consent; the user must opt in again on the website.
 
 The outbox, link codes and webhook receipts have RLS enabled and no anon/authenticated table grants. A database guard prevents client-side changes to WhatsApp phone, consent or verification fields. One active Code Nexus account per WhatsApp number is enforced.
 
@@ -68,15 +68,52 @@ Set the verify token to the exact `WHATSAPP_VERIFY_TOKEN` secret and subscribe t
 
 - [ ] Store all Meta values as Supabase Edge Function secrets on the staging project. Until every required value is present and valid, the link-code endpoint returns HTTP 503 with the missing variable names and does not create a link code.
 - [x] Apply the WhatsApp outbox migration to staging and align its source filename to `20261205182151_whatsapp_notification_pipeline.sql`.
-- [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification) and `whatsapp-dispatch` (cron-secret required).
+- [x] Deploy the three functions: `whatsapp-link-code` (JWT required), `whatsapp-webhook` (Meta signature verification; bot commands at version 4) and `whatsapp-dispatch` (cron-secret required).
 - [x] Confirm the one-minute dispatcher cron is active; it returns a safe paused response while provider credentials are absent.
 - [x] Confirm the cron job `code-nexus-whatsapp-outbox-dispatch` is active and the scheduled function accepts the configured cron secret.
 - [ ] Complete Meta webhook GET verification and confirm webhook subscription.
 - [ ] Submit the Utility template and wait for Meta approval.
 - [ ] Test with a consenting test recipient: link phone, receive a team/task/deadline template, confirm provider message ID, then confirm delivered/read webhook state.
-- [ ] Test `HELP`, `TASKS`, `TEAMS`, `DEADLINES` and `STOP`. Confirm STOP clears phone and cancels queued messages; START alone must not re-enable.
+- [ ] Test `HELP`, `HACKATHONS`, `SEARCH <keyword>`, `MY EVENTS`, `MY TEAM`, `TASKS`, `DEADLINES` and `STOP`. Confirm MY EVENTS exposes only the linked user's registrations; confirm STOP clears the phone and cancels queued messages; START alone must not re-enable.
 - [ ] Confirm an unverified, opted-out or disconnected number never receives an outbox message.
 - [ ] Only after staging tests pass, configure a separate production app/number or approved production sender and production secrets.
+
+
+## Which project to configure first
+
+The Vercel production frontend currently points to the **staging Supabase project** (`cdxrypnhpbklqxzjncso`). Therefore, to make WhatsApp notifications work for the currently deployed Code Nexus app, configure the Meta secrets in **staging** first and keep the Meta webhook callback set to:
+
+`https://cdxrypnhpbklqxzjncso.supabase.co/functions/v1/whatsapp-webhook`
+
+Do not point the single Meta app webhook at production while the frontend still writes registrations/notifications to staging; the production database does not yet contain those users or records. After the Auth/catalogue data migration and Vercel environment cutover are completed, switch the Meta webhook callback and WhatsApp secrets to production.
+
+## Production rollout
+
+Production database project: `iwupkcprejgzqwgazgzf` (`https://iwupkcprejgzqwgazgzf.supabase.co`).
+
+The WhatsApp functions are deployed in production:
+- `whatsapp-link-code` — JWT required.
+- `whatsapp-webhook` — Meta webhook signature verification; JWT disabled so Meta can reach it.
+- `whatsapp-dispatch` — cron-secret verification; JWT disabled because the scheduled server job authenticates with its secret.
+
+Production webhook callback URL:
+
+`https://iwupkcprejgzqwgazgzf.supabase.co/functions/v1/whatsapp-webhook`
+
+Before enabling production sends, complete the Meta Business setup and add the same required WhatsApp secrets listed above to **production** → Project Settings → Edge Functions → Secrets. Do not copy staging values automatically; use the registered production sender and the token/app secret that belong to the Meta app/WABA selected for production.
+
+Also add the two production scheduler values to Supabase Vault:
+- `CODE_NEXUS_PROJECT_URL` = `https://iwupkcprejgzqwgazgzf.supabase.co`
+- `CODE_NEXUS_CRON_SECRET` = a newly generated high-entropy secret.
+
+Set the matching `PHASE5B_CRON_SECRET` Edge Function secret on production to the same random value. Do not reuse staging's cron secret. Only after these values exist should production refresh, expiry, enrichment and WhatsApp dispatch schedules be installed/enabled.
+
+The Graph API version in the current code is `v27.0`; confirm the supported version for the Meta app before changing `WHATSAPP_API_VERSION`. Meta's current developer references document Cloud API messaging, phone-number IDs and message templates:
+- [WhatsApp Business Platform / Cloud API](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/)
+- [WABA phone numbers](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/phone_numbers/)
+- [WABA message templates](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/message_templates/)
+
+**Current production status:** the three Edge Functions and database schema are deployed, but the provider integration is not messaging-live. Production Vault and Edge Function secrets contain no WhatsApp credentials yet; the outbox is empty and no messages have been sent. Do not switch the Vercel app from staging to production until the production data/auth migration is planned and verified.
 
 ## Not enabled yet
 

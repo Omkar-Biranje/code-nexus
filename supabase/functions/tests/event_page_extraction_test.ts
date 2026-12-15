@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import {
+  discoverOrganizerEventLinks,
   extractEventDescription,
   extractPrizeFromText,
   isBoilerplateDescription,
@@ -64,6 +65,28 @@ Deno.test('accepts abbreviated Unstop page titles only when the stable event ID 
   assert.equal(unstopEventIdentityMatches('https://unstop.com/hackathons/other-event-1836911', sourceId, officialUrl), false)
   assert.equal(unstopEventIdentityMatches('https://example.com/hackathons/protocol-03-code-variant-1836910', sourceId, officialUrl), false)
   assert.equal(unstopEventIdentityMatches('http://unstop.com/hackathons/protocol-03-code-variant-1836910', sourceId, officialUrl), false)
+})
+
+Deno.test('discovers same-host event pages from organiser homepages', () => {
+  const html = '<a href="/events/dcc-hackathon-2026-cyberstrike-root-probe">ROOT PROBE</a>' +
+    '<a href="/about">About</a>' +
+    '<a href="https://unstop.com/hackathons/dcc-hackathon-1840666">External listing</a>' +
+    '<a href="/events/another-unrelated-event">Unrelated event</a>' +
+    '<a href="http://organizer.example.test/events/dcc-hackathon-2026-cyberstrike-root-probe">HTTP duplicate</a>' +
+    '<a href="https://user:secret@organizer.example.test/events/dcc-hackathon-2026-cyberstrike-root-probe">Credential URL</a>' +
+    '<a href="/events/dcc-hackathon-2026-cyberstrike-root-probe?access_token=secret">Token URL</a>'
+  assert.deepEqual(
+    discoverOrganizerEventLinks(
+      html,
+      'https://organizer.example.test/',
+      'DCC Hackathon 2026 – CyberStrike | ROOT PROBE',
+    ),
+    ['https://organizer.example.test/events/dcc-hackathon-2026-cyberstrike-root-probe'],
+  )
+  assert.deepEqual(
+    discoverOrganizerEventLinks(html, 'http://organizer.example.test/', 'DCC Hackathon 2026'),
+    [],
+  )
 })
 
 Deno.test('parses prize multipliers without dropping K/Lakh/Crore units', () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldCheck, Zap, Building2, XCircle, ExternalLink } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Database as DatabaseSchema } from '../types/database'
@@ -190,7 +190,7 @@ function AdminDashboardPage() {
   }
 
   if (access === 'checking') {
-    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><p role="status" className="text-sm text-[#65738B]">Checking administrator access…</p></section>
+    return <section className="cnx-page-shell mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><p role="status" className="text-sm text-[#65738B]">Checking administrator access…</p></section>
   }
 
   if (access === 'unavailable') {
@@ -287,6 +287,8 @@ function AdminDashboardPage() {
         <Metric icon={<Clock3 className="h-5 w-5" />} label="Last successful run" value={formatDate(lastSuccessfulRun?.finished_at)} />
       </div>
 
+      <OrganizerVerificationQueue />
+
       <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5">
           <h2 className="text-base font-semibold text-[#172033]">Connected sources</h2>
@@ -341,6 +343,78 @@ function AdminDashboardPage() {
       <p className="mt-6 text-xs leading-5 text-[#8995A9]">
         Manual sync uses the signed-in session and the backend administrator check. The cron secret and service-role key are never sent to the browser.
       </p>
+    </section>
+  )
+}
+
+function OrganizerVerificationQueue() {
+  const supabase = getSupabaseClient()
+  const [profiles, setProfiles] = useState<Array<{
+    id: string; display_name: string; organizer_type: string; website_url: string | null;
+    description: string | null; created_at: string; created_by: string
+  }>>([])
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    if (!supabase) return
+    const { data, error: queryError } = await supabase.from('organizer_profiles')
+      .select('id,display_name,organizer_type,website_url,description,created_at,created_by')
+      .eq('verification_status','pending').order('created_at',{ascending:true})
+    if (queryError) setError(queryError.message)
+    else setProfiles(data ?? [])
+    setLoading(false)
+  }, [supabase])
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => { if (active) return load() })
+    return () => { active = false }
+  }, [load])
+
+  async function review(id: string, decision: 'verified' | 'rejected') {
+    if (!supabase) return
+    setBusy(id); setError('')
+    const { data: auth } = await supabase.auth.getUser()
+    if (!auth.user) { setError('Your administrator session expired. Sign in again.'); setBusy(''); return }
+    const { error: updateError } = await supabase.from('organizer_profiles').update({
+      verification_status: decision,
+      verified_by: decision === 'verified' ? auth.user.id : null,
+      verified_at: decision === 'verified' ? new Date().toISOString() : null,
+    }).eq('id', id)
+    if (updateError) setError(updateError.message)
+    else { setLoading(true); await load() }
+    setBusy('')
+  }
+
+  return (
+    <section className="mt-8 rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Building2 className="h-5 w-5" /></div>
+          <div><h2 className="text-base font-semibold text-[#172033]">Organiser verification</h2><p className="mt-1 text-sm text-[#65738B]">Review organiser identity before enabling hosted-event publication.</p></div>
+        </div>
+        <Button variant="secondary" onClick={() => { setLoading(true); void load() }} disabled={loading || Boolean(busy)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+      </div>
+      {error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+      {loading ? <p className="mt-5 text-sm text-[#65738B]">Loading pending applications…</p> : profiles.length === 0 ? <p className="mt-5 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No organiser applications are awaiting review.</p> : (
+        <div className="mt-5 grid gap-3 lg:grid-cols-2">
+          {profiles.map((profile) => (
+            <article key={profile.id} className="rounded-2xl border border-[#E5EAF2] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-[#172033]">{profile.display_name}</h3><p className="mt-1 text-xs capitalize text-[#8995A9]">{profile.organizer_type.replaceAll('_',' ')} · Applied {formatDate(profile.created_at)}</p></div><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Pending review</span></div>
+              {profile.description ? <p className="mt-3 text-sm leading-6 text-[#65738B]">{profile.description}</p> : null}
+              {profile.website_url ? <a href={profile.website_url} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#4263EB]">Official website <ExternalLink className="h-3.5 w-3.5" /></a> : <p className="mt-2 text-xs text-[#8995A9]">No website supplied</p>}
+              <p className="mt-3 break-all text-[11px] text-[#8995A9]">Account: {profile.created_by}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button onClick={() => void review(profile.id,'verified')} disabled={Boolean(busy)}><CheckCircle2 className="h-4 w-4" />{busy===profile.id ? 'Saving…' : 'Verify organiser'}</Button>
+                <Button variant="secondary" onClick={() => void review(profile.id,'rejected')} disabled={Boolean(busy)}><XCircle className="h-4 w-4" />Reject</Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      <p className="mt-4 text-xs leading-5 text-[#8995A9]">Only verified organisers can publish Code Nexus-hosted events. Review the supplied identity and official website before approving. This action does not verify a specific event's facts.</p>
     </section>
   )
 }

@@ -1,6 +1,6 @@
 # CODE NEXUS — Working Context
 
-Last updated: 2026-12-02
+Last updated: 2026-12-13
 
 ## Confirmed product decisions
 
@@ -196,3 +196,22 @@ This section is authoritative and supersedes the historical deployment/status st
 - Render exposes one workspace, `My Workspace`; read-only service discovery found only the egress proxy and no frontend static site. No Render workspace is currently selected. Do not create the static site until the user confirms this workspace.
 - Planned preview: `code-nexus-staging-preview` from `automation/brabble-source-adapter`, build `npm ci && npm run build`, publish `dist`, public env only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - Render SPA catch-all rewrite must be set in Dashboard Settings → Redirects/Rewrites: `/*` → `/index.html`. Then verify deep routes and auth redirects.
+
+
+## Authoritative staging testing status — 13 December 2026
+
+This section supersedes older dated status snapshots above.
+
+- Current shareable preview: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
+- Vercel project Preview SSO, password protection and trusted-IP restrictions are disabled.
+- The preview is connected to staging Supabase `cdxrypnhpbklqxzjncso`; do not switch it to production for user testing.
+- HTTP checks returned 200 for the current public, authenticated and hosted-event routes. This is not an interactive browser/E2E test.
+- Staging has 28 public application tables with RLS enabled. Staging migration history now matches all 51 current repository migration filenames/versions.
+- The organizer/event QA fixture `Code Nexus Preview QA Event` is available in staging at `/hackathons/code-nexus-preview-qa-2026-dec`, with capacity 1 and waitlist enabled. It is a test-only fixture.
+- Rollback-only, two-account SQL integration tests passed for team join/approval, task update, comments, notifications, hosted-event registration, waitlist promotion, organizer status update and event announcements.
+- Security migration `20261213100000_security_definer_search_path_hardening` is applied to staging. The previously broader `search_path` settings on `can_manage_hackathon` and `request_organizer_profile` are now empty; anon EXECUTE remains revoked.
+- Source integration CI #662 passed on code/migration commit `be2163fc415a6f18cda6432e10ec103259488b1c`; later commits in this sequence update documentation only.
+- Owner actions still required before inviting external testers: configure Supabase Auth Site URL/allowed redirect URLs for the Vercel preview; perform actual email signup/confirmation/login/reset in a browser with real inboxes; complete interactive two-person and mobile layout checks; enable leaked-password protection if the Supabase subscription supports it.
+- WhatsApp provider onboarding/delivery is not complete and must be disclosed as unavailable for the first pilot.
+- Production remains isolated: no Auth users or hackathon rows; production sources disabled. Do not merge the feature PR or switch production environment variables for this staging test.
+- See `docs/EXTERNAL_USER_TESTING_2026-12-13.md` for the tester checklist and Auth settings.

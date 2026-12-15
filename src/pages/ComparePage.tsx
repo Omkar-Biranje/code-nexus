@@ -1,33 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, ArrowRight, Check, ExternalLink, GitCompareArrows, Lightbulb, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Award, CheckCircle2, ExternalLink, GitCompareArrows, MapPin, Trash2 } from 'lucide-react'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
-import {
-  displayText,
-  formatDateTime,
-  formatEntryFee,
-  formatMode,
-  formatPrize,
-  formatTeamSize,
-  isSafeExternalHttpUrl,
-} from '../lib/hackathonFormat'
+import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile, type CompatibilityResult } from '../lib/compareCompatibility'
+import { formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl, NOT_SPECIFIED } from '../lib/hackathonFormat'
 import { getSupabaseClient } from '../lib/supabase'
 
 type CompareState = 'loading' | 'ready' | 'empty' | 'error'
-type ProfileSkill = { skill_name: string; proficiency: number }
-type Comparison = {
-  record: HackathonRecord
-  eventSkills: string[]
-  sharedSkills: string[]
-  uncoveredSkills: string[]
-  skillFit: number | null
-}
-
-function normalizeSkill(value: string) {
-  return value.trim().toLocaleLowerCase().replace(/[^a-z0-9+#.]+/g, ' ')
-}
+type Comparison = { record: HackathonRecord; compatibility: CompatibilityResult }
 
 function daysUntil(value: string | null) {
   if (!value) return null
@@ -38,111 +20,217 @@ function daysUntil(value: string | null) {
 
 function deadlineLabel(value: string | null) {
   const days = daysUntil(value)
-  if (days === null) return 'Not specified'
+  if (days === null) return 'See event page'
   if (days < 0) return 'Registration closed'
   if (days === 0) return 'Closes today'
   if (days === 1) return '1 day left'
   return days + ' days left'
 }
 
+function registrationLabel(result: CompatibilityResult) {
+  switch (result.registration) {
+    case 'open': return 'Registration open'
+    case 'upcoming': return 'Registration opens later'
+    case 'closed': return 'Registration closed'
+    case 'cancelled': return 'Event cancelled'
+    default: return 'See event page'
+  }
+}
+
+function eventFact(value: string | null | undefined) {
+  const normalized = value?.trim().toLowerCase() ?? ''
+  return !normalized || normalized === NOT_SPECIFIED.toLowerCase() || ['unknown', 'not provided', 'n/a', '—'].includes(normalized)
+    ? 'See event page'
+    : value ?? 'See event page'
+}
+
+function eventLocation(record: HackathonRecord) {
+  return eventFact([record.location, record.country].filter(Boolean).join(', '))
+}
+
+function eventDateRange(record: HackathonRecord) {
+  const values = [record.event_start_at, record.event_end_at]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => formatDateTime(value))
+    .filter((value) => value !== NOT_SPECIFIED)
+  return eventFact(values.join(' – '))
+}
+
+function signalTone(score: number | null) {
+  if (score === null) return 'cnx-compare-signal is-unknown'
+  if (score >= 75) return 'cnx-compare-signal is-strong'
+  if (score >= 45) return 'cnx-compare-signal is-partial'
+  return 'cnx-compare-signal is-low'
+}
+
+function CompatibilityCard({ item, index, best }: { item: Comparison; index: number; best: boolean }) {
+  const { compatibility: result, record } = item
+  const eventPage = isSafeExternalHttpUrl(record.official_event_url)
+    ? record.official_event_url
+    : isSafeExternalHttpUrl(record.official_url) ? record.official_url : null
+  const registrationPage = isSafeExternalHttpUrl(record.registration_url) ? record.registration_url : null
+
+  return (
+    <article className={best ? 'cnx-compare-card is-best' : 'cnx-compare-card'}>
+      <div className="cnx-compare-card-top">
+        <span className="cnx-compare-rank">{best ? <Award className="h-3.5 w-3.5" /> : '0' + (index + 1)}</span>
+        <span className={'cnx-compare-status ' + (result.registration === 'open' ? 'is-open' : result.registration === 'closed' || result.registration === 'cancelled' ? 'is-closed' : 'is-neutral')}>{registrationLabel(result)}</span>
+      </div>
+      <div className="mt-4">
+        <h3 className="text-lg font-semibold leading-snug text-[#172033]">{record.title}</h3>
+        {record.organizer_name?.trim() ? <p className="mt-1 text-xs text-[#7B8799]">{record.organizer_name}</p> : null}
+      </div>
+      <div className="cnx-compare-score-wrap">
+        <div className="cnx-compare-score-ring" style={{ background: 'conic-gradient(#5669d7 ' + (result.score ?? 0) * 3.6 + 'deg, #e1e8f4 0deg)' }}>
+          <span>{result.score === null ? '—' : result.score + '%'}</span>
+          <small>fit</small>
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[#24324B]">{best ? 'Best profile match' : result.status === 'not_eligible' ? 'Eligibility mismatch' : result.score === null ? 'Not enough profile data' : 'Compatibility estimate'}</p>
+          <p className="mt-1 text-xs leading-5 text-[#718096]">{result.confidence}% of comparison signals had enough information.</p>
+        </div>
+      </div>
+      {result.status === 'not_eligible' ? (
+        <div className="cnx-compare-warning"><AlertTriangle className="h-4 w-4 shrink-0" /> Your profile does not meet at least one structured branch/year requirement.</div>
+      ) : null}
+      <div className="mt-4 space-y-3">
+        {result.signals.map(signal => (
+          <div className="cnx-compare-signal-row" key={signal.key}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-[#46546D]">{signal.label}</span>
+              <span className={signalTone(signal.score)}>{signal.score === null ? 'Unknown' : signal.score + '%'}</span>
+            </div>
+            <div className="cnx-compare-signal-track"><span style={{ width: (signal.score ?? 0) + '%' }} /></div>
+            <p className="text-[11px] leading-5 text-[#7B8799]">{signal.explanation}</p>
+          </div>
+        ))}
+      </div>
+      {result.missingSkills.length ? (
+        <div className="mt-4 rounded-xl bg-[#F7F9FC] p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#718096]">Skills to explore</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {result.missingSkills.slice(0, 5).map(skill => <span key={skill} className="cnx-compare-chip">{skill}</span>)}
+            {result.missingSkills.length > 5 ? <span className="cnx-compare-chip">+{result.missingSkills.length - 5} more</span> : null}
+          </div>
+        </div>
+      ) : null}
+      <div className="cnx-compare-facts">
+        <div><span>Format</span><strong>{eventFact(formatMode(record.mode))}</strong></div>
+        <div><span>Team size</span><strong>{eventFact(formatTeamSize(record.team_size_min, record.team_size_max))}</strong></div>
+        <div><span>Entry fee</span><strong>{eventFact(formatEntryFee(record.entry_fee, record.currency))}</strong></div>
+        <div><span>Prize</span><strong>{eventFact(formatPrize(record))}</strong></div>
+        <div><span>Deadline</span><strong>{deadlineLabel(record.registration_deadline)}</strong></div>
+        <div><span>Location</span><strong>{eventLocation(record)}</strong></div>
+        <div><span>Event dates</span><strong>{eventDateRange(record)}</strong></div>
+        <div><span>Eligibility note</span><strong>{eventFact(record.eligibility)}</strong></div>
+      </div>
+      <div className="mt-5 flex flex-col gap-2 border-t border-[#E8ECF3] pt-4">
+        <Link to={'/hackathons/' + encodeURIComponent(record.slug ?? record.id)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#334CB4] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#263C9D]">Review event details <ArrowRight className="h-3.5 w-3.5" /></Link>
+        {eventPage ? <a href={eventPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDE3F2] bg-white px-3 py-2.5 text-xs font-semibold text-[#485670] hover:border-[#AEBBFA]">Official event page <ExternalLink className="h-3.5 w-3.5" /></a> : null}
+        {registrationPage && record.registration_url_verified_at ? <a href={registrationPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDE3F2] bg-white px-3 py-2.5 text-xs font-semibold text-[#485670] hover:border-[#AEBBFA]">Verified registration destination <ExternalLink className="h-3.5 w-3.5" /></a> : null}
+      </div>
+    </article>
+  )
+}
+
 function ComparePage() {
   const [state, setState] = useState<CompareState>('loading')
   const [records, setRecords] = useState<HackathonRecord[]>([])
-  const [profileSkills, setProfileSkills] = useState<ProfileSkill[]>([])
+  const [profile, setProfile] = useState<CompatibilityProfile>({ branch: null, semester: null, country: null, interests: [], skills: [] })
+  const [hasProfile, setHasProfile] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [error, setError] = useState<string | undefined>()
+  const [error, setError] = useState('')
   const [differencesOnly, setDifferencesOnly] = useState(false)
 
   useEffect(() => {
     let active = true
     const load = async () => {
       setState('loading')
-      setError(undefined)
+      setError('')
       const ids = getCompareSelection()
-      if (ids.length === 0) {
+      if (!ids.length) {
         setRecords([])
         setState('empty')
         return
       }
-
-      const results = await Promise.all(ids.map(id => fetchPublishedHackathonById(id)))
+      const eventResults = await Promise.all(ids.map(id => fetchPublishedHackathonById(id)))
+      const supabase = getSupabaseClient()
       if (!active) return
-      const failed = results.find(result => result.status === 'error')
+      const failed = eventResults.find(result => result.status === 'error')
       if (failed?.status === 'error') {
-        setError(failed.error)
+        setError(failed.error ?? 'A shortlisted hackathon could not be loaded.')
         setState('error')
         return
       }
-
-      const next = results.flatMap(result => result.status === 'ready' && result.data ? [result.data] : [])
+      const next = eventResults.flatMap(result => result.status === 'ready' && result.data ? [result.data] : [])
       setRecords(next)
-      const supabase = getSupabaseClient()
       if (supabase) {
-        const { data: auth } = await supabase.auth.getUser()
-        if (active && auth.user) {
-          const { data: skills } = await supabase
-            .from('student_skills')
-            .select('skill_name,proficiency')
-            .eq('user_id', auth.user.id)
-          if (active) setProfileSkills(skills ?? [])
+        const { data: auth, error: authError } = await supabase.auth.getUser()
+        if (authError) {
+          if (active) setError(authError.message)
+        } else if (auth.user) {
+          const [profileResult, skillResult] = await Promise.all([
+            supabase.from('student_profiles').select('branch,semester,country,interests').eq('user_id', auth.user.id).maybeSingle(),
+            supabase.from('student_skills').select('skill_name,proficiency').eq('user_id', auth.user.id),
+          ])
+          if (!active) return
+          if (profileResult.error) setError(profileResult.error.message)
+          if (skillResult.error) setError(skillResult.error.message)
+          setHasProfile(Boolean(profileResult.data))
+          setProfile({
+            branch: profileResult.data?.branch ?? null,
+            semester: profileResult.data?.semester ?? null,
+            country: profileResult.data?.country ?? null,
+            interests: profileResult.data?.interests ?? [],
+            skills: skillResult.data ?? [],
+          })
+        } else {
+          if (active) {
+            setHasProfile(false)
+            setProfile({ branch: null, semester: null, country: null, interests: [], skills: [] })
+          }
         }
       }
-      if (active) setState(next.length > 0 ? 'ready' : 'empty')
+      if (active) setState(next.length ? 'ready' : 'empty')
     }
     void load()
     return () => { active = false }
   }, [reloadKey])
 
-  const comparisons = useMemo<Comparison[]>(() => {
-    const profile = new Map(profileSkills.map(skill => [normalizeSkill(skill.skill_name), skill.proficiency]))
-    return records.map(record => {
-      const eventSkills = [...new Set([...(record.skills ?? []), ...(record.technologies ?? [])].map(skill => skill.trim()).filter(Boolean))]
-      const sharedSkills = eventSkills.filter(skill => profile.has(normalizeSkill(skill)))
-      const uncoveredSkills = eventSkills.filter(skill => !profile.has(normalizeSkill(skill)))
-      return {
-        record,
-        eventSkills,
-        sharedSkills,
-        uncoveredSkills,
-        skillFit: eventSkills.length && profile.size ? Math.round(sharedSkills.length / eventSkills.length * 100) : null,
-      }
-    })
-  }, [records, profileSkills])
+  const comparisons = useMemo<Comparison[]>(() => records.map(record => ({
+    record,
+    compatibility: calculateHackathonCompatibility(record, profile),
+  })), [records, profile])
 
-  const bestFit = useMemo(() => comparisons
-    .filter(item => item.skillFit !== null)
-    .sort((a, b) => (b.skillFit ?? -1) - (a.skillFit ?? -1))[0], [comparisons])
-
+  const recommended = useMemo(() => comparisons
+    .filter(item => isRecommendedCandidate(item.compatibility))
+    .sort((a, b) => (b.compatibility.score ?? -1) - (a.compatibility.score ?? -1))[0], [comparisons])
   const soonestDeadline = useMemo(() => comparisons
     .filter(item => item.record.registration_deadline && (daysUntil(item.record.registration_deadline) ?? -1) >= 0)
     .sort((a, b) => Date.parse(a.record.registration_deadline!) - Date.parse(b.record.registration_deadline!))[0], [comparisons])
 
   const matrixRows = useMemo(() => {
     const rows: Array<{ label: string; value: (item: Comparison) => string }> = [
-      { label: 'Skill overlap', value: item => item.skillFit === null ? 'Not enough shared data' : item.skillFit + '% profile overlap' },
-      { label: 'Registration', value: item => deadlineLabel(item.record.registration_deadline) },
-      { label: 'Deadline date', value: item => formatDateTime(item.record.registration_deadline) },
-      { label: 'Format', value: item => formatMode(item.record.mode) },
-      { label: 'Team size', value: item => formatTeamSize(item.record.team_size_min, item.record.team_size_max) },
-      { label: 'Entry fee', value: item => formatEntryFee(item.record.entry_fee, item.record.currency) },
-      { label: 'Prize', value: item => formatPrize(item.record) },
-      { label: 'Location', value: item => [item.record.location, item.record.country].filter(Boolean).join(', ') || 'Not specified' },
-      { label: 'Eligibility', value: item => displayText(item.record.eligibility) },
-      { label: 'Event dates', value: item => [formatDateTime(item.record.event_start_at), formatDateTime(item.record.event_end_at)].filter(value => value !== 'Not specified').join(' – ') || 'Not specified' },
-      { label: 'Event skill tags', value: item => item.eventSkills.length ? item.eventSkills.join(', ') : 'Not supplied' },
-      { label: 'Official event page', value: item => isSafeExternalHttpUrl(item.record.official_event_url) ? 'Available' : 'Not available' },
-      { label: 'Registration destination', value: item => isSafeExternalHttpUrl(item.record.registration_url) && item.record.registration_url_verified_at ? 'Checked destination' : 'Not available' },
+      { label: 'Profile compatibility', value: item => item.compatibility.score === null ? 'Not enough profile data' : item.compatibility.score + '%' },
+      { label: 'Skill overlap', value: item => item.compatibility.sharedSkills.length ? item.compatibility.sharedSkills.join(', ') : 'No confirmed overlap' },
+      { label: 'Interest overlap', value: item => item.compatibility.sharedInterests.length ? item.compatibility.sharedInterests.join(', ') : 'No confirmed overlap' },
+      { label: 'Structured eligibility', value: item => item.compatibility.status === 'eligible' ? 'Matches supplied rules' : item.compatibility.status === 'not_eligible' ? 'Does not match supplied rules' : 'See organiser eligibility rules' },
+      { label: 'Registration', value: item => registrationLabel(item.compatibility) },
+      { label: 'Deadline date', value: item => eventFact(formatDateTime(item.record.registration_deadline)) },
+      { label: 'Format', value: item => eventFact(formatMode(item.record.mode)) },
+      { label: 'Team size', value: item => eventFact(formatTeamSize(item.record.team_size_min, item.record.team_size_max)) },
+      { label: 'Entry fee', value: item => eventFact(formatEntryFee(item.record.entry_fee, item.record.currency)) },
+      { label: 'Prize', value: item => eventFact(formatPrize(item.record)) },
+      { label: 'Location', value: item => eventLocation(item.record) },
+      { label: 'Event dates', value: item => eventDateRange(item.record) },
     ]
-    return differencesOnly
-      ? rows.filter(row => new Set(comparisons.map(item => row.value(item))).size > 1)
-      : rows
+    return differencesOnly ? rows.filter(row => new Set(comparisons.map(item => row.value(item))).size > 1) : rows
   }, [comparisons, differencesOnly])
 
   function remove(id: string) {
     removeCompareSelection(id)
     setReloadKey(value => value + 1)
   }
-
   function clear() {
     clearCompareSelection()
     setRecords([])
@@ -150,32 +238,33 @@ function ComparePage() {
   }
 
   return (
-    <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-9 sm:px-6 lg:px-8 lg:py-12">
-      <div className="cnx-hero-panel relative overflow-hidden p-6 sm:p-8 lg:p-9">
+    <section className="cnx-page-shell cnx-compare-page mx-auto w-full max-w-7xl px-4 py-9 sm:px-6 lg:px-8 lg:py-12">
+      <div className="cnx-hero-panel cnx-compare-hero relative overflow-hidden p-6 sm:p-8 lg:p-9">
         <div className="relative flex flex-wrap items-end justify-between gap-5">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE4F2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4263EB]">
-              <GitCompareArrows className="h-4 w-4" /> Opportunity decision board
-            </div>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Choose your next build</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-[#65738B]">Compare the details that shape your decision, see where your current skills overlap, and spot the facts you still need to confirm.</p>
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE4F2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4263EB]"><GitCompareArrows className="h-4 w-4" /> Profile-aware decision board</div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Which hackathon fits your next move?</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-[#65738B]">Compare up to four opportunities against your skills, interests, study details and event requirements. The recommendation explains the evidence behind it.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DDE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] transition hover:border-[#AEBBFA]">
-              <ArrowLeft className="h-4 w-4" /> Explore more
-            </Link>
+            <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DDE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] transition hover:border-[#AEBBFA]"><ArrowLeft className="h-4 w-4" /> Explore more</Link>
             {records.length > 0 ? <button type="button" onClick={clear} className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A8498] transition hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /> Clear board</button> : null}
           </div>
         </div>
+        <div className="cnx-compare-stepper mt-7">
+          <div><span>01</span><strong>Select</strong><small>Shortlist up to four</small></div>
+          <div><span>02</span><strong>Match</strong><small>Check profile signals</small></div>
+          <div><span>03</span><strong>Decide</strong><small>Review trade-offs</small></div>
+        </div>
       </div>
 
-      {state === 'loading' ? <p role="status" className="mt-8 text-sm text-[#65738B]">Loading your comparison board…</p> : null}
+      {state === 'loading' ? <p role="status" className="mt-8 text-sm text-[#65738B]">Building your profile comparison…</p> : null}
       {state === 'error' ? <p role="alert" className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">{error}</p> : null}
       {state === 'empty' ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-[#CCD5EA] bg-white px-6 py-14 text-center">
+        <div className="cnx-compare-empty mt-8 rounded-3xl border border-dashed border-[#CCD5EA] bg-white px-6 py-14 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF2FF] text-[#4263EB]"><GitCompareArrows className="h-7 w-7" /></div>
           <h2 className="mt-5 text-xl font-semibold text-[#172033]">Your decision board is empty</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Save up to three opportunities from Explore, then compare deadline, format, team size, prizes, eligibility and skill overlap here.</p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#65738B]">Choose up to four events in Explore, then see which one best matches your current profile.</p>
           <Link to="/explore" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556D8]">Build your shortlist <ArrowRight className="h-4 w-4" /></Link>
         </div>
       ) : null}
@@ -183,119 +272,67 @@ function ComparePage() {
       {state === 'ready' ? (
         <>
           <div className="mt-7 grid gap-4 md:grid-cols-3">
-            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Shortlist</p>
-              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{records.length}<span className="ml-1 text-base font-medium text-[#98A2B3]">/ 3</span></p>
-              <p className="mt-1 text-xs text-[#65738B]">Opportunities on your board</p>
-            </article>
-            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Strongest skill overlap</p>
-              <p className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] tabular-nums">{bestFit && bestFit.skillFit !== null ? bestFit.skillFit + '%' : '—'}</p>
-              <p className="mt-1 truncate text-xs text-[#65738B]">{bestFit ? bestFit.record.title : 'Add skills to your profile to see a fit signal'}</p>
-            </article>
-            <article className="rounded-2xl border border-[#DCE4F1] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Nearest deadline</p>
-              <p className="mt-2 text-xl font-semibold tracking-tight text-[#172033]">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'No date supplied'}</p>
-              <p className="mt-1 truncate text-xs text-[#65738B]">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</p>
-            </article>
+            <article className="cnx-compare-stat"><p>On your shortlist</p><strong>{records.length}<small> / 4</small></strong><span>Opportunities compared</span></article>
+            <article className="cnx-compare-stat"><p>Best profile compatibility</p><strong>{recommended?.compatibility.score === null || !recommended ? '—' : recommended.compatibility.score + '%'}</strong><span className="truncate">{recommended?.record.title ?? 'No compatible score yet'}</span></article>
+            <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'See event page'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
           </div>
 
-          {bestFit ? (
-            <section className="mt-6 rounded-3xl border border-[#D5E0F8] bg-[#F5F7FF] p-5 sm:p-6">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[#4263EB]"><Sparkles className="h-5 w-5" /></div>
-                  <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#5968BD]">Your strongest skill fit</p><h2 className="mt-1 text-lg font-semibold text-[#172033]">{bestFit.record.title}</h2><p className="mt-1 text-sm leading-6 text-[#65738B]">{bestFit.sharedSkills.length} of {bestFit.eventSkills.length} listed event skills overlap with your profile. This is a skill-tag comparison, not an eligibility decision.</p></div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full" style={{ background: 'conic-gradient(#4263EB ' + (bestFit.skillFit ?? 0) * 3.6 + 'deg, #DDE4F2 0deg)' }}>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F5F7FF] text-sm font-bold text-[#253A9B]">{bestFit.skillFit}%</div>
-                  </div>
-                  <Link to={'/hackathons/' + encodeURIComponent(bestFit.record.slug ?? bestFit.record.id)} className="inline-flex items-center gap-2 rounded-xl bg-[#243B91] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1B2F78]">View event <ArrowRight className="h-4 w-4" /></Link>
-                </div>
-              </div>
-            </section>
-          ) : profileSkills.length === 0 ? (
-            <section className="mt-6 flex flex-col gap-3 rounded-3xl border border-[#DCE4F1] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div><p className="font-semibold text-[#172033]">Want a personal skill-fit signal?</p><p className="mt-1 text-sm text-[#65738B]">Add your skills to your profile. The comparison only scores overlaps when both sides provide skill tags.</p></div>
-              <Link to="/profile" className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#4263EB]">Update profile <ArrowRight className="h-4 w-4" /></Link>
+          {!hasProfile || profile.skills.length === 0 || profile.interests?.length === 0 ? (
+            <section className="cnx-compare-profile-hint mt-6">
+              <div><p className="font-semibold text-[#24324B]">Make this comparison more personal</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Add your current skills, interests, branch and semester. First-year and beginner profiles are welcome. Any missing facts stay unknown instead of being guessed.</p></div>
+              <Link to="/profile" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#3F58C7] shadow-sm">Complete profile <ArrowRight className="h-4 w-4" /></Link>
             </section>
           ) : null}
 
-          <section className="mt-8">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-xl font-semibold text-[#172033]">Side-by-side decision matrix</h2><p className="mt-1 text-sm text-[#65738B]">Values come from the current verified listing data. Missing facts are shown as not specified.</p></div>
-              <label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]">
-                <input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" />
-                Show differences only
-              </label>
-            </div>
-            <div className="overflow-hidden rounded-3xl border border-[#DCE4F1] bg-white shadow-[0_12px_35px_rgba(30,48,90,0.05)]">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] border-collapse text-left">
-                  <thead>
-                    <tr className="bg-[#F7F8FC]">
-                      <th className="sticky left-0 z-10 min-w-40 border-b border-[#E8ECF3] bg-[#F7F8FC] px-4 py-4 text-xs font-semibold uppercase tracking-wide text-[#7B8799]">Compare by</th>
-                      {comparisons.map((item, index) => (
-                        <th key={item.record.id} className="min-w-56 border-b border-l border-[#E8ECF3] px-4 py-4 align-top">
-                          <div className="flex items-start justify-between gap-3">
-                            <span className="rounded-lg bg-[#EAF0FF] px-2 py-1 text-[10px] font-bold text-[#4263EB]">OPTION 0{index + 1}</span>
-                            <button type="button" onClick={() => remove(item.record.id)} aria-label={'Remove ' + item.record.title} className="rounded-lg p-1.5 text-[#8A94A8] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /></button>
-                          </div>
-                          <Link to={'/hackathons/' + encodeURIComponent(item.record.slug ?? item.record.id)} className="mt-3 block text-sm font-semibold leading-5 text-[#172033] hover:text-[#4263EB]">{item.record.title}</Link>
-                          <p className="mt-1 text-xs font-medium text-[#7A8498]">{displayText(item.record.organizer_name)}</p>
-                          {bestFit?.record.id === item.record.id ? <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9F8F1] px-2.5 py-1 text-[10px] font-semibold text-[#16744D]"><Check className="h-3 w-3" /> Best skill fit</span> : null}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {matrixRows.map((row, index) => {
-                      const values = comparisons.map(item => row.value(item))
-                      const allSame = new Set(values).size === 1
-                      return (
-                        <tr key={row.label} className={index % 2 === 0 ? 'bg-white' : 'bg-[#FAFBFD]'}>
-                          <th className="sticky left-0 z-[1] border-b border-[#EDF0F5] bg-inherit px-4 py-3 text-xs font-semibold text-[#65738B]">{row.label}</th>
-                          {comparisons.map((item, columnIndex) => (
-                            <td key={item.record.id} className={'border-b border-l border-[#EDF0F5] px-4 py-3 text-xs leading-5 ' + (row.label === 'Skill overlap' && bestFit?.record.id === item.record.id ? 'bg-[#F3F6FF] font-semibold text-[#2947B0]' : 'text-[#344158]') + (allSame && differencesOnly ? ' opacity-70' : '')}>
-                              {values[columnIndex]}
-                            </td>
-                          ))}
-                        </tr>
-                      )
-                    })}
-                    {matrixRows.length === 0 ? <tr><td colSpan={comparisons.length + 1} className="px-4 py-8 text-center text-sm text-[#65738B]">All available values are the same across this shortlist.</td></tr> : null}
-                  </tbody>
-                </table>
+          {recommended ? (
+            <section className="cnx-recommendation mt-6">
+              <div className="cnx-recommendation-glow" aria-hidden="true" />
+              <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+                <div className="flex items-start gap-3">
+                  <span className="cnx-recommendation-icon"><Award className="h-5 w-5" /></span>
+                  <div><p className="text-xs font-bold uppercase tracking-[.15em] text-[#3D56C0]">Your best compatible option</p><h2 className="mt-1 text-xl font-semibold text-[#172033]">{recommended.record.title}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-[#64738A]">Best profile compatibility among the shortlisted events that are not explicitly ineligible, closed or cancelled. The estimate uses only signals that are available.</p></div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="cnx-recommendation-score">{recommended.compatibility.score}%<small>fit</small></div>
+                  <Link to={'/hackathons/' + encodeURIComponent(recommended.record.slug ?? recommended.record.id)} className="inline-flex items-center gap-2 rounded-xl bg-[#283F9C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#20347F]">View recommendation <ArrowRight className="h-4 w-4" /></Link>
+                </div>
               </div>
+            </section>
+          ) : (
+            <section className="cnx-compare-profile-hint mt-6"><div><p className="font-semibold text-[#24324B]">No event can be recommended yet</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Add profile details or review the event rules. Every selected event may be closed, cancelled, explicitly ineligible, or missing enough information for a fair comparison.</p></div><Link to="/profile" className="inline-flex items-center gap-2 text-sm font-semibold text-[#3F58C7]">Review profile <ArrowRight className="h-4 w-4" /></Link></section>
+          )}
+
+          <details className="cnx-compare-method mt-6">
+            <summary>How the profile compatibility estimate is calculated</summary>
+            <div className="cnx-compare-method-grid">
+              <div><strong>45%</strong><span>Skills and self-reported proficiency</span></div>
+              <div><strong>25%</strong><span>Profile interests vs event themes</span></div>
+              <div><strong>20%</strong><span>Structured branch and study-year eligibility</span></div>
+              <div><strong>10%</strong><span>Participation format and location</span></div>
+            </div>
+            <p>Signals with missing profile or listing data are excluded and the remaining weights are rebalanced. This is a planning estimate—not a guarantee of eligibility, acceptance or winning. Organiser-written rules still need to be checked.</p>
+          </details>
+
+          <section className="mt-8">
+            <div className="mb-4"><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate using self-reported skill levels, not a guarantee of acceptance or winning.</p></div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {comparisons.map((item, index) => <CompatibilityCard key={item.record.id} item={item} index={index} best={recommended?.record.id === item.record.id} />)}
             </div>
           </section>
 
-          <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {comparisons.map(item => {
-              const eventPage = isSafeExternalHttpUrl(item.record.official_event_url)
-                ? item.record.official_event_url
-                : isSafeExternalHttpUrl(item.record.official_url) ? item.record.official_url : null
-              const registrationPage = isSafeExternalHttpUrl(item.record.registration_url) ? item.record.registration_url : null
-              const openDateDays = daysUntil(item.record.registration_deadline)
-              return (
-                <article key={item.record.id} className="cnx-glass-card rounded-3xl p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-[#7A8498]">Next steps</p><h3 className="mt-1 text-lg font-semibold text-[#172033]">{item.record.title}</h3></div>
-                    {item.skillFit !== null ? <span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{item.skillFit}% skill fit</span> : <span className="rounded-full bg-[#F1F3F6] px-3 py-1 text-xs font-semibold text-[#7A8498]">Fit unknown</span>}
-                  </div>
-                  <div className="mt-4 space-y-2">
-                    <p className="flex items-start gap-2 text-sm text-[#46546D]"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[#4263EB]" />{item.sharedSkills.length ? 'You already list ' + item.sharedSkills.join(', ') + '.' : 'No listed skill overlap is confirmed from the available tags.'}</p>
-                    {item.uncoveredSkills.length ? <p className="pl-6 text-xs leading-5 text-[#7A8498]">Explore or develop: {item.uncoveredSkills.slice(0, 6).join(', ')}</p> : null}
-                    <p className="flex items-start gap-2 text-sm text-[#46546D]"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#4263EB]" />{openDateDays !== null && openDateDays >= 0 ? deadlineLabel(item.record.registration_deadline) : 'Confirm current availability on the organiser page.'}</p>
-                  </div>
-                  <div className="mt-5 flex flex-col gap-2 border-t border-[#E8ECF3] pt-4">
-                    {eventPage ? <a href={eventPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DDE3F2] bg-white px-3 py-2.5 text-xs font-semibold text-[#485670] transition hover:border-[#AEBBFA]">Official event page <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Official event page not available</span>}
-                    {registrationPage ? <a href={registrationPage} target="_blank" rel="noreferrer noopener" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3556D8]">Open registration <ExternalLink className="h-3.5 w-3.5" /></a> : <span className="text-center text-xs text-[#8A94A8]">Registration destination not available</span>}
-                  </div>
-                </article>
-              )
-            })}
+          <section className="mt-8">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-xl font-semibold text-[#172033]">Quick decision matrix</h2><p className="mt-1 text-sm text-[#65738B]">Use the details below to understand the trade-offs before you register.</p></div><label className="inline-flex items-center gap-2 rounded-xl border border-[#DCE4F1] bg-white px-3 py-2 text-xs font-semibold text-[#46546D]"><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} className="h-4 w-4 accent-[#4263EB]" /> Show differing facts only</label></div>
+            <div className="overflow-hidden rounded-3xl border border-[#DCE4F1] bg-white shadow-[0_12px_35px_rgba(30,48,90,0.05)]">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse text-left">
+                  <thead><tr className="bg-[#F7F8FC]"><th className="sticky left-0 z-10 min-w-40 border-b border-[#E8ECF3] bg-[#F7F8FC] px-4 py-4 text-xs font-semibold uppercase tracking-wide text-[#7B8799]">Compare by</th>
+                    {comparisons.map((item,index)=><th key={item.record.id} className="min-w-56 border-b border-l border-[#E8ECF3] px-4 py-4 align-top"><div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-[#EAF0FF] px-2 py-1 text-[10px] font-bold text-[#4263EB]">OPTION 0{index+1}</span><button type="button" onClick={()=>remove(item.record.id)} aria-label={'Remove '+item.record.title} className="rounded-lg p-1.5 text-[#8A94A8] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4"/></button></div><p className="mt-3 text-sm font-semibold leading-5 text-[#172033]">{item.record.title}</p>{recommended?.record.id===item.record.id?<span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9F8F1] px-2.5 py-1 text-[10px] font-semibold text-[#16744D]"><CheckCircle2 className="h-3 w-3"/> Best profile match</span>:null}</th>)}
+                  </tr></thead>
+                  <tbody>{matrixRows.map((row,index)=>{const values=comparisons.map(item=>row.value(item));return <tr key={row.label} className={index%2===0?'bg-white':'bg-[#FAFBFD]'}><th className="sticky left-0 z-[1] border-b border-[#EDF0F5] bg-inherit px-4 py-3 text-xs font-semibold text-[#65738B]">{row.label}</th>{comparisons.map((item,col)=><td key={item.record.id} className={'border-b border-l border-[#EDF0F5] px-4 py-3 text-xs leading-5 '+(recommended?.record.id===item.record.id?'font-semibold text-[#2947B0]':'text-[#344158]')}>{values[col]}</td>)}</tr>})}{matrixRows.length===0?<tr><td colSpan={comparisons.length+1} className="px-4 py-8 text-center text-sm text-[#65738B]">No differing details in the available data.</td></tr>:null}</tbody>
+                </table>
+              </div>
+            </div>
+            <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#8995A9]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Organiser rules and final selection decisions always apply. Use the official event page to review the full terms before registering.</p>
           </section>
         </>
       ) : null}

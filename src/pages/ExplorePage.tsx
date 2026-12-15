@@ -42,6 +42,7 @@ function ExplorePage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [refreshNotice, setRefreshNotice] = useState('')
   const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'polling' | 'offline'>(() =>
@@ -247,6 +248,7 @@ function ExplorePage() {
     if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
     filterDebounceRef.current = null
     setAppliedFilters({ ...draftFilters, page: 1 })
+    setMobileFiltersOpen(false)
   }
 
   function resetFilters() {
@@ -318,8 +320,15 @@ function ExplorePage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-        <aside className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 lg:sticky lg:top-24">
+      <div className="mt-6 flex justify-end lg:hidden">
+        <button type="button" className="cnx-filter-toggle" aria-expanded={mobileFiltersOpen} aria-controls="explore-filters" onClick={() => setMobileFiltersOpen((open) => !open)}>
+          <Filter className="h-4 w-4" aria-hidden="true" />
+          {mobileFiltersOpen ? 'Hide filters' : 'Filters'}
+          {activeFilterCount > 0 ? <span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs text-[#4263EB]">{activeFilterCount}</span> : null}
+        </button>
+      </div>
+      <div className="mt-6 grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+        <aside id="explore-filters" className={`cnx-filter-panel rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm shadow-[#172033]/5 ${mobileFiltersOpen ? "block" : "hidden"} lg:sticky lg:top-24 lg:block`}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Filter className="h-4.5 w-4.5 text-[#4263EB]" aria-hidden="true" />

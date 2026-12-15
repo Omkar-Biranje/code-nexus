@@ -3,10 +3,7 @@ import { ArrowRight, Eye, EyeOff, GraduationCap, Mail, Network, UserRound } from
 import { Link, useNavigate } from 'react-router'
 import { getSupabaseClient } from '../lib/supabase'
 import { supabaseConfigMessage } from '../lib/env'
-
-function messageFromError(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
-}
+import { authActionErrorMessage } from '../lib/authErrors'
 
 function SignupPage() {
   const navigate = useNavigate()
@@ -61,7 +58,7 @@ function SignupPage() {
         setSuccess(true)
       }
     } catch (caught) {
-      setError(messageFromError(caught))
+      setError(authActionErrorMessage(caught))
     } finally {
       setBusy(false)
     }
@@ -69,7 +66,7 @@ function SignupPage() {
 
   if (success) {
     return (
-      <section className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <section className="cnx-page-shell mx-auto w-full max-w-3xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
         <div className="rounded-3xl border border-[#E5EAF2] bg-white p-8 text-center shadow-xl shadow-[#172033]/5 sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
             <Mail className="h-7 w-7" aria-hidden="true" />
@@ -77,13 +74,13 @@ function SignupPage() {
           <p className="mt-7 text-sm font-semibold text-[#4263EB]">One last step</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">Check your inbox</h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-[#65738B]">
-            We sent an account confirmation link to <strong className="font-semibold text-[#172033]">{email}</strong>.
-            Confirm your email, then return here to sign in.
+            Supabase accepted a confirmation request for <strong className="font-semibold text-[#172033]">{email}</strong>.
+            Check your inbox and spam folder, then return here to sign in.
           </p>
           <Link to="/login" className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556d8]">
             Continue to sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <p className="mt-5 text-xs leading-5 text-[#8995A9]">No session is created until your email is confirmed, when email confirmation is enabled.</p>
+          <p className="mt-5 text-xs leading-5 text-[#8995A9]">If the message does not arrive, ask the project owner to verify custom SMTP in Supabase. External tester addresses cannot receive mail from the built-in sender. Email confirmation stays enabled.</p>
         </div>
       </section>
     )
