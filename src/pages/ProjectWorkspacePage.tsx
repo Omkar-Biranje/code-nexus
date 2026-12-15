@@ -102,7 +102,10 @@ function ProjectWorkspacePage(){
     const nextCommentCounts:Record<string,number>={}
     for(const row of commentCountRes.data??[]) nextCommentCounts[row.task_id]=(nextCommentCounts[row.task_id]??0)+1
     setCommentCounts(nextCommentCounts)
-    if(selectedTask && !(taskRes.data??[]).some(task=>task.id===selectedTask)) setSelectedTask('')
+    if(selectedTask && !(taskRes.data??[]).some(task=>task.id===selectedTask)) {
+      setSelectedTask('')
+      setComments([])
+    }
     setLoading(false)
   },[supabase,projectId,selectedTask])
 
@@ -111,8 +114,6 @@ function ProjectWorkspacePage(){
   // The effect starts asynchronous Supabase reads after route and selected-task changes.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void load()},[load])
-
-  useEffect(()=>{void loadComments(selectedTask)},[loadComments,selectedTask])
 
   useEffect(()=>{
     if (!loading && (window.location.hash === '#task-board' || window.location.hash === '#join-requests')) {
@@ -129,13 +130,13 @@ function ProjectWorkspacePage(){
       .on('postgres_changes',{event:'*',schema:'public',table:'team_join_requests',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'task_comments'},payload=>{
         const changed=payload.new as {task_id?:string}
-        if(!changed.task_id)return
+        if(!changed.task_id || !tasks.some(task=>task.id===changed.task_id))return
         void load()
-        if(!selectedTask||changed.task_id===selectedTask) void loadComments(changed.task_id)
+        if(changed.task_id===selectedTask) void loadComments(changed.task_id)
       })
       .subscribe(status=>setConnection(status==='SUBSCRIBED'?'live':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'fallback':'connecting'))
     return()=>{void supabase.removeChannel(channel)}
-  },[supabase,projectId,load,selectedTask,loadComments])
+  },[supabase,projectId,load,selectedTask,loadComments,tasks])
 
 
 
@@ -363,7 +364,7 @@ function ProjectWorkspacePage(){
         {columns.map(column=><section key={column.status} className="cnx-kanban-lane min-w-0 rounded-2xl bg-[#F0F3F8] p-3">
           <div className="flex items-center justify-between px-1 py-2"><h2 className="text-sm font-semibold text-[#344158]">{column.label}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs text-[#65738B]">{tasks.filter(t=>t.status===column.status).length}</span></div>
           <div className="mt-2 space-y-3">{tasks.filter(task=>task.status===column.status).map(task=><article key={task.id} className={selectedTask===task.id?'cnx-kanban-task is-selected rounded-xl border border-[#4263EB] bg-white p-4 shadow-sm':'cnx-kanban-task rounded-xl border border-[#E0E6EF] bg-white p-4 shadow-sm'}>
-            <button className="block w-full text-left" onClick={()=>setSelectedTask(task.id)}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
+            <button className="block w-full text-left" onClick={()=>{setSelectedTask(task.id);void loadComments(task.id)}}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
             <div className="mt-3 space-y-2 text-xs text-[#65738B]"><div><UserRound className="mr-1 inline h-3.5 w-3.5"/>{members.find(m=>m.member.user_id===task.owner_user_id)?.profile?.display_name??(task.owner_user_id?'Member':'Unassigned')}</div>{task.due_at?<div><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>{new Date(task.due_at).toLocaleDateString()}</div>:null}</div>
             <label className="mt-3 block"><span className="sr-only">Task status</span><select disabled={busy} value={task.status} onChange={e=>void updateTask(task.id,{status:e.target.value as Status})} className="w-full rounded-lg border border-[#E5EAF2] bg-[#FAFBFD] px-2 py-2 text-xs"><option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></label>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -371,6 +372,7 @@ function ProjectWorkspacePage(){
                 type="button"
                 onClick={()=>{
                   setSelectedTask(task.id)
+                  void loadComments(task.id)
                   window.setTimeout(()=>document.getElementById('task-discussion-panel')?.scrollIntoView({behavior:'smooth',block:'nearest'}),0)
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#C9D4FF] bg-[#F3F6FF] px-3 py-2 text-xs font-semibold text-[#3654C7]"
