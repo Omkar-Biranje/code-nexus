@@ -200,6 +200,8 @@ function TeamFinderPage() {
     const historyTeamsRes = historyTeamIds.length
       ? await supabase.from('team_projects').select('id,name').in('id',historyTeamIds)
       : { data: [], error: null }
+    // A missing team label should not hide a student's own request history.
+    // Team rows can be unavailable after a project is archived or deleted.
     const historyTeamNames = new Map((historyTeamsRes.data ?? []).map(team => [team.id, team.name]))
     setMyJoinRequests(requestHistoryRows.map(request => ({
       request,
