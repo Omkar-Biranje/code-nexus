@@ -57,8 +57,8 @@ Last audited: 15 December 2026.
 - Legacy URL https://code-nexus-hackmind1.vercel.app permanently redirects to the canonical production hostname.
 - Repository: https://github.com/Omkar-Biranje/code-nexus
 - Default branch: `main`
-- Deployed commit: `d875c3a1422eafa89d7225e9f481dcb8f1642eca`
-- Vercel deployment: `dpl_ERoVXa6DEpTcvGYXY7UtwMVGb229`, state `READY`, target `production`.
+- Application release commit (UX/accessibility/SEO fixes): `d875c3a1422eafa89d7225e9f481dcb8f1642eca`.
+- Vercel target: `production`; the latest `main` build is automatically promoted after successful CI.
 - The deployed Vercel alias is currently associated with Supabase project `cdxrypnhpbklqxzjncso`, whose dashboard display name is `code-nexus-staging`. Treat this as a shared live/testing backend until the owner deliberately provisions and verifies separate production resources; do not assume environment isolation.
 
 The connected Supabase project is healthy in the ap-south-1 region. The latest read-only audit found 29 public tables with RLS enabled on all 29; 595 hackathon rows total, including 178 published+verified external events and 21 published events still pending verification. Brabble.ai and Hackalendar are enabled. The latest 24-hour ingestion audit recorded 46 successful and 4 failed Brabble runs, and 50 successful Hackalendar runs; the latest run for each source succeeded. These are run counts, not a guarantee that all source records are complete or verified.
@@ -69,7 +69,7 @@ The team task-progress feature is deployed. Teams → My teams displays each act
 
 ## Release acceptance boundaries
 
-Latest release: `d875c3a1422eafa89d7225e9f481dcb8f1642eca`; Vercel deployment `dpl_ERoVXa6DEpTcvGYXY7UtwMVGb229` is `READY`. Mobile Lighthouse: Performance 95, Accessibility 100, Best Practices 100, SEO 100 on the canonical production hostname.
+Latest application release commit: `d875c3a1422eafa89d7225e9f481dcb8f1642eca` (subsequent release-documentation and smoke-test updates do not change application code). Mobile Lighthouse: Performance 95, Accessibility 100, Best Practices 100, SEO 100 on the canonical production hostname.
 
 The current deployment is a **deployed user-testing candidate**, not a claim that every live workflow is fully production-accepted.
 
