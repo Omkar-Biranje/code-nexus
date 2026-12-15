@@ -17,12 +17,22 @@ export async function withRequestTimeout<T>(
 
   const controller = new AbortController()
   const externalSignal = options.signal
-  const abortFromCaller = () => controller.abort()
-  if (externalSignal?.aborted) {
-    controller.abort()
-  } else {
-    externalSignal?.addEventListener('abort', abortFromCaller, { once: true })
-  }
+  let removeExternalAbortListener = () => undefined
+
+  const callerAbortPromise = new Promise<never>((_, reject) => {
+    const abort = () => {
+      controller.abort()
+      reject(new DOMException('The request was cancelled.', 'AbortError'))
+    }
+
+    if (externalSignal?.aborted) {
+      abort()
+      return
+    }
+
+    externalSignal?.addEventListener('abort', abort, { once: true })
+    removeExternalAbortListener = () => externalSignal?.removeEventListener('abort', abort)
+  })
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined
   const operationPromise = Promise.resolve().then(() => operation(controller.signal))
@@ -34,9 +44,9 @@ export async function withRequestTimeout<T>(
   })
 
   try {
-    return await Promise.race([operationPromise, timeoutPromise])
+    return await Promise.race([operationPromise, timeoutPromise, callerAbortPromise])
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId)
-    externalSignal?.removeEventListener('abort', abortFromCaller)
+    removeExternalAbortListener()
   }
 }
