@@ -57,7 +57,7 @@ function ProjectWorkspacePage(){
   },[supabase])
 
   const load=useCallback(async()=>{
-    if(!supabase){setError('Supabase is not configured.');setLoading(false);return}
+    if(!supabase){setError('Your team workspace is temporarily unavailable. Please try again later.');setLoading(false);return}
     setError('')
     const [{data:auth},{data:teamRow,error:teamError}]=await Promise.all([
       supabase.auth.getUser(),
