@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Link, NavLink } from 'react-router'
 import { Bell, BookOpen, CalendarDays, ChevronDown, Menu, Network, ShieldCheck, Target, UserRound, Users, X } from 'lucide-react'
@@ -22,6 +22,7 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuToggleRef = useRef<HTMLButtonElement>(null)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -70,6 +71,19 @@ function SiteHeader() {
     return () => { active = false; void supabase.removeChannel(channel) }
   }, [user])
 
+  useEffect(() => {
+    if (!isMenuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setIsMenuOpen(false)
+      setIsAccountMenuOpen(false)
+      window.requestAnimationFrame(() => menuToggleRef.current?.focus())
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isMenuOpen])
+
   const closeMenu = () => { setIsMenuOpen(false); setIsAccountMenuOpen(false) }
 
   async function signOut() {
@@ -105,6 +119,9 @@ function SiteHeader() {
       </>
     ) : (
       <>
+        <Link to="/dashboard" onClick={closeMenu} className="inline-flex w-full justify-center rounded-lg border border-[#E5EAF2] bg-white px-3 py-2 text-sm font-semibold text-[#53627A] transition hover:border-[#C9D4FF] hover:text-[#3654C7]">
+          Dashboard
+        </Link>
         <Link to="/login" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#172033] transition hover:bg-white hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none'}>
           Log In
         </Link>
@@ -149,6 +166,7 @@ function SiteHeader() {
       </div>
     ) : (
       <div className="flex items-center gap-2">
+        <Link to="/dashboard" onClick={closeMenu} className="rounded-xl border border-[#E5EAF2] bg-white px-3 py-2 text-sm font-semibold text-[#53627A] transition hover:border-[#C9D4FF] hover:text-[#3654C7]">Dashboard</Link>
         <Link to="/login" onClick={closeMenu} className="rounded-xl px-3 py-2 text-sm font-semibold text-[#53627A] transition hover:bg-white hover:text-[#172033]">Log In</Link>
         <Link to="/signup" onClick={closeMenu} className={getButtonClassName('primary', 'px-4 py-2')}>Get Started</Link>
       </div>
@@ -203,6 +221,7 @@ function SiteHeader() {
         </div>
 
         <button
+          ref={menuToggleRef}
           type="button"
           className="inline-flex items-center justify-center rounded-lg border border-[#E5EAF2] bg-white p-2 text-[#172033] shadow-sm shadow-[#172033]/5 transition hover:border-[#D7DEEA] hover:text-[#4263EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none xl:hidden"
           aria-expanded={isMenuOpen}
