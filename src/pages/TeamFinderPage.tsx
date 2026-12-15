@@ -89,7 +89,7 @@ function TeamFinderPage() {
 
   const load = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured. Add the public URL and publishable key first.')
+      setError('Team Finder is temporarily unavailable. Please try again later.')
       setLoading(false)
       return
     }
