@@ -124,6 +124,22 @@ describe('profile-aware hackathon comparison', () => {
     expect(isRecommendedCandidate(result)).toBe(false)
   })
 
+  it('normalises common branch aliases without matching a different engineering branch', () => {
+    const computerScience = calculateHackathonCompatibility(
+      event({ eligible_branches: ['Computer Science'] }),
+      profile,
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    const electronics = calculateHackathonCompatibility(
+      event({ eligible_branches: ['Electronics and Communication'] }),
+      profile,
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(computerScience.status).toBe('eligible')
+    expect(electronics.status).toBe('not_eligible')
+  })
+
   it('does not recommend closed or cancelled events', () => {
     const closed = calculateHackathonCompatibility(event({ registration_deadline: '2026-12-01T00:00:00.000Z' }), profile, Date.parse('2026-12-13T00:00:00Z'))
     const cancelled = calculateHackathonCompatibility(event({ is_cancelled: true }), profile, Date.parse('2026-12-13T00:00:00Z'))
