@@ -25,7 +25,7 @@ ARTIFACTS = Path("artifacts/browser-ui-smoke")
 class MockSupabaseHandler(BaseHTTPRequestHandler):
     """Small deterministic PostgREST stub for cold-load and timeout UI tests."""
 
-    delay_next_hackathons = False
+    delay_hackathons = False
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -49,9 +49,7 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             body = b"{}"
             self.send_response(200)
         else:
-            should_delay = self.__class__.delay_next_hackathons
-            self.__class__.delay_next_hackathons = False
-            if should_delay:
+            if self.__class__.delay_hackathons:
                 # Stay pending beyond the app's 8-second request deadline.
                 time.sleep(10)
             body = b"[]"
@@ -138,7 +136,7 @@ def main() -> None:
         for attempt in range(2):
             cold_page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
             if attempt == 1:
-                MockSupabaseHandler.delay_next_hackathons = True
+                MockSupabaseHandler.delay_hackathons = True
             started_at = time.monotonic()
             cold_page.goto(BASE_URL + "/explore", wait_until="domcontentloaded", timeout=60000)
             expect(cold_page.get_by_role("heading", name="Explore Hackathons")).to_be_visible()
@@ -153,6 +151,7 @@ def main() -> None:
                 expect(cold_page.get_by_role("alert")).to_contain_text("8 seconds")
                 retry_button = cold_page.get_by_role("button", name="Try again")
                 expect(retry_button).to_be_visible()
+                MockSupabaseHandler.delay_hackathons = False
                 retry_button.click()
                 expect(cold_page.get_by_role("heading", name="No hackathons discovered yet")).to_be_visible(timeout=5000)
                 print(f"PASS: stalled Explore request timed out in {elapsed:.2f}s and Retry recovered")
