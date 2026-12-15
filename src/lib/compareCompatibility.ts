@@ -32,6 +32,40 @@ export function normalizeMatchTerm(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').replace(/\s+/g, ' ')
 }
 
+// Curated aliases only: do not treat loosely similar branch names as equivalent.
+function canonicalBranch(value: string): string {
+  const normalized = normalizeMatchTerm(value)
+  const aliases: Record<string, string> = {
+    cse: 'cse',
+    'computer science': 'cse',
+    'computer science engineering': 'cse',
+    'computer science and engineering': 'cse',
+    ece: 'ece',
+    'electronics and communication': 'ece',
+    'electronics communication': 'ece',
+    'electronics and communication engineering': 'ece',
+    'electronics communication engineering': 'ece',
+    eee: 'eee',
+    'electrical and electronics': 'eee',
+    'electrical and electronics engineering': 'eee',
+    me: 'me',
+    mechanical: 'me',
+    'mechanical engineering': 'me',
+    ise: 'ise',
+    'information science': 'ise',
+    'information science and engineering': 'ise',
+    it: 'it',
+    'information technology': 'it',
+    aiml: 'aiml',
+    'ai ml': 'aiml',
+    'artificial intelligence and machine learning': 'aiml',
+    aids: 'aids',
+    'ai ds': 'aids',
+    'artificial intelligence and data science': 'aids',
+  }
+  return aliases[normalized] ?? normalized
+}
+
 function uniqueTerms(values: Array<string | null | undefined>): string[] {
   const seen = new Set<string>()
   return values.map(value => value?.trim() ?? '').filter(Boolean).filter(value => {
@@ -100,7 +134,8 @@ export function calculateHackathonCompatibility(
   const branchPass = branchRules.length === 0 || branchRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
     return ['all', 'all branches', 'any branch', 'any'].includes(normalizedRule)
-      || normalizedRule === branch || normalizedRule.includes(branch) || branch.includes(normalizedRule)
+      || canonicalBranch(normalizedRule) === canonicalBranch(branch)
+      || normalizedRule.includes(branch) || branch.includes(normalizedRule)
   })
   const yearPass = yearRules.length === 0 || yearRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
