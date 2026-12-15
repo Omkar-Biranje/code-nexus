@@ -1,4 +1,5 @@
 import type { HackathonRecord } from '../types/hackathon'
+import { isRegistrationClosedForDisplay } from './hackathonValidation'
 
 export type ProfileSkill = { skill_name: string; proficiency: number }
 export type CompatibilityProfile = {
@@ -56,7 +57,8 @@ function yearNumber(value: string): number | null {
 function registrationState(record: HackathonRecord, now: number): CompatibilityResult['registration'] {
   if (record.is_cancelled === true) return 'cancelled'
   const deadline = record.registration_deadline ? Date.parse(record.registration_deadline) : Number.NaN
-  if (Number.isFinite(deadline) && deadline < now) return 'closed'
+  if (Number.isFinite(deadline) && isRegistrationClosedForDisplay(record.registration_deadline, new Date(now))) return 'closed'
+  if (record.registration_deadline && !Number.isFinite(deadline)) return 'unknown'
   if (record.registration_start_at) {
     const start = Date.parse(record.registration_start_at)
     if (Number.isFinite(start) && start > now) return 'upcoming'
