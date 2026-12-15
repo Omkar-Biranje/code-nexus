@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { AlertTriangle, ArrowLeft, ArrowRight, Award, CheckCircle2, ExternalLink, GitCompareArrows, MapPin, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Award, CheckCircle2, CircleHelp, ExternalLink, GitCompareArrows, MapPin, Trash2 } from 'lucide-react'
 import type { HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathonById } from '../lib/hackathons'
 import { clearCompareSelection, getCompareSelection, removeCompareSelection } from '../lib/compareSelection'
-import { calculateHackathonCompatibility, isRecommendedCandidate, type CompatibilityProfile, type CompatibilityResult } from '../lib/compareCompatibility'
+import { calculateHackathonCompatibility, getCompatibilityRecommendation, isRecommendedCandidate, type CompatibilityProfile, type CompatibilityResult } from '../lib/compareCompatibility'
 import { formatDateTime, formatEntryFee, formatMode, formatPrize, formatTeamSize, isSafeExternalHttpUrl, NOT_SPECIFIED } from '../lib/hackathonFormat'
 import { getSupabaseClient } from '../lib/supabase'
 
@@ -79,20 +79,34 @@ function signalTone(score: number | null) {
 
 function CompatibilityCard({ item, index, best }: { item: Comparison; index: number; best: boolean }) {
   const { compatibility: result, record } = item
+  const recommendation = getCompatibilityRecommendation(result)
+  const definitiveBest = best && recommendation === 'confident'
+  const provisionalBest = best && recommendation === 'provisional'
+  const cardTitle = definitiveBest
+    ? 'Best profile match'
+    : provisionalBest
+      ? 'Provisional best option — incomplete profile data'
+      : result.status === 'not_eligible'
+        ? 'Eligibility mismatch'
+        : recommendation === 'insufficient'
+          ? 'Not enough profile data'
+          : recommendation === 'provisional'
+            ? 'Provisional fit — incomplete profile data'
+            : 'Compatibility estimate'
   const eventPage = isSafeExternalHttpUrl(record.official_event_url)
     ? record.official_event_url
     : isSafeExternalHttpUrl(record.official_url) ? record.official_url : null
   const registrationPage = isSafeExternalHttpUrl(record.registration_url) ? record.registration_url : null
 
   return (
-    <article className={best ? 'cnx-compare-card is-best' : 'cnx-compare-card'}>
+    <article className={definitiveBest ? 'cnx-compare-card is-best' : provisionalBest ? 'cnx-compare-card is-provisional' : 'cnx-compare-card'}>
       <div className="cnx-compare-card-top">
         <span className="cnx-compare-rank">{best ? <Award className="h-3.5 w-3.5" /> : '0' + (index + 1)}</span>
         <span className={'cnx-compare-status ' + (result.registration === 'open' ? 'is-open' : result.registration === 'closed' || result.registration === 'cancelled' ? 'is-closed' : 'is-neutral')}>{registrationLabel(result)}</span>
       </div>
-      <div className="mt-4">
+      <div className="mt-4 min-w-0">
         <h3 className="text-lg font-semibold leading-snug text-[#172033]">{record.title}</h3>
-        {record.organizer_name?.trim() ? <p className="mt-1 text-xs text-[#7B8799]">{record.organizer_name}</p> : null}
+        {record.organizer_name?.trim() ? <p className="mt-1 truncate text-xs text-[#7B8799]" title={record.organizer_name}>{record.organizer_name}</p> : null}
       </div>
       <div className="cnx-compare-score-wrap">
         <div className="cnx-compare-score-ring" style={{ background: 'conic-gradient(#5669d7 ' + (result.score ?? 0) * 3.6 + 'deg, #e1e8f4 0deg)' }}>
@@ -100,8 +114,11 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
           <small>fit</small>
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#24324B]">{best ? 'Best profile match' : result.status === 'not_eligible' ? 'Eligibility mismatch' : result.score === null ? 'Not enough profile data' : 'Compatibility estimate'}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-5 text-[#65738B]"><strong className="rounded-full border border-[#DCE4F1] bg-white px-2 py-0.5 font-semibold text-[#46546D]">Evidence coverage: {result.confidence}%</strong><span>Unknown signals add no points.</span></div>
+          <p className="text-sm font-semibold leading-5 text-[#24324B]">{cardTitle}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-5 text-[#65738B]">
+            <strong className="rounded-full border border-[#DCE4F1] bg-white px-2 py-0.5 font-semibold text-[#46546D]">Evidence coverage: {result.confidence}%</strong>
+            {result.confidence < 50 ? <span className="cnx-compare-low-evidence">Low evidence</span> : null}
+          </div>
         </div>
       </div>
       {result.status === 'not_eligible' ? (
@@ -112,9 +129,18 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
           <div className="cnx-compare-signal-row" key={signal.key}>
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold text-[#46546D]">{signal.label}</span>
-              <span className={signalTone(signal.score)}>{signal.score === null ? 'Unknown' : signal.score + '%'}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className={signalTone(signal.score)}>{signal.score === null ? 'Unknown' : signal.score + '%'}</span>
+                {signal.score === null ? (
+                  <span className="cnx-compare-unknown-help" title="Not enough listing/profile data to score this signal." aria-label="Not enough listing/profile data to score this signal.">
+                    <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                ) : null}
+              </span>
             </div>
-            <div className="cnx-compare-signal-track"><span style={{ width: (signal.score ?? 0) + '%' }} /></div>
+            {signal.score === null ? null : (
+              <div className="cnx-compare-signal-track"><span style={{ width: signal.score + '%' }} /></div>
+            )}
             <p className="text-[11px] leading-5 text-[#7B8799]">{signal.explanation}</p>
           </div>
         ))}
@@ -146,7 +172,6 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
     </article>
   )
 }
-
 function ComparePage() {
   const [state, setState] = useState<CompareState>('loading')
   const [records, setRecords] = useState<HackathonRecord[]>([])
@@ -275,6 +300,7 @@ function ComparePage() {
   const soonestDeadline = useMemo(() => comparisons
     .filter(item => item.record.registration_deadline && (daysUntil(item.record.registration_deadline) ?? -1) >= 0)
     .sort((a, b) => Date.parse(a.record.registration_deadline!) - Date.parse(b.record.registration_deadline!))[0], [comparisons])
+  const recommendationTier = recommended ? getCompatibilityRecommendation(recommended.compatibility) : null
 
   const matrixRows = useMemo(() => {
     const rows: Array<{ label: string; value: (item: Comparison) => string }> = [
@@ -355,28 +381,40 @@ function ComparePage() {
         <>
           <div className="mt-7 grid gap-4 md:grid-cols-3">
             <article className="cnx-compare-stat"><p>On your shortlist</p><strong>{records.length}<small> / 4</small></strong><span>Opportunities compared</span></article>
-            <article className="cnx-compare-stat"><p>Best profile compatibility</p><strong>{recommended?.compatibility.score === null || !recommended ? '—' : recommended.compatibility.score + '%'}</strong><span className="truncate">{recommended?.record.title ?? 'No compatible score yet'}</span></article>
+            <article className="cnx-compare-stat"><p>{recommendationTier === 'provisional' ? 'Top provisional fit' : 'Best profile compatibility'}</p><strong>{recommended?.compatibility.score == null ? '—' : recommended.compatibility.score + '%'}</strong><span className="truncate">{recommended?.record.title ?? 'Not enough profile data to recommend an event'}</span></article>
             <article className="cnx-compare-stat"><p>Nearest registration deadline</p><strong className="text-xl">{soonestDeadline ? deadlineLabel(soonestDeadline.record.registration_deadline) : 'See event page'}</strong><span className="truncate">{soonestDeadline?.record.title ?? 'Check organiser pages for updates'}</span></article>
           </div>
 
           {!profileWarning && (!hasProfile || profile.skills.length === 0 || profile.interests?.length === 0) ? (
-            <section className="cnx-compare-profile-hint mt-6">
-              <div><p className="font-semibold text-[#24324B]">Make this comparison more personal</p><p className="mt-1 text-sm leading-6 text-[#6F7D92]">Sign in and add your current skills, interests, branch and semester. First-year and beginner profiles are welcome. Missing facts stay unknown instead of being guessed.</p></div>
+            <section className="cnx-compare-profile-hint mt-6" aria-label="Profile completeness">
+              <div>
+                <p className="font-semibold text-[#24324B]">Your profile is incomplete</p>
+                <p className="mt-1 text-sm leading-6 text-[#6F7D92]">Add skills and interests so Compare can assess opportunities more accurately. Add your branch and semester too, so structured eligibility can be checked. Unknown facts are never guessed.</p>
+              </div>
               <Link to="/profile" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#3F58C7] shadow-sm">Complete profile <ArrowRight className="h-4 w-4" /></Link>
             </section>
           ) : null}
 
           {recommended ? (
-            <section className="cnx-recommendation mt-6">
+            <section className={recommendationTier === 'confident' ? 'cnx-recommendation mt-6' : 'cnx-recommendation is-provisional mt-6'}>
               <div className="cnx-recommendation-glow" aria-hidden="true" />
               <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-start gap-3">
                   <span className="cnx-recommendation-icon"><Award className="h-5 w-5" /></span>
-                  <div><p className="text-xs font-bold uppercase tracking-[.15em] text-[#3D56C0]">Your best compatible option</p><h2 className="mt-1 text-xl font-semibold text-[#172033]">{recommended.record.title}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-[#64738A]">Highest conservative profile score among shortlisted events that are not explicitly ineligible, closed or cancelled. Unknown fields do not add points; the evidence-coverage figure shows how complete the comparison is.</p></div>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[.15em] text-[#3D56C0]">{recommendationTier === 'confident' ? 'Your best compatible option' : 'Provisional best option — incomplete profile data'}</p>
+                    <h2 className="mt-1 text-xl font-semibold text-[#172033]">{recommended.record.title}</h2>
+                    <p className="mt-1 max-w-2xl text-sm leading-6 text-[#64738A]">{recommendationTier === 'confident'
+                      ? 'Highest profile score among shortlisted events that are not explicitly ineligible, closed or cancelled. Unknown signals count as 0%. Evidence coverage shows how much profile and listing data was available.'
+                      : 'This is a provisional comparison because the fit score is below 50% or evidence coverage is below 50%. Add skills, interests and study details before relying on this ranking.'}</p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <div className="cnx-recommendation-score">{recommended.compatibility.score}%<small>fit</small></div>
-                  <Link to={'/hackathons/' + encodeURIComponent(recommended.record.slug ?? recommended.record.id)} className="inline-flex items-center gap-2 rounded-xl bg-[#283F9C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#20347F]">View recommendation <ArrowRight className="h-4 w-4" /></Link>
+                  {recommendationTier !== 'confident' ? (
+                    <Link to="/profile" className="inline-flex items-center gap-2 rounded-xl bg-[#D99732] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#BB7D20]">Complete profile <ArrowRight className="h-4 w-4" /></Link>
+                  ) : null}
+                  <Link to={'/hackathons/' + encodeURIComponent(recommended.record.slug ?? recommended.record.id)} className={recommendationTier === 'confident' ? 'inline-flex items-center gap-2 rounded-xl bg-[#283F9C] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#20347F]' : 'inline-flex items-center gap-2 rounded-xl border border-[#D5DDEC] bg-white px-4 py-3 text-sm font-semibold text-[#44536B] transition hover:bg-[#F8FAFF]'}>{recommendationTier === 'confident' ? 'View recommendation' : 'View event details'} <ArrowRight className="h-4 w-4" /></Link>
                 </div>
               </div>
             </section>
@@ -400,12 +438,12 @@ function ComparePage() {
               <div><strong>20%</strong><span>Structured branch and study-year eligibility</span></div>
               <div><strong>10%</strong><span>Participation format and location</span></div>
             </div>
-            <p>Each signal keeps its original weight. Missing or unknown profile/listing data adds no points; evidence coverage separately shows how much of the weighted information was available. This makes the score conservative when information is incomplete. It is a planning estimate—not a guarantee of eligibility, acceptance or winning. Organiser-written rules still need to be checked.</p>
+            <p>Each signal keeps its original weight: Skills 45%, Interests 25%, Branch/year eligibility 20%, and Format/location 10%. Unknown signals count as 0 points and are not removed from the denominator. Evidence coverage equals the total weight of known signals divided by 100. The fit score is a planning estimate—not a guarantee of eligibility, acceptance or winning. Organiser-written rules still need to be checked.</p>
           </details>
 
           <section className="mt-8">
             <div className="mb-4"><h2 className="text-xl font-semibold text-[#172033]">Compatibility breakdown</h2><p className="mt-1 text-sm text-[#65738B]">A transparent estimate using self-reported skill levels, not a guarantee of acceptance or winning.</p></div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
               {comparisons.map((item, index) => <CompatibilityCard key={item.record.id} item={item} index={index} best={recommended?.record.id === item.record.id} />)}
             </div>
           </section>
@@ -416,7 +454,7 @@ function ComparePage() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] border-collapse text-left">
                   <thead><tr className="bg-[#F7F8FC]"><th className="sticky left-0 z-10 min-w-40 border-b border-[#E8ECF3] bg-[#F7F8FC] px-4 py-4 text-xs font-semibold uppercase tracking-wide text-[#7B8799]">Compare by</th>
-                    {comparisons.map((item,index)=><th key={item.record.id} className="min-w-56 border-b border-l border-[#E8ECF3] px-4 py-4 align-top"><div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-[#EAF0FF] px-2 py-1 text-[10px] font-bold text-[#4263EB]">OPTION 0{index+1}</span><button type="button" onClick={()=>remove(item.record.id)} aria-label={'Remove '+item.record.title} className="rounded-lg p-1.5 text-[#8A94A8] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4"/></button></div><p className="mt-3 text-sm font-semibold leading-5 text-[#172033]">{item.record.title}</p>{recommended?.record.id===item.record.id?<span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9F8F1] px-2.5 py-1 text-[10px] font-semibold text-[#16744D]"><CheckCircle2 className="h-3 w-3"/> Best profile match</span>:null}</th>)}
+                    {comparisons.map((item,index)=><th key={item.record.id} className="min-w-56 border-b border-l border-[#E8ECF3] px-4 py-4 align-top"><div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-[#EAF0FF] px-2 py-1 text-[10px] font-bold text-[#4263EB]">OPTION 0{index+1}</span><button type="button" onClick={()=>remove(item.record.id)} aria-label={'Remove '+item.record.title} className="rounded-lg p-1.5 text-[#8A94A8] hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4"/></button></div><p className="mt-3 text-sm font-semibold leading-5 text-[#172033]">{item.record.title}</p>{recommended?.record.id===item.record.id?<span className={recommendationTier === 'confident' ? "mt-2 inline-flex items-center gap-1 rounded-full bg-[#E9F8F1] px-2.5 py-1 text-[10px] font-semibold text-[#16744D]" : "mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800"}><CheckCircle2 className="h-3 w-3"/>{recommendationTier === 'confident' ? 'Best profile match' : 'Provisional option'}</span>:null}</th>)}
                   </tr></thead>
                   <tbody>{matrixRows.map((row,index)=>{const values=comparisons.map(item=>row.value(item));return <tr key={row.label} className={index%2===0?'bg-white':'bg-[#FAFBFD]'}><th className="sticky left-0 z-[1] border-b border-[#EDF0F5] bg-inherit px-4 py-3 text-xs font-semibold text-[#65738B]">{row.label}</th>{comparisons.map((item,col)=><td key={item.record.id} className={'border-b border-l border-[#EDF0F5] px-4 py-3 text-xs leading-5 '+(recommended?.record.id===item.record.id?'font-semibold text-[#2947B0]':'text-[#344158]')}>{values[col]}</td>)}</tr>})}{matrixRows.length===0?<tr><td colSpan={comparisons.length+1} className="px-4 py-8 text-center text-sm text-[#65738B]">No differing details in the available data.</td></tr>:null}</tbody>
                 </table>
