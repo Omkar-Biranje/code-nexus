@@ -25,7 +25,7 @@ ARTIFACTS = Path("artifacts/browser-ui-smoke")
 
 def make_compare_fixtures() -> list[dict[str, object]]:
     options = [
-        ("11111111-1111-4111-8111-111111111111", "CNX QA Hackathon 1", ["React", "Python"], ["AI"]),
+        ("11111111-1111-4111-8111-111111111111", "CNX QA Hackathon 1", ["React", "Python", "Docker"], ["AI", "Health"]),
         ("22222222-2222-4222-8222-222222222222", "CNX QA Hackathon 2", ["Java"], ["Robotics"]),
         ("33333333-3333-4333-8333-333333333333", "CNX QA Hackathon 3", ["React"], ["Web Development"]),
         ("44444444-4444-4444-8444-444444444444", "CNX QA Hackathon 4", ["Python"], ["AI"]),
@@ -186,22 +186,18 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             return
         if path == "/rest/v1/student_profiles":
             if self.__class__.compare_profile_mode == "screenshot":
-                self._send_json({
-                    "branch": "Computer Science",
-                    "semester": 1,
-                    "country": "India",
-                    "interests": ["AI"],
-                })
+                interests = ["AI"]
             else:
-                self._send_json({
-                    "branch": "Computer Science",
-                    "semester": 1,
-                    "country": "India",
-                    "interests": ["AI", "Web Development"],
-                })
+                interests = ["AI", "Web Development"]
+            self._send_json({
+                "branch": "Computer Science",
+                "semester": 1,
+                "country": "India",
+                "interests": interests,
+            })
             return
         if path == "/rest/v1/student_skills":
-            if self.__class__.compare_profile_mode == "screenshot":
+            if self.__class__.compare_profile_mode in ("screenshot", "no-skills"):
                 self._send_json([])
             else:
                 self._send_json([
@@ -348,6 +344,9 @@ def main() -> None:
         expect(compare_browser.locator(".cnx-compare-card")).to_have_count(4)
         expect(compare_browser.locator(".cnx-recommendation")).to_be_visible()
         expect(compare_browser.locator(".cnx-compare-card.is-best")).to_have_count(1)
+        complete_fixture_card = compare_browser.locator(".cnx-compare-card").filter(has_text="CNX QA Hackathon 1")
+        expect(complete_fixture_card.get_by_text("57%", exact=True)).to_be_visible()
+        expect(complete_fixture_card.get_by_text("Evidence coverage: 100%", exact=False)).to_be_visible()
         best_title = compare_browser.locator(".cnx-compare-card.is-best h3").inner_text()
         assert best_title == "CNX QA Hackathon 3", f"Unexpected best-match result: {best_title}"
         expect(compare_browser.get_by_role("heading", name="Quick decision matrix")).to_be_visible()
@@ -364,6 +363,17 @@ def main() -> None:
         compare_browser.get_by_role("button", name="Clear board").click()
         expect(compare_browser.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
         print("PASS: Compare remove, reload persistence and clear-board action")
+
+        # Missing-skills regression: the same event keeps fixed weights and shows 43%/55%.
+        MockSupabaseHandler.compare_profile_mode = "no-skills"
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', JSON.stringify(['11111111-1111-4111-8111-111111111111']))")
+        compare_browser.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        no_skills_card = compare_browser.locator(".cnx-compare-card").first
+        expect(no_skills_card.get_by_text("43%", exact=True)).to_be_visible()
+        expect(no_skills_card.get_by_text("Evidence coverage: 55%", exact=False)).to_be_visible()
+        expect(no_skills_card.get_by_text("Provisional best option — incomplete profile data", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_role("link", name="Complete profile").first).to_have_attribute("href", "/profile")
+        print("PASS: missing-skills 43%/55% fixture and provisional recommendation")
 
         # Screenshot regression: unknown skills/eligibility plus 0% interest and online format
         # must produce 10% fit at 35% evidence coverage, never a definitive best-match label.
