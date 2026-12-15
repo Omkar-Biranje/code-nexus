@@ -112,6 +112,12 @@ describe('profile-aware hackathon comparison', () => {
     expect(isRecommendedCandidate(cancelled)).toBe(false)
   })
 
+  it('keeps a date-only deadline open through the local deadline day in Compare', () => {
+    const deadlineDayEvening = new Date(2026, 11, 13, 18, 0, 0)
+    const result = calculateHackathonCompatibility(event({ registration_deadline: '2026-12-13' }), profile, deadlineDayEvening.getTime())
+    expect(result.registration).toBe('open')
+  })
+
   it('does not award a high profile score from online format alone', () => {
     const result = calculateHackathonCompatibility(
       event({ skills: [], technologies: [], themes: [], eligible_branches: [], eligible_years: [], mode: 'online' }),
