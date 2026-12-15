@@ -28,7 +28,7 @@ def make_compare_fixtures() -> list[dict[str, object]]:
         ("11111111-1111-4111-8111-111111111111", "CNX QA Hackathon 1", ["React", "Python", "Docker"], ["AI", "Health"]),
         ("22222222-2222-4222-8222-222222222222", "CNX QA Hackathon 2", ["Java"], ["Robotics"]),
         ("33333333-3333-4333-8333-333333333333", "CNX QA Hackathon 3", ["React"], ["Web Development"]),
-        ("44444444-4444-4444-8444-444444444444", "CNX QA Hackathon 4", ["Python"], ["AI"]),
+        ("44444444-4444-4444-8444-444444444444", "CNX QA Hackathon 4", ["Java"], ["AI"]),
         ("55555555-5555-4555-8555-555555555555", "CNX QA Hackathon 5", ["Java"], ["AI"]),
     ]
     records: list[dict[str, object]] = []
@@ -201,7 +201,7 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
                 self._send_json([])
             else:
                 self._send_json([
-                    {"skill_name": "React", "proficiency": 5},
+                    {"skill_name": "React", "proficiency": 2},
                     {"skill_name": "Python", "proficiency": 3},
                 ])
             return
