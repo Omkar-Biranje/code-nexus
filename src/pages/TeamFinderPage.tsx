@@ -36,6 +36,7 @@ type MyTeamCardData = {
   team: Team
   memberRole: 'leader' | 'member'
   activeMembers: number
+  pendingRequestCount: number
   taskProgress: TeamTaskProgress
 }
 
@@ -221,6 +222,7 @@ function TeamFinderPage() {
         team,
         memberRole: membership?.member_role==='leader' ? 'leader' : 'member',
         activeMembers: myMemberRows.filter(row=>row.team_id===team.id).length,
+        pendingRequestCount: pendingApplicantsByTeam.get(team.id)?.length ?? 0,
         taskProgress: getTeamTaskProgress(teamTasks),
       }
     }))
@@ -461,9 +463,16 @@ function TeamFinderPage() {
                     <span>{total-completed} remaining</span>
                   </div>
                 </div>
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4">
                   <span className="text-xs text-[#8995A9]"><Users className="mr-1 inline h-3.5 w-3.5"/>{item.activeMembers} active members</span>
-                  <Link to={`/workspace/${item.team.id}#task-board`} className="inline-flex items-center gap-1.5 rounded-xl bg-[#172033] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#30415F]"><ListChecks className="h-3.5 w-3.5"/> Open tasks</Link>
+                  <div className="flex flex-wrap gap-2">
+                    {item.memberRole === 'leader' && item.pendingRequestCount > 0 ? (
+                      <Link to={'/workspace/' + item.team.id + '#join-requests'} className="inline-flex items-center rounded-xl border border-[#C9D4FF] bg-[#F2F5FF] px-3 py-2.5 text-xs font-semibold text-[#3654C7] hover:bg-[#E9EEFF]">
+                        Review requests ({item.pendingRequestCount})
+                      </Link>
+                    ) : null}
+                    <Link to={'/workspace/' + item.team.id + '#task-board'} className="inline-flex items-center gap-1.5 rounded-xl bg-[#172033] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#30415F]"><ListChecks className="h-3.5 w-3.5"/> Open tasks</Link>
+                  </div>
                 </div>
               </article>
             }) : <Empty title="No joined teams yet" description="Accept a team invitation or request to join a recruiting team. Your shared task bars will appear here once you are an active member."/>}

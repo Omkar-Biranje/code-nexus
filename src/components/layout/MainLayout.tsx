@@ -1,7 +1,6 @@
 import { Outlet } from 'react-router'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
-import CursorFollower from '../ui/CursorFollower'
 
 function MainLayout() {
   return (
@@ -11,12 +10,12 @@ function MainLayout() {
         <span className="cnx-orb cnx-orb-two" />
         <span className="cnx-orb cnx-orb-three" />
       </div>
+      <a href="#main-content" className="absolute left-4 top-3 z-[100] -translate-y-20 rounded-xl bg-[#172033] px-4 py-3 text-sm font-semibold text-white shadow-lg transition focus:translate-y-0 motion-reduce:transition-none">Skip to main content</a>
       <SiteHeader />
-      <main id="main-content" className="relative z-10 flex-1">
+      <main id="main-content" tabIndex={-1} className="relative z-10 flex-1">
         <Outlet />
       </main>
       <SiteFooter />
-      <CursorFollower />
     </div>
   )
 }

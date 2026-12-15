@@ -223,14 +223,17 @@ function ProfilePage() {
         linkedin_url: profile.linkedin_url?.trim() || null,
       })
       .eq('user_id', userId)
-      .select('user_id')
+      .select('*')
       .maybeSingle()
 
     if (saveError) setError(saveError.message)
     else if (!savedProfile) setError('No profile row was updated. Refresh the page and check your profile access before saving again.')
     else {
-      setProfile(current => current ? { ...current, display_name: displayName, interests, preferred_roles: preferredRoles, availability } : current)
-      setNotice('Profile saved. Your visibility preference has been updated.')
+      setProfile(savedProfile)
+      setInterestsInput((savedProfile.interests ?? []).filter(Boolean).join(', '))
+      setPreferredRolesInput((savedProfile.preferred_roles ?? []).filter(Boolean).join(', '))
+      setAvailabilityInput(availabilitySlots(savedProfile.availability).join(', '))
+      setNotice('Profile saved. Your latest details are now loaded from your account.')
     }
     setSaving(false)
   }
@@ -421,6 +424,20 @@ function ProfilePage() {
             <div className="flex items-center gap-2 font-semibold text-[#172033]"><Sparkles className="h-4 w-4 text-[#4263EB]" /> Why complete this?</div>
             <p className="mt-3 text-sm leading-6 text-[#65738B]">Your skills, interests, role preferences and availability help explain teammate fit and highlight a team's missing skills. You control whether other students can discover your profile.</p>
             <Link to="/teams" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">Explore teams <ArrowRight className="h-4 w-4" /></Link>
+          </div>
+          <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-semibold text-[#172033]">Profile snapshot</h2>
+              <span className={profile.discoverable ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700' : 'rounded-full bg-[#F2F4F7] px-2.5 py-1 text-xs font-semibold text-[#65738B]'}>{profile.discoverable ? 'Discoverable' : 'Private'}</span>
+            </div>
+            <dl className="mt-4 space-y-3 text-sm">
+              <div><dt className="text-xs text-[#8995A9]">College and branch</dt><dd className="mt-0.5 font-medium text-[#34445E]">{[profile.college, profile.branch, profile.semester ? 'Semester ' + profile.semester : null].filter(Boolean).join(' · ') || 'Not added yet'}</dd></div>
+              <div><dt className="text-xs text-[#8995A9]">Interests</dt><dd className="mt-0.5 text-[#52627A]">{interestsInput || 'Not added yet'}</dd></div>
+              <div><dt className="text-xs text-[#8995A9]">Preferred roles</dt><dd className="mt-0.5 text-[#52627A]">{preferredRolesInput || 'Not added yet'}</dd></div>
+              <div><dt className="text-xs text-[#8995A9]">Skills</dt><dd className="mt-0.5 text-[#52627A]">{skills.map(skill => skill.skill_name).filter(Boolean).join(', ') || 'No skills added yet'}</dd></div>
+              <div><dt className="text-xs text-[#8995A9]">Availability</dt><dd className="mt-0.5 text-[#52627A]">{availabilityInput || 'Not added yet'}</dd></div>
+            </dl>
+            <p className="mt-4 border-t border-[#EEF1F6] pt-3 text-xs leading-5 text-[#8995A9]">This snapshot reflects the details saved in your account. Teammates only see fields allowed by your profile visibility and sharing settings.</p>
           </div>
         </aside>
 

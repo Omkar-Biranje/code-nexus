@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Bookmark, RefreshCw } from 'lucide-react'
+import { Bookmark, Bell, ListTodo, RefreshCw, UserRound, Users } from 'lucide-react'
 import HackathonListCard from '../components/hackathons/HackathonListCard'
 import Button from '../components/ui/Button'
 import { getSupabaseClient } from '../lib/supabase'
@@ -81,6 +81,21 @@ function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      <section className="mt-8" aria-label="Workspace shortcuts">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-[#34445E]">Workspace shortcuts</h2>
+          <span className="text-xs text-[#8995A9]">Your main tools, one click away</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { to: '/teams', label: 'Teams', icon: <Users className="h-4 w-4" /> },
+            { to: '/tasks', label: 'Tasks', icon: <ListTodo className="h-4 w-4" /> },
+            { to: '/profile', label: 'Profile', icon: <UserRound className="h-4 w-4" /> },
+            { to: '/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
+          ].map(item => <Link key={item.to} to={item.to} className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#E5EAF2] bg-white px-4 py-3 text-sm font-semibold text-[#46556E] shadow-sm transition hover:border-[#C9D4FF] hover:bg-[#F8FAFF] hover:text-[#3654C7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4263EB]">{item.icon}{item.label}</Link>)}
+        </div>
+      </section>
 
       {state === 'loading' ? (
         <p role="status" className="mt-8 rounded-2xl border border-[#E5EAF2] bg-white p-6 text-sm text-[#65738B]">Loading your saved hackathons…</p>

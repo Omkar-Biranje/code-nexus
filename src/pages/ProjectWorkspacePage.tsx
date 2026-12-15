@@ -107,8 +107,9 @@ function ProjectWorkspacePage(){
   useEffect(()=>{void load()},[load])
 
   useEffect(()=>{
-    if(!loading && window.location.hash==='#task-board') {
-      document.getElementById('task-board')?.scrollIntoView({behavior:'smooth',block:'start'})
+    if (!loading && (window.location.hash === '#task-board' || window.location.hash === '#join-requests')) {
+      const target = window.location.hash === '#join-requests' ? 'join-requests' : 'task-board'
+      window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
     }
   },[loading,projectId])
 
@@ -117,6 +118,7 @@ function ProjectWorkspacePage(){
     const channel=supabase.channel(`team-workspace-${projectId}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'project_tasks',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'team_members',filter:`team_id=eq.${projectId}`},()=>{void load()})
+      .on('postgres_changes',{event:'*',schema:'public',table:'team_join_requests',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'task_comments'},payload=>{
         const changed=payload.new as {task_id?:string}
         if(!selectedTask||changed.task_id===selectedTask) void loadComments(selectedTask)
@@ -292,7 +294,7 @@ function ProjectWorkspacePage(){
         {skillGaps.length ? <div className="mt-4 space-y-3">{skillGaps.map(gap=><div key={gap.skillName} className="flex items-center justify-between gap-3 rounded-xl bg-[#F7F9FC] p-3"><div><p className="text-sm font-semibold text-[#172033]">{gap.skillName}</p><p className="mt-0.5 text-xs text-[#65738B]">Needs level {gap.minimumProficiency}/5 · {gap.importance}{gap.suggestedRoles.length ? ' · '+gap.suggestedRoles.join(', ') : ''}</p></div><span className={gap.covered?'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700':'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800'}>{gap.bestTeamProficiency===null?'Unknown':gap.covered?'Covered '+gap.bestTeamProficiency+'/5':'Gap '+gap.bestTeamProficiency+'/5'}</span></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No required skills have been added to this team.</p>}
         {hiddenSkillMembers>0 ? <p className="mt-3 text-xs text-[#8995A9]">{hiddenSkillMembers} member profiles have not shared their skills; those skills are excluded from coverage.</p> : null}
       </section>
-      <section className="cnx-workspace-insight rounded-2xl border border-[#E5EAF2] bg-white p-5">
+      <section id="join-requests" className="cnx-workspace-insight rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Join requests</h2><span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs font-semibold text-[#4263EB]">{joinRequests.length}</span></div>
         {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy||team.status!=='recruiting'||team.visibility!=='discoverable'} onClick={()=>void reviewJoinRequest(request.id,true)} title={team.status!=='recruiting'||team.visibility!=='discoverable'?'This team is no longer accepting public join requests':undefined} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{team.status==='recruiting'&&team.visibility==='discoverable'?'Accept':'Not accepting'}</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
       </section>

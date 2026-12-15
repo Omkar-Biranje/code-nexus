@@ -7,6 +7,8 @@ const footerLinks = [
   { label: 'Project Guides', to: '/project-guides' },
   { label: 'Login', to: '/login' },
   { label: 'Signup', to: '/signup' },
+  { label: 'Terms of Use', to: '/terms' },
+  { label: 'Privacy Notice', to: '/privacy' },
 ]
 
 function SiteFooter() {
