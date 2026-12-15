@@ -2,7 +2,7 @@
 
 **Discover. Connect. Build.**
 
-A real hackathon discovery and collaboration platform for students and builders. Supabase is the system of record; public event pages must display real records and must never be filled with invented sample hackathons.
+A hackathon discovery and collaboration platform for students and builders. Supabase is the system of record; public event pages must display real records and must never be filled with invented sample hackathons.
 
 ## Product architecture
 
@@ -23,19 +23,19 @@ The Supabase ingestion pipeline contains source adapters for:
 - Hackalendar's documented public JSON API.
 - Brabble.ai's documented hackathon listings API.
 
-Every imported record keeps its source and discovery link. Brabble listings also require visible attribution and a link to its listing page. The participant is sent to the outbound organiser/platform page; CODE NEXUS does not collect registrations on behalf of an external source.
+Every imported record keeps its source and discovery link. Brabble listings also require visible attribution and a link to its listing page. Participants are sent to the outbound organiser/platform page; CODE NEXUS does not collect registrations on behalf of an external source.
 
-Source registrations are disabled by default in migrations. Enabling a source is environment-specific: its documented access requirements and terms must be reviewed, credentials stored only as server-side secrets, and the complete ingestion path verified in staging. As of 2 December 2026, Brabble.ai and Hackalendar are enabled in the staging project only. Production has not been changed. A source adapter existing in the repository does not, by itself, mean that the source is live.
+Source registrations are environment-specific. Review documented access requirements and terms, keep credentials only as server-side secrets, and verify the complete ingestion path before enabling a source. The Supabase project currently connected to the deployed application has Brabble.ai and Hackalendar enabled. A source adapter existing in the repository does not, by itself, mean that every source listing was imported or verified.
 
-Direct crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll are not enabled. Do not bypass platform access controls or invent API integrations. Add additional sources only through documented, permitted APIs or feeds.
+Direct crawlers for Devpost, MLH, Hack2Skill, Unstop and Reskilll are not enabled. Do not bypass platform access controls or invent API integrations. Add sources only through documented, permitted APIs or feeds.
 
-## Pinned egress proxy (staging)
+## Pinned egress proxy
 
 A standalone Go proxy is included in `egress-proxy/`. It applies exact source-host allowlists, resolves and validates public DNS answers, pins outbound TCP connections to those IPs while preserving HTTPS hostname verification, blocks redirects, and enforces source response and timeout limits. Its security tests and Docker build run in GitHub Actions.
 
-A Render Blueprint is included at the repository root as `render.yaml`. It provisions only the proxy service on the Free plan; it does not create or modify Supabase resources. Follow `egress-proxy/README.md` to create it and copy the generated token into the staging Supabase Function secrets.
+A Render Blueprint is included at the repository root as `render.yaml`. It provisions the proxy service on the Free plan; it does not create or modify Supabase resources. Follow `egress-proxy/README.md` before provisioning it and copying its generated token into Supabase Function secrets.
 
-Render's free Web Services sleep after 15 minutes idle and can take about a minute to wake; this is not a production availability guarantee. The staging discovery path has been exercised with a controlled refresh, but coverage, new-event creation and direct registration-link quality still require validation. [Render free service limitations](https://render.com/docs/free).
+Render's free Web Services sleep after 15 minutes idle and can take about a minute to wake; this is not a production availability guarantee. [Render free service limitations](https://render.com/docs/free).
 
 ## Run the frontend
 
@@ -51,25 +51,37 @@ The browser must contain only the public anon key. Service-role credentials, sou
 
 ## Current deployment status
 
-Last audited: 13 December 2026.
+Last audited: 15 December 2026.
 
-The current user-testing candidate is the Vercel preview on branch `feature/hosted-event-registration-whatsapp`:
+- Public website: https://code-nexus-hackmind1.vercel.app
+- Repository: https://github.com/Omkar-Biranje/code-nexus
+- Default branch: `main`
+- Deployed commit: `3e740df40fd23dcc96c15197bf9fb8a4fe82174e`
+- Vercel deployment: `dpl_A8wjSUm3DT4TwuuVMTP83JoZmT2d`, state `READY`, target `production`.
+- The deployed Vercel alias is currently associated with Supabase project `cdxrypnhpbklqxzjncso`, whose dashboard display name is `code-nexus-staging`. Treat this as a shared live/testing backend until the owner deliberately provisions and verifies separate production resources; do not assume environment isolation.
 
-- Shareable preview: https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
-- Preview SSO, password protection and trusted-IP restrictions are disabled for this project.
-- The preview uses the **staging** Supabase project `cdxrypnhpbklqxzjncso`. Production is not the test environment.
-- The latest branch includes hosted-event registration, organizer management, waitlists, in-app announcements/reminders and a fix that uses the active deployment origin when generating hosted-event links.
+The connected Supabase project is healthy in the ap-south-1 region. The latest read-only audit found 29 public tables with RLS enabled on all 29; 595 hackathon rows total, including 178 published+verified external events and 21 published events still pending verification. Brabble.ai and Hackalendar are enabled. The latest 24-hour ingestion audit recorded 46 successful and 4 failed Brabble runs, and 50 successful Hackalendar runs; the latest run for each source succeeded. These are run counts, not a guarantee that all source records are complete or verified.
 
-The staging application currently has 28 public tables with RLS enabled, active Brabble.ai and Hackalendar discovery schedules, student/team/task collaboration, and a staging-only organizer/event fixture for registration testing. A two-account rollback-only database test has verified team joining, leader approval, task assignment/status updates, comments and notifications. A separate rollback-only test has verified hosted-event registration, capacity, waitlist promotion, organizer status changes and announcements.
+The active schedules include source refresh every 30 minutes, enrichment every 5 minutes, daily event expiry, hourly hackathon deadline reminders and hosted-event reminders every 30 minutes. WhatsApp dispatch is intentionally disabled until the Meta sender, webhook and approved template are configured and verified.
 
-The Vercel route smoke check returned HTTP 200 for the main public and authenticated SPA routes, including the QA event and registration routes. HTTP route checks do not replace interactive browser tests. Before inviting external people, configure the Supabase Auth Site URL and redirect allowlist **and custom SMTP**. Supabase's built-in sender only delivers to the Supabase organization's team email addresses. Then test signup, email confirmation, password reset, browser interaction and mobile layouts with real tester inboxes.
+The team task-progress feature is deployed. Teams → My teams displays each active member's team task completion progress and links to the task board. The current connected database has one team, one active membership and no live project tasks, so the progress bar will show 0% until tasks are created.
 
-Staging migration history has been reconciled to the repository migration sequence. The latest full source CI (run #662 on the code/migration commit immediately before the documentation-only readiness updates) passed application tests, dependency audit, lint, production build, Edge Function checks, fresh-database migrations/pgTAP, the 25-user collaboration isolation test and pinned-egress proxy security.
+## Release acceptance boundaries
 
-WhatsApp is **not connected to Meta yet**; no WhatsApp delivery has been verified. The initial external user-testing round can proceed without WhatsApp, provided this is disclosed. Production Supabase still has no user or hackathon catalogue data and is intentionally not connected as the testing backend.
+The current deployment is a **deployed user-testing candidate**, not a claim that every live workflow is fully production-accepted.
 
-See `docs/EXTERNAL_USER_TESTING_2026-12-13.md` for the current tester setup and walkthrough, and `docs/WHATSAPP_SETUP.md` for the separate Meta integration.
- 
+- Automated application, Edge Function, migration/pgTAP, collaboration simulation and browser-smoke suites have passed; see `docs/FINAL_RELEASE_AUDIT_2026-12-15.md`.
+- The latest direct HTTP smoke check confirmed the SPA shell returns HTTP 200 for the homepage, Explore, Teams, Login, Signup and Forgot Password. This does not replace a real interactive browser session.
+- A real two-student browser walkthrough is still required.
+- Recipient-side signup confirmation and password-reset delivery must be checked in real inboxes; a sender-side Sent copy alone does not prove delivery.
+- Google Search Console's Security Issues report must be checked by the verified property owner.
+- WhatsApp is not live. Do not promise WhatsApp notifications.
+- Supabase advisor warnings remain, including leaked-password protection (not available on the current Free plan), 18 authenticated-callable SECURITY DEFINER RPC warnings and 6 multiple-permissive-policy warnings. Review each intentionally; do not disable working application RPCs or weaken RLS just to clear warnings.
+
+Before broad public launch, establish and verify a dedicated production backend or formally approve the shared backend, including Auth redirect URLs, SMTP, backups and data ownership. Do not run destructive QA against real user data.
+
+See `docs/FINAL_RELEASE_AUDIT_2026-12-15.md` for current verified results and remaining acceptance checks, `docs/EXTERNAL_USER_TESTING_2026-12-13.md` for the human tester walkthrough, and `docs/WHATSAPP_SETUP.md` for the separate Meta integration.
+
 ## Project documentation
 
 - `docs/PRODUCT_SPEC.md` — product requirements.
@@ -77,6 +89,6 @@ See `docs/EXTERNAL_USER_TESTING_2026-12-13.md` for the current tester setup and 
 - `docs/BUILD_PLAN.md` — phased implementation plan.
 - `supabase/PHASE5B_DEPLOYMENT.md` — ingestion, source policy and safe deployment requirements.
 - `CONTEXT.md` — current decisions and validation state.
-- `docs/DEVELOPMENT_STATUS_2026-12-02.md` — current technical status and verified staging evidence (updated 5 December 2026).
-- `docs/LAUNCH_PLAN_2026-12-08.md` — strict MVP scope and daily release checklist for Tuesday, 8 December 2026.
+- `docs/DEVELOPMENT_STATUS_2026-12-02.md` — historical implementation status and evidence.
+- `docs/LAUNCH_PLAN_2026-12-08.md` — original release checklist.
 - `.vscode/tasks.json` — VS Code tasks for running tests, lint, audit, build and the dev server.
