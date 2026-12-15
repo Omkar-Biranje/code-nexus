@@ -133,6 +133,26 @@ describe('profile-aware hackathon comparison', () => {
     expect(isRecommendedCandidate(screenshotFixture)).toBe(true)
   })
 
+  it('marks direct profile evidence below 35% coverage as insufficient', () => {
+    const lowCoverage = calculateHackathonCompatibility(
+      event({
+        skills: [],
+        technologies: [],
+        themes: ['Health'],
+        eligible_branches: [],
+        eligible_years: [],
+        mode: 'unknown',
+      }),
+      { branch: null, semester: null, country: null, interests: ['AI'], skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(lowCoverage.score).toBe(0)
+    expect(lowCoverage.confidence).toBe(25)
+    expect(getCompatibilityRecommendation(lowCoverage)).toBe('insufficient')
+    expect(isRecommendedCandidate(lowCoverage)).toBe(false)
+  })
+
   it('does not present format-only or low-coverage results as recommendations', () => {
     const formatOnly = calculateHackathonCompatibility(
       event({ skills: [], technologies: [], themes: [], eligible_branches: [], eligible_years: [], mode: 'online' }),
