@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { RequestTimeoutError, withRequestTimeout } from '../requestTimeout'
+import { describe, expect, it } from 'vitest'
+import { withRequestTimeout } from '../requestTimeout'
 
 describe('withRequestTimeout', () => {
   it('returns a result when the operation finishes before the deadline', async () => {
