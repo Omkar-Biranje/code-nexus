@@ -19,6 +19,8 @@ describe('team join request status', () => {
   it('uses a safe fallback for an unknown status', () => {
     expect(getTeamJoinRequestStatusLabel('unexpected')).toBe('Unknown')
     expect(getTeamJoinRequestStatusClassName('unexpected')).toContain('bg-slate-100')
+    expect(getTeamJoinRequestStatusLabel('toString')).toBe('Unknown')
+    expect(getTeamJoinRequestStatusClassName('toString')).toContain('bg-slate-100')
   })
 
   it('allows withdrawal only while a request is pending', () => {
