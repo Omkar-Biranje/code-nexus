@@ -194,7 +194,7 @@ function AdminDashboardPage() {
   }
 
   if (access === 'unavailable') {
-    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><h1 className="text-2xl font-semibold text-[#172033]">Admin dashboard unavailable</h1><p className="mt-2 text-sm text-[#65738B]">Supabase is not configured for this deployment.</p></section>
+    return <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><h1 className="text-2xl font-semibold text-[#172033]">Admin dashboard unavailable</h1><p className="mt-2 text-sm text-[#65738B]">This workspace is temporarily unavailable. Please try again later.</p></section>
   }
 
   if (access === 'signed_out') {
