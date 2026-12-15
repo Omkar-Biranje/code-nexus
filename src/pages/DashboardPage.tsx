@@ -105,7 +105,7 @@ function DashboardPage() {
         <p role="status" className="mt-8 rounded-2xl border border-[#E5EAF2] bg-white p-6 text-sm text-[#65738B]">Loading your saved hackathons…</p>
       ) : null}
       {state === 'not_configured' ? (
-        <p role="alert" className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Supabase is not configured for this environment.</p>
+        <p role="alert" className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Your dashboard is temporarily unavailable. Please try again later.</p>
       ) : null}
       {state === 'error' ? (
         <div role="alert" className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-6">
