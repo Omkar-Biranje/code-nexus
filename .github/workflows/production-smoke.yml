@@ -18,7 +18,7 @@ jobs:
   production-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Check out the exact tested main commit
         uses: actions/checkout@v4
@@ -35,3 +35,27 @@ jobs:
         env:
           CODE_NEXUS_PRODUCTION_URL: https://code-nexus-nu.vercel.app
           SUPABASE_URL: https://cdxrypnhpbklqxzjncso.supabase.co
+
+      - name: Set up Python for live browser validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install pinned Playwright and Chromium
+        run: |
+          python -m pip install --disable-pip-version-check playwright==1.66.0
+          python -m playwright install --with-deps chromium
+
+      - name: Verify two fresh production Explore browser sessions
+        run: python scripts/production-explore-browser-smoke.py
+        env:
+          CODE_NEXUS_PRODUCTION_URL: https://code-nexus-nu.vercel.app
+
+      - name: Upload production browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-nexus-production-explore-browser
+          path: artifacts/production-explore-browser/
+          if-no-files-found: ignore
+          retention-days: 7
