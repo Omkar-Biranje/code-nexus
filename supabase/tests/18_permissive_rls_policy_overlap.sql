@@ -8,7 +8,7 @@ select is(
     from (
       select p.tablename, p.cmd, role_name
       from pg_policies p
-      cross join lateral unnest(p.roles) as role_name
+      cross join lateral unnest(p.roles) as role_rows(role_name)
       where p.schemaname = 'public'
         and p.permissive = 'PERMISSIVE'
         and p.tablename in ('hackathons', 'organizer_members', 'student_skills', 'team_required_skills')
