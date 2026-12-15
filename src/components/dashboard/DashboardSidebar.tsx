@@ -36,7 +36,7 @@ function DashboardSidebarLinks({
 }) {
   return (
     <nav
-      id="dashboard-workspace-links"
+      id={navId}
       aria-label="Workspace"
       className="space-y-1"
     >
