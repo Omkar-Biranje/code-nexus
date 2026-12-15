@@ -184,7 +184,6 @@ def main() -> None:
         expect(desktop.locator("#signup-password")).to_have_attribute("minlength", "12")
         desktop.locator("#signup-password").fill("TooShort123")
         desktop.locator("#signup-confirm").fill("TooShort123")
-        expect(desktop.locator("#signup-password")).not_to_be_enabled() if False else None
         password_validity = desktop.locator("#signup-password").evaluate("(element) => element.checkValidity()")
         assert password_validity is False, "An 11-character password must fail the browser's 12-character minimum."
         desktop.get_by_role("checkbox").check()
