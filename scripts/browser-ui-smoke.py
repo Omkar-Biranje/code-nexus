@@ -72,8 +72,11 @@ def main() -> None:
         desktop.locator("#signup-email").fill("browser-test@example.invalid")
         desktop.locator("#signup-password").fill("CodeNexus123")
         desktop.locator("#signup-confirm").fill("Different123")
+        signup_requests: list[str] = []
+        desktop.on("request", lambda request: signup_requests.append(request.url) if "/auth/v1/signup" in request.url else None)
         desktop.get_by_role("button", name="Create account").click()
         expect(desktop.get_by_role("alert")).to_contain_text("Your passwords do not match.")
+        assert not signup_requests, f"Password mismatch reached Supabase signup: {signup_requests}"
         desktop.screenshot(path=str(ARTIFACTS / "signup-validation.png"), full_page=True)
         print("PASS: signup form validation")
 
@@ -84,6 +87,17 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Reset your password")).to_be_visible()
         expect(desktop.locator("#login-email")).to_be_visible()
         print("PASS: forgot-password form transition")
+
+        # Password visibility and the post-confirmation notice must remain usable.
+        desktop.goto(BASE_URL + "/login", wait_until="networkidle", timeout=60000)
+        desktop.locator("#login-password").fill("browser-only-password")
+        desktop.get_by_role("button", name="Show password").click()
+        expect(desktop.locator("#login-password")).to_have_attribute("type", "text")
+        desktop.get_by_role("button", name="Hide password").click()
+        expect(desktop.locator("#login-password")).to_have_attribute("type", "password")
+        desktop.goto(BASE_URL + "/login?confirmed=1", wait_until="networkidle", timeout=60000)
+        expect(desktop.get_by_role("status")).to_contain_text("Your email is confirmed")
+        print("PASS: password visibility and email-confirmation notice")
 
         # The recovery URL should select the password-update view after a valid email link returns.
         desktop.goto(BASE_URL + "/login?recovery=1", wait_until="networkidle", timeout=60000)
