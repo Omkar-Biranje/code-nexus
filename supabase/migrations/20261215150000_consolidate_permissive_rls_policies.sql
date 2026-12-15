@@ -7,7 +7,7 @@ drop policy if exists hackathons_admin_insert on public.hackathons;
 drop policy if exists hackathons_organizer_create_hosted_draft on public.hackathons;
 drop policy if exists hackathons_organizer_create_verified_published on public.hackathons;
 
-create policy hackathons_authenticated_insert
+create policy hackathons_organizer_create_verified_published
 on public.hackathons for insert to authenticated
 with check (
   (select public.is_admin())
@@ -111,7 +111,7 @@ drop policy if exists hackathons_admin_update on public.hackathons;
 drop policy if exists hackathons_organizer_update_hosted_draft on public.hackathons;
 drop policy if exists hackathons_organizer_update_verified_published on public.hackathons;
 
-create policy hackathons_authenticated_update
+create policy hackathons_organizer_update_verified_published
 on public.hackathons for update to authenticated
 using (
   (select public.is_admin())
