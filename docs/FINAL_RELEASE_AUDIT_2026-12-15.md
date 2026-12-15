@@ -6,8 +6,8 @@
 - Default branch: `main`
 - Canonical production URL: https://code-nexus-nu.vercel.app
 - Legacy URL: https://code-nexus-hackmind1.vercel.app (permanent HTTP 308 redirect to the canonical URL)
-- Vercel deployment: `dpl_ERoVXa6DEpTcvGYXY7UtwMVGb229` — `READY`, target `production`
-- Deployed main commit: `d875c3a1422eafa89d7225e9f481dcb8f1642eca`
+- Application release commit (UX/accessibility/SEO fixes): `d875c3a1422eafa89d7225e9f481dcb8f1642eca`
+- Vercel target: `production`; the latest successful `main` build is promoted automatically. The final documentation/CI update does not change the application bundle.
 - Supabase project ref: `cdxrypnhpbklqxzjncso`, region `ap-south-1`, status `ACTIVE_HEALTHY`, display name `code-nexus-staging`.
 
 The registered Vercel production hostname is `code-nexus-nu.vercel.app`. The previous `code-nexus-hackmind1.vercel.app` address was a deployment alias and received Vercel's crawler-safety `X-Robots-Tag: noindex`; it now redirects to the registered production hostname. The canonical host returns HTTP 200 without that header, and the canonical URL is set on route changes.
