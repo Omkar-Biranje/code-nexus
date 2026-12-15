@@ -1179,3 +1179,48 @@ main aside { box-shadow:0 10px 28px rgba(21,34,56,.045); backdrop-filter:none; }
     transition: none !important;
   }
 }
+
+
+/* Comparison evidence and recommendation certainty states. */
+.cnx-compare-unknown-help {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: #8995a9;
+  cursor: help;
+}
+.cnx-compare-low-evidence {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #f0dfc0;
+  border-radius: 999px;
+  background: #fff8eb;
+  padding: .12rem .45rem;
+  color: #95631f;
+  font-size: .62rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.cnx-compare-card.is-provisional {
+  border-color: #ead9b9;
+  background: linear-gradient(155deg, #fff, #fffdf8 72%, #fffaf0);
+}
+.cnx-compare-card.is-provisional::before {
+  background: linear-gradient(90deg, #d5a04b, #e6c47d, #aeb8d4);
+}
+.cnx-recommendation.is-provisional {
+  border-color: #ead8b5;
+  background: linear-gradient(115deg, #fff8ec 0%, #fffdf8 62%, #f7fbff 100%);
+  box-shadow: 0 16px 38px rgba(147, 105, 39, .075);
+}
+.cnx-recommendation.is-provisional .cnx-recommendation-icon {
+  border-color: #f0dfbf;
+  background: #fff;
+  color: #a46c1e;
+}
+.cnx-recommendation.is-provisional .cnx-recommendation-score {
+  border-color: #f1e3c7;
+  border-right-color: #d7a24c;
+  border-top-color: #e6bd76;
+  color: #8d5c16;
+}
