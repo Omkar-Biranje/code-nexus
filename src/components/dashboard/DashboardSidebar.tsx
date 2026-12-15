@@ -34,7 +34,7 @@ function DashboardSidebarLinks({
 }) {
   return (
     <nav
-      id={collapsed ? 'dashboard-workspace-links-collapsed' : 'dashboard-workspace-links'}
+      id="dashboard-workspace-links"
       aria-label="Workspace"
       className="space-y-1"
     >
