@@ -53,11 +53,12 @@ The browser must contain only the public anon key. Service-role credentials, sou
 
 Last audited: 15 December 2026.
 
-- Public website: https://code-nexus-hackmind1.vercel.app
+- Public website: https://code-nexus-nu.vercel.app
+- Legacy URL https://code-nexus-hackmind1.vercel.app permanently redirects to the canonical production hostname.
 - Repository: https://github.com/Omkar-Biranje/code-nexus
 - Default branch: `main`
-- Deployed commit: `3e740df40fd23dcc96c15197bf9fb8a4fe82174e`
-- Vercel deployment: `dpl_A8wjSUm3DT4TwuuVMTP83JoZmT2d`, state `READY`, target `production`.
+- Application release commit (UX/accessibility/SEO fixes): `d875c3a1422eafa89d7225e9f481dcb8f1642eca`.
+- Vercel target: `production`; the latest `main` build is automatically promoted after successful CI.
 - The deployed Vercel alias is currently associated with Supabase project `cdxrypnhpbklqxzjncso`, whose dashboard display name is `code-nexus-staging`. Treat this as a shared live/testing backend until the owner deliberately provisions and verifies separate production resources; do not assume environment isolation.
 
 The connected Supabase project is healthy in the ap-south-1 region. The latest read-only audit found 29 public tables with RLS enabled on all 29; 595 hackathon rows total, including 178 published+verified external events and 21 published events still pending verification. Brabble.ai and Hackalendar are enabled. The latest 24-hour ingestion audit recorded 46 successful and 4 failed Brabble runs, and 50 successful Hackalendar runs; the latest run for each source succeeded. These are run counts, not a guarantee that all source records are complete or verified.
@@ -68,6 +69,8 @@ The team task-progress feature is deployed. Teams → My teams displays each act
 
 ## Release acceptance boundaries
 
+Latest application release commit: `d875c3a1422eafa89d7225e9f481dcb8f1642eca` (subsequent release-documentation and smoke-test updates do not change application code). Mobile Lighthouse: Performance 95, Accessibility 100, Best Practices 100, SEO 100 on the canonical production hostname.
+
 The current deployment is a **deployed user-testing candidate**, not a claim that every live workflow is fully production-accepted.
 
 - Automated application, Edge Function, migration/pgTAP, collaboration simulation and browser-smoke suites have passed; see `docs/FINAL_RELEASE_AUDIT_2026-12-15.md`.
@@ -76,7 +79,7 @@ The current deployment is a **deployed user-testing candidate**, not a claim tha
 - Recipient-side signup confirmation and password-reset delivery must be checked in real inboxes; a sender-side Sent copy alone does not prove delivery.
 - Google Search Console's Security Issues report must be checked by the verified property owner.
 - WhatsApp is not live. Do not promise WhatsApp notifications.
-- Supabase advisor warnings remain, including leaked-password protection (not available on the current Free plan), 18 authenticated-callable SECURITY DEFINER RPC warnings and 6 multiple-permissive-policy warnings. Review each intentionally; do not disable working application RPCs or weaken RLS just to clear warnings.
+- Supabase advisor reports zero critical findings. The earlier SECURITY DEFINER and multiple-permissive-policy warnings were resolved by private-schema implementations and policy consolidation. Leaked-password protection remains unavailable on the current Free plan; informational index/internal-table findings remain. Do not disable working application RPCs or weaken RLS to clear warnings.
 
 Before broad public launch, establish and verify a dedicated production backend or formally approve the shared backend, including Auth redirect URLs, SMTP, backups and data ownership. Do not run destructive QA against real user data.
 

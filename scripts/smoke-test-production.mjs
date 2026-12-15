@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-const productionUrl = (process.env.CODE_NEXUS_PRODUCTION_URL || 'https://code-nexus-hackmind1.vercel.app').replace(/\/$/, '')
+const productionUrl = (process.env.CODE_NEXUS_PRODUCTION_URL || 'https://code-nexus-nu.vercel.app').replace(/\/$/, '')
 const supabaseUrl = (process.env.SUPABASE_URL || 'https://cdxrypnhpbklqxzjncso.supabase.co').replace(/\/$/, '')
 
 const routes = [
