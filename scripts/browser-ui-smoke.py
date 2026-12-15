@@ -102,6 +102,12 @@ def main() -> None:
 
         response = desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
+        custom_cursor_active = desktop.evaluate(
+            "() => document.documentElement.classList.contains('cnx-custom-cursor')"
+        )
+        assert not custom_cursor_active, "A custom cursor must not override the native pointer on the homepage."
+        expect(desktop.locator(".cnx-cursor-ring")).to_have_count(0)
+        print("PASS: homepage uses the native cursor (custom cursor component is not mounted)")
         expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
@@ -112,6 +118,12 @@ def main() -> None:
         expect(footer.get_by_role("link", name="Terms of Use")).to_be_visible()
         expect(footer.get_by_role("link", name="Privacy Notice")).to_be_visible()
         expect(footer.get_by_role("link", name="Report a technical issue")).to_be_visible()
+        sitemap_response = desktop.request.get(BASE_URL + "/sitemap.xml")
+        assert sitemap_response.status == 200, "Sitemap did not return HTTP 200"
+        assert "/project-guides</loc>" in sitemap_response.text(), "Sitemap is missing the current project-guides route"
+        robots_response = desktop.request.get(BASE_URL + "/robots.txt")
+        assert robots_response.status == 200, "robots.txt did not return HTTP 200"
+        assert "/sitemap.xml" in robots_response.text(), "robots.txt is missing the sitemap declaration"
         for legal_path in ["/terms", "/privacy", "/project-guides"]:
             legal_response = desktop.request.get(BASE_URL + legal_path)
             assert legal_response.status == 200, f"{legal_path} did not return HTTP 200"
@@ -137,6 +149,12 @@ def main() -> None:
         expect(desktop.get_by_text("A separate team-wide chat is not available yet")).to_be_visible()
         expect(desktop.get_by_role("link", name="Find a team")).to_be_visible()
         print("PASS: team collaboration guide and honest communication scope")
+
+        # The legacy guides route remains a redirect to the current learning path.
+        desktop.goto(BASE_URL + "/guides", wait_until="networkidle", timeout=60000)
+        expect(desktop).to_have_url(re.compile(r"/project-guides$"))
+        expect(desktop.get_by_role("heading", name="Project ideas and learning paths")).to_be_visible()
+        print("PASS: legacy /guides redirect and sitemap target")
 
 
         # Exercise a real client-side route transition and the interactive Explore search.
