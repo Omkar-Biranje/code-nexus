@@ -17,13 +17,13 @@ const statusClasses: Record<TeamJoinRequestStatus, string> = {
 }
 
 export function getTeamJoinRequestStatusLabel(status: string): string {
-  return status in statusLabels
+  return Object.prototype.hasOwnProperty.call(statusLabels, status)
     ? statusLabels[status as TeamJoinRequestStatus]
     : 'Unknown'
 }
 
 export function getTeamJoinRequestStatusClassName(status: string): string {
-  return status in statusClasses
+  return Object.prototype.hasOwnProperty.call(statusClasses, status)
     ? statusClasses[status as TeamJoinRequestStatus]
     : 'bg-slate-100 text-slate-600'
 }
