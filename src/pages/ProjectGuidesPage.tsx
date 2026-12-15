@@ -105,7 +105,7 @@ const resources = [
     topics: 'Git · Issues · Pull requests',
   },
   {
-    name: 'Supabase — Getting Started',
+    name: 'Backend — Getting Started',
     description: 'Framework quickstarts and guides for building with Postgres, Auth and APIs.',
     href: 'https://supabase.com/docs/guides/getting-started',
     topics: 'Postgres · Auth · Backend',
