@@ -166,3 +166,17 @@ The browser smoke explicitly reports that it **does not send confirmation/reset 
 - PR #36 remains open and unmerged.
 
 **Updated conclusion:** automated CI for the current application code is green. The remaining HOLD is now centred on the exact latest preview/deployment, real authenticated journeys, actual inbox delivery and the operator/privacy/accessibility gates—not on the current unit, browser-simulation, database or proxy CI jobs.
+
+
+## 10. Follow-up correction — common branch-name aliases
+
+After the successful run in Section 9, the Compare engine also received a focused branch-label correction:
+- Common structured aliases now canonicalise for matching, including CSE / Computer Science, ECE / Electronics and Communication, EEE / Electrical and Electronics, ISE / Information Science, IT / Information Technology, AIML and AIDS.
+- The mapping is curated and exact; the existing mixed-branch substring fallback is retained for combined rules.
+- A regression test proves a CSE profile matches a Computer Science rule but remains ineligible for an Electronics and Communication-only rule.
+
+**Latest application-code commit:** `476d5c59af4083d2a340f261d05eb5cad33ef38d`.
+
+**Follow-up CI:** [49616257315 — source integration CI](https://github.com/Omkar-Biranje/code-nexus/actions/runs/49616257315) and [49616257322 — build](https://github.com/Omkar-Biranje/code-nexus/actions/runs/49616257322). The application job passed with **141/141 tests across 15 files**, 7/7 discovery tests, zero dependency vulnerabilities, lint and TypeScript/Vite build. Browser UI and pinned egress-proxy jobs also passed. At the time of this addendum, the second run's Edge/database job was still executing its isolated local Supabase stack. The immediately preceding complete run (49615314774) had already passed 51 Edge Function tests, 351 pgTAP checks across 19 SQL files, and the 25-user collaboration/isolation simulation; the alias change does not modify database or Edge Function code.
+
+The later report-only commit does not alter application code. A fresh Vercel preview for application commit `476d5c59af4083d2a340f261d05eb5cad33ef38d` is still blocked by the Vercel build-rate-limit response. Production remains on main commit `018da81cd286bdcc45bbdd342b0044c9b516a7a5`.
