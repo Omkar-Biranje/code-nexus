@@ -16,7 +16,7 @@ function NotificationsPage(){
   const [busyId,setBusyId]=useState('')
 
   const load=useCallback(async()=>{
-    if(!supabase){setError('Supabase is not configured.');setLoading(false);return}
+    if(!supabase){setError('Notifications are temporarily unavailable. Please try again later.');setLoading(false);return}
     const {data:auth,error:authError}=await supabase.auth.getUser()
     if(authError||!auth.user){setError(authError?.message??'Sign in to view notifications.');setLoading(false);return}
     setUserId(auth.user.id)
