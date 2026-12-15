@@ -234,7 +234,7 @@ def main() -> None:
             ("/skill-gaps", "Skill Gap Analysis"),
         ]:
             desktop.goto(BASE_URL + route, wait_until="networkidle", timeout=60000)
-            expect(desktop).to_have_url(re.compile(r"/login\\?next="))
+            expect(desktop).to_have_url(re.compile(r"/login\?next="))
             expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
             expect(desktop.get_by_role("status")).to_contain_text(
                 f"Sign in to continue to {destination}."
