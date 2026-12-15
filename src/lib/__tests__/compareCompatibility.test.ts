@@ -89,6 +89,25 @@ describe('profile-aware hackathon comparison', () => {
     expect(confident.score).toBeGreaterThan(beginner.score ?? -1)
   })
 
+  it('does not let missing skill data inflate the overall compatibility estimate', () => {
+    const fullProfile = calculateHackathonCompatibility(
+      event(),
+      profile,
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+    const profileWithoutSkills = calculateHackathonCompatibility(
+      event(),
+      { ...profile, skills: [] },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(fullProfile.score).toBe(57)
+    expect(profileWithoutSkills.score).toBe(43)
+    expect(profileWithoutSkills.score).toBeLessThan(fullProfile.score ?? 0)
+    expect(profileWithoutSkills.confidence).toBe(55)
+    expect(profileWithoutSkills.signals.find(signal => signal.key === 'skills')?.score).toBeNull()
+  })
+
   it('does not include unknown signals in the weighted score', () => {
     const result = calculateHackathonCompatibility(
       event({ mode: 'unknown', themes: [], eligible_branches: [], eligible_years: [] }),
