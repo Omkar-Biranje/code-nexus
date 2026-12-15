@@ -262,7 +262,7 @@ function ComparePage() {
 
     void load()
     return () => { active = false }
-  }, [reloadKey])  }, [reloadKey])
+  }, [reloadKey])
 
   const comparisons = useMemo<Comparison[]>(() => records.map(record => ({
     record,
