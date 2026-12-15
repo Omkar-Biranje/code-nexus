@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { Network } from 'lucide-react'
+import SupportLink from '../ui/SupportLink'
 
 const footerLinks = [
   { label: 'Explore Hackathons', to: '/explore' },
@@ -33,6 +34,7 @@ function SiteFooter() {
             <p className="mt-2 text-sm leading-6 text-[#65738B]">
               A platform for students to discover hackathons, understand opportunities, find compatible teammates, and manage their journey from idea to submission.
             </p>
+            <SupportLink className="mt-4" />
           </div>
 
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4 md:justify-items-end">
