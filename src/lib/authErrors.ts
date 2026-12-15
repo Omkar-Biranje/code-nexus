@@ -38,7 +38,11 @@ export function authActionErrorMessage(error: unknown): string {
     return 'Your email address is not confirmed yet. Open the confirmation link sent to your inbox, or request a new link below.'
   }
 
-  if (normalized.includes('email_address_not_authorized')) {
+  if (
+    normalized.includes('email_address_not_authorized') ||
+    normalized.includes('email address not authorized') ||
+    normalized.includes('email_not_authorized')
+  ) {
     return 'Supabase blocked this email address because the project’s built-in sender only delivers to organization team addresses. The project owner must configure custom SMTP in Supabase → Authentication → SMTP Settings before external students can receive confirmation or reset emails. No email was delivered.'
   }
 
