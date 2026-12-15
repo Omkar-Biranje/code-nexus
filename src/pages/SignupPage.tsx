@@ -74,8 +74,9 @@ function SignupPage() {
           <p className="mt-7 text-sm font-semibold text-[#4263EB]">One last step</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033]">Check your inbox</h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-[#65738B]">
-            Supabase accepted a confirmation request for <strong className="font-semibold text-[#172033]">{email}</strong>.
-            Check your inbox and spam folder, then return here to sign in.
+            Supabase accepted the sign-up request for <strong className="font-semibold text-[#172033]">{email}</strong>.
+            If this address is eligible for a new account, a confirmation email should arrive. Check your inbox and spam folder.
+            If it does not arrive, continue to sign in and use the resend option, or ask the project owner to verify custom SMTP.
           </p>
           <Link to="/login" className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-[#4263EB] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#3556d8]">
             Continue to sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
