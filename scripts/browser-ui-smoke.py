@@ -23,6 +23,82 @@ BASE_URL = os.environ.get("CODE_NEXUS_BASE_URL", "http://127.0.0.1:4173").rstrip
 ARTIFACTS = Path("artifacts/browser-ui-smoke")
 
 
+def make_compare_fixtures() -> list[dict[str, object]]:
+    options = [
+        ("11111111-1111-4111-8111-111111111111", "CNX QA Hackathon 1", ["React", "Python"], ["AI"]),
+        ("22222222-2222-4222-8222-222222222222", "CNX QA Hackathon 2", ["Java"], ["Robotics"]),
+        ("33333333-3333-4333-8333-333333333333", "CNX QA Hackathon 3", ["React"], ["Web Development"]),
+        ("44444444-4444-4444-8444-444444444444", "CNX QA Hackathon 4", ["Python"], ["AI"]),
+        ("55555555-5555-4555-8555-555555555555", "CNX QA Hackathon 5", ["Java"], ["AI"]),
+    ]
+    records: list[dict[str, object]] = []
+    for event_id, title, skills, themes in options:
+        slug = title.lower().replace(" ", "-")
+        url = f"https://example.org/{slug}"
+        records.append({
+            "id": event_id,
+            "title": title,
+            "slug": slug,
+            "description": "Synthetic browser-only fixture used to verify Compare interactions.",
+            "description_source": "Code Nexus browser smoke fixture",
+            "organizer_name": "Code Nexus QA",
+            "official_url": url,
+            "organizer_website_url": "https://example.org/",
+            "official_event_url": url,
+            "discovery_source_url": url,
+            "registration_url": url + "/register",
+            "registration_host_type": "third_party_listing",
+            "registration_host_name": "example.org (synthetic)",
+            "registration_url_verified_at": "2026-12-15T00:00:00Z",
+            "event_origin": "external",
+            "is_cancelled": False,
+            "source_name": "Synthetic browser fixture",
+            "source_url": url,
+            "source_record_id": event_id,
+            "mode": "online",
+            "location": "Remote",
+            "country": "India",
+            "themes": themes,
+            "skills": skills,
+            "technologies": skills,
+            "difficulty": "Beginner",
+            "eligibility": "Open to first-year Computer Science students",
+            "eligible_branches": ["Computer Science"],
+            "eligible_years": ["1st year"],
+            "team_size_min": 1,
+            "team_size_max": 4,
+            "prize_description": "Synthetic QA prize",
+            "prize_amount": 1000,
+            "currency": "INR",
+            "entry_fee": 0,
+            "registration_start_at": "2026-12-01T00:00:00Z",
+            "registration_deadline": "2027-01-20T23:59:59Z",
+            "event_start_at": "2027-02-10T09:00:00Z",
+            "event_end_at": "2027-02-11T18:00:00Z",
+            "submission_deadline": "2027-02-11T17:00:00Z",
+            "verification_status": "verified",
+            "publication_status": "published",
+            "confidence_score": 0.99,
+            "first_discovered_at": "2026-12-15T00:00:00Z",
+            "last_checked_at": "2026-12-15T00:00:00Z",
+            "last_updated_at": "2026-12-15T00:00:00Z",
+            "created_at": "2026-12-15T00:00:00Z",
+        })
+    return records
+
+
+SMOKE_USER = {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "aud": "authenticated",
+    "role": "authenticated",
+    "email": "compare-smoke@example.invalid",
+    "email_confirmed_at": "2026-12-15T00:00:00Z",
+    "app_metadata": {"provider": "email", "providers": ["email"]},
+    "user_metadata": {},
+    "created_at": "2026-12-01T00:00:00Z",
+}
+
+
 class MockSupabaseHandler(BaseHTTPRequestHandler):
     """Deterministic PostgREST/Auth stub for public and authenticated UI flows."""
 
