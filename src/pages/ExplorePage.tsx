@@ -11,6 +11,7 @@ import Button from '../components/ui/Button'
 import type { HackathonFilters, HackathonRecord } from '../types/hackathon'
 import { fetchPublishedHackathons, getDefaultHackathonFilters } from '../lib/hackathons'
 import { getSupabaseClient } from '../lib/supabase'
+import { RequestTimeoutError, withRequestTimeout } from '../lib/requestTimeout'
 
 type LoadState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
@@ -52,6 +53,18 @@ function ExplorePage() {
   const appliedFiltersRef = useRef(appliedFilters)
   const requestSequenceRef = useRef(0)
   const recordsRef = useRef(records)
+  const loadStateRef = useRef<LoadState>('loading')
+  const activeRequestRef = useRef<AbortController | null>(null)
+
+  const updateLoadState = useCallback((nextState: LoadState) => {
+    loadStateRef.current = nextState
+    setState(nextState)
+  }, [])
+
+  const updateRecords = useCallback((nextRecords: HackathonRecord[]) => {
+    recordsRef.current = nextRecords
+    setRecords(nextRecords)
+  }, [])
 
   useEffect(() => { recordsRef.current = records }, [records])
 
@@ -124,65 +137,91 @@ function ExplorePage() {
   }
 
   const load = useCallback(async (filters: HackathonFilters, quiet = false) => {
+    // Realtime/polling must never replace or supersede the first visible request.
+    // Also avoid spawning overlapping quiet refreshes during a busy source update.
+    if (quiet && (loadStateRef.current === 'loading' || activeRequestRef.current)) return
+
+    activeRequestRef.current?.abort()
+    const controller = new AbortController()
+    activeRequestRef.current = controller
     const requestId = ++requestSequenceRef.current
+
     if (!quiet) {
-      setState('loading')
+      updateLoadState('loading')
       setError(undefined)
+      setRefreshNotice('')
     }
-    let timeoutId: number | undefined
+
     try {
-      const result = await Promise.race([
-        fetchPublishedHackathons(filters),
-        new Promise<never>((_, reject) => {
-          timeoutId = window.setTimeout(() => reject(new Error('timeout')), 10_000)
-        }),
-      ])
+      const result = await withRequestTimeout(
+        signal => fetchPublishedHackathons(filters, { signal }),
+        8_000,
+        'The event database did not respond within 8 seconds. Please try again.',
+        { signal: controller.signal },
+      )
+
       if (requestId !== requestSequenceRef.current) return
       setLastRefreshedAt(new Date())
+
       if (result.status === 'not_configured') {
-        setRecords([])
+        updateRecords([])
         setTotal(0)
-        setState('not_configured')
+        updateLoadState('not_configured')
         return
       }
+
       if (result.status === 'error') {
         if (quiet && recordsRef.current.length > 0) {
           setRefreshNotice('Could not refresh listings. Your current results are still shown; try Refresh listings again.')
           return
         }
-        setRecords([])
+        updateRecords([])
         setTotal(0)
         setError('We could not load hackathons right now. Check your connection and try again.')
-        setState('error')
+        updateLoadState('error')
         return
       }
+
       if (result.status === 'empty') {
-        setRecords(result.data?.records ?? [])
+        updateRecords(result.data?.records ?? [])
         setTotal(result.data?.total ?? 0)
-        setState('empty')
+        updateLoadState('empty')
         return
       }
+
       if (result.status === 'ready' && result.data) {
-        setRecords(result.data.records)
+        updateRecords(result.data.records)
         setTotal(result.data.total)
-        setState(result.data.records.length === 0 ? 'empty' : 'ready')
+        updateLoadState(result.data.records.length === 0 ? 'empty' : 'ready')
         return
       }
-      setRecords([])
+
+      updateRecords([])
       setTotal(0)
-      setState('empty')
-    } catch {
+      updateLoadState('empty')
+    } catch (caught) {
       if (requestId !== requestSequenceRef.current) return
+
+      const timedOut = caught instanceof RequestTimeoutError
+      const message = timedOut
+        ? caught.message
+        : 'We could not load hackathons right now. Check your connection and try again.'
+
       if (quiet && recordsRef.current.length > 0) {
-        setRefreshNotice('The latest refresh took too long. Your current results are still shown.')
+        setRefreshNotice(timedOut
+          ? 'The latest refresh took too long. Your current results are still shown.'
+          : 'Could not refresh listings. Your current results are still shown.')
         return
       }
-      setError('This is taking longer than expected. Please try loading the hackathons again.')
-      setState('error')
+
+      updateRecords([])
+      setTotal(0)
+      setError(message)
+      updateLoadState('error')
     } finally {
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId)
+      if (activeRequestRef.current === controller) activeRequestRef.current = null
     }
-  }, [])
+  }, [updateLoadState, updateRecords])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -191,6 +230,12 @@ function ExplorePage() {
 
     return () => window.clearTimeout(timeoutId)
   }, [appliedFilters, load, reloadKey])
+
+  useEffect(() => () => {
+    requestSequenceRef.current += 1
+    activeRequestRef.current?.abort()
+    activeRequestRef.current = null
+  }, [])
 
   useEffect(() => () => {
     if (filterDebounceRef.current !== null) window.clearTimeout(filterDebounceRef.current)
@@ -226,6 +271,7 @@ function ExplorePage() {
       })
 
     // A 60-second database check remains active as a fallback if Realtime disconnects.
+    // The load function skips background reads while the first request is still pending.
     const pollingId = window.setInterval(() => {
       void load(appliedFiltersRef.current, true)
     }, 60_000)
