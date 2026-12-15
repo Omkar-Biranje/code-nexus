@@ -47,6 +47,13 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
         self._write_cors_headers()
         self.end_headers()
 
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self._write_cors_headers()
+        self.send_header("Content-Range", "*/0")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send_json(self, payload: object, content_range: str = "0-0/0") -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(200)
@@ -221,9 +228,9 @@ def main() -> None:
             refresh_token: "browser-smoke-refresh-token",
             user
           }));
-          localStorage.setItem("code-nexus:compare:v1", "[]");
         """)
         compare_browser.goto(BASE_URL + "/explore", wait_until="networkidle", timeout=60000)
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', '[]')")
         expect(compare_browser.locator(".cnx-event-card")).to_have_count(5)
         fixture_cards = compare_browser.locator(".cnx-event-card")
         for index in range(4):
@@ -283,10 +290,12 @@ def main() -> None:
         sidebar_style = sidebar.evaluate("(el) => ({backgroundImage:getComputedStyle(el).backgroundImage, borderRadius:getComputedStyle(el).borderRadius, boxShadow:getComputedStyle(el).boxShadow})")
         assert "linear-gradient" in sidebar_style["backgroundImage"] and sidebar_style["borderRadius"] != "0px" and sidebar_style["boxShadow"] != "none", f"Dashboard sidebar surface is not styled: {sidebar_style}"
         expect(sidebar.get_by_role("link", name="Teams")).to_be_visible()
-        collapse = sidebar.get_by_role("button", name="Collapse workspace sidebar")
-        collapse.click()
-        expect(collapse).to_have_attribute("aria-expanded", "false")
-        sidebar.get_by_role("button", name="Expand workspace sidebar").click()
+        sidebar_toggle = sidebar.locator('button[aria-controls="dashboard-workspace-links"]')
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
+        sidebar_toggle.click()
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "false")
+        sidebar_toggle.click()
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
         expect(sidebar.get_by_role("link", name="Teams")).to_be_visible()
         print("PASS: dashboard sidebar background, active navigation and collapse/expand controls")
 
