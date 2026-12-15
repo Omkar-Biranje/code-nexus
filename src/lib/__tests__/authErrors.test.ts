@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authActionErrorMessage } from '../authErrors'
+import { authActionErrorMessage, isEmailConfirmationRequired } from '../authErrors'
 
 describe('Supabase auth email error messages', () => {
   it('explains the external-recipient restriction by error code', () => {
@@ -19,6 +19,16 @@ describe('Supabase auth email error messages', () => {
 
   it('preserves unrelated provider errors for diagnosis', () => {
     expect(authActionErrorMessage(new Error('Invalid login credentials'))).toBe('Invalid login credentials')
+  })
+
+  it('recognizes Supabase email-not-confirmed responses by code and message', () => {
+    expect(isEmailConfirmationRequired({ code: 'email_not_confirmed' })).toBe(true)
+    expect(isEmailConfirmationRequired(new Error('Email not confirmed'))).toBe(true)
+    expect(isEmailConfirmationRequired(new Error('Invalid login credentials'))).toBe(false)
+  })
+
+  it('explains the confirmation step and resend option', () => {
+    expect(authActionErrorMessage({ code: 'email_not_confirmed' })).toContain('request a new link below')
   })
 
   it('provides a safe fallback for unknown errors', () => {

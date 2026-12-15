@@ -7,6 +7,9 @@ verify_jwt = false
 [functions.expire-events]
 verify_jwt = false
 
+[functions.enrich-events]
+verify_jwt = false
+
 
 [functions.whatsapp-webhook]
 verify_jwt = false

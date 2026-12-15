@@ -7,6 +7,21 @@ type AuthErrorDetails = {
  * Turns common Supabase email-delivery failures into instructions a tester can act on.
  * This does not bypass confirmation or claim that an email was delivered.
  */
+/** Detects the Supabase response used when an account still needs email confirmation. */
+export function isEmailConfirmationRequired(error: unknown): boolean {
+  const details = error && typeof error === 'object' ? error as AuthErrorDetails : {}
+  const code = typeof details.code === 'string' ? details.code.toLowerCase() : ''
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : typeof details.message === 'string'
+        ? details.message
+        : ''
+  const normalized = `${code} ${message}`.toLowerCase()
+  return normalized.includes('email_not_confirmed') || normalized.includes('email not confirmed')
+}
+
 export function authActionErrorMessage(error: unknown): string {
   const details = error && typeof error === 'object' ? error as AuthErrorDetails : {}
   const code = typeof details.code === 'string' ? details.code.toLowerCase() : ''
@@ -18,6 +33,10 @@ export function authActionErrorMessage(error: unknown): string {
         ? details.message
         : ''
   const normalized = `${code} ${message}`.toLowerCase()
+
+  if (normalized.includes('email_not_confirmed') || normalized.includes('email not confirmed')) {
+    return 'Your email address is not confirmed yet. Open the confirmation link sent to your inbox, or request a new link below.'
+  }
 
   if (normalized.includes('email_address_not_authorized')) {
     return 'Supabase blocked this email address because the project’s built-in sender only delivers to organization team addresses. The project owner must configure custom SMTP in Supabase → Authentication → SMTP Settings before external students can receive confirmation or reset emails. No email was delivered.'
