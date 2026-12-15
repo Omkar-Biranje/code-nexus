@@ -13,6 +13,11 @@ describe('Supabase auth email error messages', () => {
     expect(authActionErrorMessage(new Error('email_address_not_authorized'))).toContain('No email was delivered')
   })
 
+  it('recognizes the provider wording without the error-code underscores', () => {
+    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('configure custom SMTP')
+    expect(authActionErrorMessage(new Error('Email address not authorized'))).toContain('No email was delivered')
+  })
+
   it('explains the hosted email rate limit', () => {
     expect(authActionErrorMessage({ code: 'over_email_send_rate_limit' })).toContain('sending limit')
   })
