@@ -82,7 +82,7 @@ function LoginPage() {
       }
 
       if (mode === 'recovery') {
-        if (newPassword.length < 8) throw new Error('Choose a password with at least 8 characters.')
+        if (newPassword.length < 12) throw new Error('Choose a password with at least 12 characters.')
         const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
         if (updateError) throw updateError
         setNotice('Your password has been updated. You are signed in.')
@@ -251,11 +251,11 @@ function LoginPage() {
                   id="new-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={12}
                   required
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 12 characters"
                   className="w-full rounded-xl border border-[#DCE3EF] bg-white px-4 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10"
                 />
               </div>
