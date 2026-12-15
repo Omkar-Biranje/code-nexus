@@ -33,5 +33,5 @@ jobs:
       - name: Test production routes, assets, transport security and backend guards
         run: node scripts/smoke-test-production.mjs
         env:
-          CODE_NEXUS_PRODUCTION_URL: https://code-nexus-hackmind1.vercel.app
+          CODE_NEXUS_PRODUCTION_URL: https://code-nexus-nu.vercel.app
           SUPABASE_URL: https://cdxrypnhpbklqxzjncso.supabase.co
