@@ -3,7 +3,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Network, ShieldCheck } from
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getSupabaseClient } from '../lib/supabase'
 import { supabaseConfigMessage } from '../lib/env'
-import { authActionErrorMessage } from '../lib/authErrors'
+import { authActionErrorMessage, isEmailConfirmationRequired } from '../lib/authErrors'
 
 type FormMode = 'login' | 'forgot' | 'recovery'
 
@@ -27,6 +27,7 @@ function LoginPage() {
   const [notice, setNotice] = useState(
     searchParams.get('confirmed') === '1' ? 'Your email is confirmed. Sign in to continue.' : '',
   )
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false)
 
   useEffect(() => {
     const supabase = getSupabaseClient()
@@ -42,6 +43,7 @@ function LoginPage() {
     event.preventDefault()
     setError('')
     setNotice('')
+    setCanResendConfirmation(false)
 
     const supabase = getSupabaseClient()
     if (!supabase) {
@@ -80,6 +82,37 @@ function LoginPage() {
         return
       }
       navigate(safeNextPath(searchParams.get('next')), { replace: true })
+    } catch (caught) {
+      setError(authActionErrorMessage(caught))
+      setCanResendConfirmation(isEmailConfirmationRequired(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleResendConfirmation() {
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      setError(supabaseConfigMessage)
+      return
+    }
+    if (!email.trim()) {
+      setError('Enter your email address before requesting a confirmation link.')
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setBusy(true)
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: window.location.origin + '/login?confirmed=1' },
+      })
+      if (resendError) throw resendError
+      setNotice('Supabase accepted the confirmation resend request. Check your inbox and spam folder. If no message arrives, the project owner should verify custom SMTP and the allowed redirect URLs.')
+      setCanResendConfirmation(false)
     } catch (caught) {
       setError(authActionErrorMessage(caught))
     } finally {
@@ -133,6 +166,16 @@ function LoginPage() {
               {error}
             </div>
           ) : null}
+          {canResendConfirmation ? (
+            <button
+              type="button"
+              onClick={() => void handleResendConfirmation()}
+              disabled={busy || !email.trim()}
+              className="mt-3 w-full rounded-xl border border-[#DCE3EF] px-4 py-3 text-sm font-semibold text-[#4263EB] transition hover:bg-[#F5F7FF] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? 'Sending confirmation link…' : 'Resend confirmation email'}
+            </button>
+          ) : null}
 
           <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
             {mode !== 'recovery' ? (
@@ -146,7 +189,7 @@ function LoginPage() {
                     autoComplete="email"
                     required
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => { setEmail(event.target.value); setCanResendConfirmation(false) }}
                     placeholder="you@example.com"
                     className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-10 pr-4 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10"
                   />
