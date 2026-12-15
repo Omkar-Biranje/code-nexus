@@ -40,7 +40,7 @@ function FinalCtaSection() {
                 Explore hackathons
               </Link>
             </div>
-            <p className="mt-4 text-xs text-[#8995A9]">New to hackathons? Start as a beginner. Your profile can grow as you learn.</p>
+            <Link to="/project-guides" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB] hover:text-[#3556d8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB]">New to hackathons? Start with the beginner guide <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
           </div>
         </div>
       </div>
