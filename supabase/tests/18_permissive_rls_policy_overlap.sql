@@ -14,7 +14,7 @@ select is(
         and p.tablename in ('hackathons', 'organizer_members', 'student_skills', 'team_required_skills')
       group by p.tablename, p.cmd, role_name
       having count(*) > 1
-    ) as overlaps
+    ) as duplicate_policy_groups
   ),
   0::bigint,
   'target tables have at most one permissive policy per action and role'
