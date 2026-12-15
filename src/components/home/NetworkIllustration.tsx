@@ -21,7 +21,7 @@ function NetworkIllustration() {
         </div>
         <div className="cnx-visual-content">
           <div className="cnx-visual-heading">
-            <div><p className="cnx-visual-overline">YOUR NEXT BUILD</p><h3>One connected journey</h3><p>Everything your team needs, in context.</p></div>
+            <div><p className="cnx-visual-overline">YOUR NEXT BUILD</p><h2>One connected journey</h2><p>Everything your team needs, in context.</p></div>
             <span className="cnx-visual-heading-icon"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
           </div>
           <div className="cnx-visual-pipeline" aria-hidden="true">
