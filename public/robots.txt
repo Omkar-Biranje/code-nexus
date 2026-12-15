@@ -10,4 +10,4 @@ Disallow: /workspace/
 Disallow: /organizer
 Disallow: /my-registrations
 Disallow: /admin
-Sitemap: https://code-nexus-hackmind1.vercel.app/sitemap.xml
+Sitemap: https://code-nexus-nu.vercel.app/sitemap.xml
