@@ -208,17 +208,21 @@ def main() -> None:
         expect(desktop.get_by_role("button", name="Update password")).to_be_visible()
         print("PASS: password-recovery callback view")
 
-        # Protected routes must redirect a signed-out visitor to login.
-        desktop.goto(BASE_URL + "/dashboard", wait_until="networkidle", timeout=60000)
-        expect(desktop).to_have_url(re.compile(r"/login\?next="))
-        expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
-        print("PASS: authenticated-route guard redirect")
-
-        desktop.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
-        expect(desktop).to_have_url(re.compile(r"/login\?next="))
-        expect(desktop.get_by_role("status")).to_contain_text("your Team Finder")
-        print("PASS: Team Finder sign-in redirect explains destination")
-
+        # Protected routes preserve their destination and explain why sign-in is required.
+        for route, destination in [
+            ("/dashboard", "your Dashboard"),
+            ("/teams", "Team Finder"),
+            ("/tasks", "Tasks"),
+            ("/profile", "your Profile"),
+            ("/skill-gaps", "Skill Gap Analysis"),
+        ]:
+            desktop.goto(BASE_URL + route, wait_until="networkidle", timeout=60000)
+            expect(desktop).to_have_url(re.compile(r"/login\\?next="))
+            expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
+            expect(desktop.get_by_role("status")).to_contain_text(
+                f"Sign in to continue to {destination}."
+            )
+        print("PASS: five protected routes preserve intent and show route-specific sign-in copy")
 
         # Exercise the mobile navigation and check the main page for accidental overflow.
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
