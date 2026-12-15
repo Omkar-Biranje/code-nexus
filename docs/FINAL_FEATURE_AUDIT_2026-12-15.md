@@ -89,9 +89,9 @@ The extended local Playwright run reported PASS for:
 ### GitHub CI evidence
 
 - The previous full workflow run on application commit `8b3ba18b070d878660892098e7cbabbb3d057b79` completed successfully. Its jobs covered application tests/audit/lint/build, browser smoke, Edge Function checks/tests, fresh local Supabase migrations/pgTAP, pinned egress-proxy tests and the disposable 25-user collaboration/isolation check.
-- A later run was started for the expanded browser suite. The application, proxy and database jobs were observed passing while the browser job was installing Chromium. Check the current PR checks before merging; do not infer a pass from an in-progress run.
-- The local expanded Chromium run on the current script completed successfully after the test fixture and selector corrections.
-- The PR's Vercel build workflow is green for the earlier corrected app commit. The current branch has not been confirmed in a fresh Vercel Preview deployment.
+- Full GitHub workflow run **49608993510** completed successfully on the code-bearing revision `ce6f4630fc0984577b52a6d4b8508d811293cd52`: `application`, `browser-ui`, `edge-and-database` and `pinned-egress-proxy` all passed. The package artifact job was skipped because this was not the URL-automation packaging branch.
+- The local expanded Chromium run on the same app source also completed successfully after the test fixture and selector corrections.
+- The subsequent PR head `ab3cffe059882cdfbc046713a6a584151ac46b49` adds only this audit document. The PR build workflow is green for the earlier corrected app commit. The current branch has not been confirmed in a fresh Vercel Preview deployment.
 
 ## 4. Feature status — what is and is not verified
 
