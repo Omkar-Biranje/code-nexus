@@ -126,7 +126,8 @@ function SignupPage() {
             </button>
             {resendNotice ? <p role="status" aria-live="polite" className="text-sm leading-6 text-emerald-800">{resendNotice}</p> : null}
             {resendError ? <p role="alert" aria-live="assertive" className="text-sm leading-6 text-rose-700">{resendError}</p> : null}
-          </div>        </div>
+          </div>
+          <SupportLink className="mt-5 text-center" />        </div>
       </section>
     )
   }
