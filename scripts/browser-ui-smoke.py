@@ -120,6 +120,14 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
         print("PASS: profile-aware Compare empty state")
 
+        # The student guide must explain the current team-request and discussion workflow.
+        desktop.goto(BASE_URL + "/project-guides", wait_until="networkidle", timeout=60000)
+        expect(desktop.get_by_role("heading", name="From a team request to shared tasks")).to_be_visible()
+        expect(desktop.get_by_text("a separate team-wide chat is not available yet")).to_be_visible()
+        expect(desktop.get_by_role("link", name="Find a team")).to_be_visible()
+        print("PASS: team collaboration guide and honest communication scope")
+
+
         # Exercise a real client-side route transition and the interactive Explore search.
         desktop.locator('a[href="/explore"]').first.click()
         expect(desktop).to_have_url(re.compile(r"/explore$"))
@@ -205,6 +213,12 @@ def main() -> None:
         expect(desktop).to_have_url(re.compile(r"/login\?next="))
         expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
         print("PASS: authenticated-route guard redirect")
+
+        desktop.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
+        expect(desktop).to_have_url(re.compile(r"/login\\?next="))
+        expect(desktop.get_by_role("status")).to_contain_text("your Team Finder")
+        print("PASS: Team Finder sign-in redirect explains destination")
+
 
         # Exercise the mobile navigation and check the main page for accidental overflow.
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)
