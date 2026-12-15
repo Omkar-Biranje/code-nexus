@@ -33,7 +33,7 @@ function HeroSection() {
             </Link>
           </div>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-[#65738B]">
-            <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Verified event information</span>
+            <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Verified event listings</span>
             <span className="inline-flex items-center gap-2"><Compass className="h-4 w-4 text-[#5266C9]" aria-hidden="true" /> Explainable team matching</span>
           </div>
           <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#8290A7]">Discover <span className="text-[#5266C9]">·</span> Connect <span className="text-[#5266C9]">·</span> Build</p>
