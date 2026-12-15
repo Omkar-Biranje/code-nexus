@@ -41,7 +41,7 @@ The existing deterministic unit-test fixture has:
 
 The expected baseline remains **57%** with **100%** evidence coverage. The same profile with its skills removed is now expected to receive **43%** with **55%** evidence coverage, rather than a higher rebalanced percentage. The test asserts the missing-skills score is lower than the full-profile score.
 
-**Verification state:** source and regression test are committed to the PR branch. The new commit's GitHub Actions run was not yet available at the time this report was prepared; treat the new regression as pending CI until a green run is recorded.
+**Verification state:** source and regression test are committed to the PR branch. The latest GitHub Actions run completed successfully; see Section 9 for the exact run, test counts and boundaries.
 
 ### Compare interaction coverage already present on the review branch
 
@@ -99,7 +99,7 @@ The prior audit recorded a successful GitHub workflow run **49608993510** on the
 
 That audit recorded 139/139 Vitest tests, 7/7 Google Apps Script discovery tests, successful lint/build, zero production dependency vulnerabilities, and a successful expanded Chromium mock-data run. The build emitted an advisory for a main JavaScript chunk of approximately 502 kB, slightly above the 500 kB warning threshold.
 
-Those results are evidence for the revision tested at that time. They are **not** a substitute for a green run against the latest Compare formula and regression-test commits. The latest Vercel status observed on the updated review branch was a deployment failure linked to the Vercel daily build-rate limit (HTTP 402), not a confirmed application test failure. A fresh preview must be obtained when deployment capacity is available.
+Those earlier results are supplemented by the latest successful run documented in Section 9, which includes the Compare regression fix. The Vercel deployment status is separate: a READY preview exists for an earlier PR revision, but the latest full PR head is still blocked from receiving its own preview by the Vercel daily build-rate limit (HTTP 402).
 
 ## 6. Deployment and environment safety
 
@@ -139,3 +139,30 @@ Those results are evidence for the revision tested at that time. They are **not*
 **Code review branch: targeted Compare fix and styling work committed; latest CI pending. Production: do not promote yet. Public beta: HOLD.**
 
 The goal should be reliable, explainable behaviour with explicit evidence—not a promise of “100% with no drawbacks.” Automated tests can cover defined cases, but real credentials, email delivery, external organisers, operator responsibilities, accessibility and production configuration still require direct acceptance checks.
+
+
+## 9. Final CI result after this report was drafted
+
+**Verified PR head:** `b98d796c2244d608623ff7fa99767007e2d4b3b9`  
+**GitHub Actions run:** [49615314774 — CODE NEXUS source integration CI](https://github.com/Omkar-Biranje/code-nexus/actions/runs/49615314774)  
+**Final result:** **SUCCESS** — all required jobs completed successfully.
+
+| Job | Final result | Evidence |
+|---|---|---|
+| Application | **PASS** | 140/140 Vitest tests across 15 files; 7/7 discovery tests; dependency audit found 0 vulnerabilities; lint and TypeScript/Vite production build passed |
+| Browser UI | **PASS** | Desktop/mobile Chromium flow completed; Compare selection/limit/populated board/best match/remove/reload/clear, account menu, dashboard sidebar, mobile drawer, Explore retry, auth form validation and protected routes passed |
+| Edge and database | **PASS** | 51 Edge Function tests; fresh local Supabase migrations applied; 19 pgTAP SQL files / 351 tests passed; disposable 25-user workflow and isolation simulation passed |
+| Pinned egress proxy | **PASS** | Proxy security tests, static analysis and container build passed |
+
+The 25-user simulation reported `ok: true` and covered signup profile bootstrap, team creation/skills, invitations/acceptance, join requests/approvals, task assignment/status, comments/notifications, cross-account read/write isolation, and the consent-gated WhatsApp outbox.
+
+The browser smoke explicitly reports that it **does not send confirmation/reset emails and does not sign in to real Supabase accounts**. Therefore a green browser job is still simulation evidence, not confirmation of real email delivery or real-student acceptance.
+
+### Deployment status at final verification
+
+- Production alias `code-nexus-nu.vercel.app` remains **READY** on main commit `018da81cd286bdcc45bbdd342b0044c9b516a7a5`; it does not contain these PR changes.
+- A READY Vercel preview exists for PR commit `3f3375b521b910d4cfbf72b31f8f2ae12f30a3d1`, which includes the scoring-formula correction and regression test. Its deployment is a preview, not production.
+- The latest full PR head `b98d796c2244d608623ff7fa99767007e2d4b3b9` did not receive a new READY Vercel deployment; its Vercel status points to the daily build-rate-limit response.
+- PR #36 remains open and unmerged.
+
+**Updated conclusion:** automated CI for the current application code is green. The remaining HOLD is now centred on the exact latest preview/deployment, real authenticated journeys, actual inbox delivery and the operator/privacy/accessibility gates—not on the current unit, browser-simulation, database or proxy CI jobs.
