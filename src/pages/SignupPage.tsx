@@ -205,12 +205,12 @@ function SignupPage() {
                   </button>
                 </div>
               </div>
-              <p id="signup-password-guidance" className="text-xs leading-5 text-[#8995A9] sm:col-span-2">Use at least 8 characters. A unique passphrase of 12 or more characters is recommended.</p>
               <div>
                 <label htmlFor="signup-confirm" className="mb-2 block text-sm font-semibold text-[#172033]">Confirm password</label>
                 <input id="signup-confirm" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter password" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
               </div>
             </div>
+            <p id="signup-password-guidance" className="text-xs leading-5 text-[#8995A9]">Use at least 8 characters. A unique passphrase of 12 or more characters is recommended.</p>
 
             <label className="flex items-start gap-3 text-xs leading-5 text-[#65738B]">
               <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#4263EB] focus:ring-[#4263EB]" />
