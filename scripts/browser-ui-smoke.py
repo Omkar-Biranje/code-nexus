@@ -215,7 +215,7 @@ def main() -> None:
         print("PASS: authenticated-route guard redirect")
 
         desktop.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
-        expect(desktop).to_have_url(re.compile(r"/login\\?next="))
+        expect(desktop).to_have_url(re.compile(r"/login\?next="))
         expect(desktop.get_by_role("status")).to_contain_text("your Team Finder")
         print("PASS: Team Finder sign-in redirect explains destination")
 
