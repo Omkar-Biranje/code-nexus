@@ -161,8 +161,11 @@ export function calculateHackathonCompatibility(
   // A profile-fit score needs at least one direct profile-to-event signal.
   // Online format or eligibility alone must never create a false 100% match.
   const hasProfileMatchEvidence = skillScore !== null || interestScore !== null
-  const score = weightTotal > 0 && hasProfileMatchEvidence
-    ? Math.round(known.reduce((sum, signal) => sum + (signal.score ?? 0) * signal.weight, 0) / weightTotal)
+  // Keep every signal's original weight. Unknown data contributes no points;
+  // confidence separately communicates how much of the evidence was available.
+  // Do not renormalize the denominator: doing so can reward incomplete profiles.
+  const score = hasProfileMatchEvidence
+    ? Math.round(known.reduce((sum, signal) => sum + (signal.score ?? 0) * signal.weight, 0) / 100)
     : null
   const registration = registrationState(record, now)
 
