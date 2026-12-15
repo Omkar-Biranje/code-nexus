@@ -5,6 +5,7 @@ import HackathonListCard from '../components/hackathons/HackathonListCard'
 import Button from '../components/ui/Button'
 import { getSupabaseClient } from '../lib/supabase'
 import { fetchSavedHackathons, type SavedHackathonItem } from '../lib/hackathons'
+import DashboardSidebar from '../components/dashboard/DashboardSidebar'
 
 type DashboardState = 'loading' | 'ready' | 'empty' | 'error' | 'not_configured'
 
@@ -64,6 +65,9 @@ function DashboardPage() {
 
   return (
     <section className="cnx-page-shell mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <DashboardSidebar />
+        <div className="min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-semibold tracking-wide text-[#4263EB]">Your workspace</p>
@@ -134,6 +138,8 @@ function DashboardPage() {
           </div>
         </>
       ) : null}
+        </div>
+      </div>
     </section>
   )
 }
