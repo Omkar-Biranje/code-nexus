@@ -107,6 +107,12 @@ function ProjectWorkspacePage(){
   useEffect(()=>{void load()},[load])
 
   useEffect(()=>{
+    if(!loading && window.location.hash==='#task-board') {
+      document.getElementById('task-board')?.scrollIntoView({behavior:'smooth',block:'start'})
+    }
+  },[loading,projectId])
+
+  useEffect(()=>{
     if(!supabase||!projectId)return
     const channel=supabase.channel(`team-workspace-${projectId}`)
       .on('postgres_changes',{event:'*',schema:'public',table:'project_tasks',filter:`team_id=eq.${projectId}`},()=>{void load()})
