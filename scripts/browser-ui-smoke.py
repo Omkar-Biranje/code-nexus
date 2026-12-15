@@ -377,7 +377,8 @@ def main() -> None:
         expect(screenshot_card.get_by_text("Low evidence", exact=True)).to_be_visible()
         expect(compare_browser.get_by_text("Your profile is incomplete", exact=True)).to_be_visible()
         expect(compare_browser.locator(".cnx-compare-card.is-best")).to_have_count(0)
-        unknown_row = screenshot_card.locator(".cnx-compare-signal-row").filter(has=screenshot_card.locator(".cnx-compare-signal.is-unknown")).first
+        unknown_row = screenshot_card.locator(".cnx-compare-signal-row").filter(has_text="Skills and technologies")
+        expect(unknown_row.locator(".cnx-compare-signal.is-unknown")).to_be_visible()
         expect(unknown_row.locator(".cnx-compare-signal-track")).to_have_count(0)
         methodology = compare_browser.locator(".cnx-compare-method")
         methodology.locator("summary").click()
