@@ -190,8 +190,10 @@ Public beta remains **HOLD** until every item below is demonstrated on a separat
 - The current application branch includes implementation work in PR #36; it is not merged into `main`.
 - Main branch remains the production release baseline until PR merge and a successful production deployment.
 - The previous Vercel preview API attempt was blocked by the account's daily deployment API limit (HTTP 402). Do not use an older preview as evidence for the latest code.
-- GitHub application, database and proxy jobs passed on a prior PR #36 commit; final Chromium browser validation was held up at the runner's Chromium install step. Rerun on the latest commit before merge.
-- No sample accounts, synthetic team, task, comment, notification or event have been inserted into the production-connected Supabase database.
-- This document does not claim a real inbox test, a two-student walkthrough, a manual screen-reader test or a fresh Lighthouse result.
+- GitHub Actions on PR #36 commit `1c408d9c8997e33360f27cda65067b67fc1ff02d` passed: application tests, dependency audit, lint/build/TypeScript, browser UI, proxy security, Edge Function checks, fresh database migrations/pgTAP, 25-user collaboration/isolation simulation, and clean shutdown of the isolated CI database.
+- The Chromium browser smoke passed homepage/footer/legal links, Project Guides communication scope, Explore cold-load (0.45s on the deterministic CI fixture), stalled Explore timeout (8.41s) and retry, signup validation, password visibility, recovery view, five protected-route redirects, mobile menu/navigation and no horizontal overflow. These are automated CI checks, not human account-based acceptance tests.
+- A preview for the exact latest commit is not available. Vercel's deployment API previously returned HTTP 402 for its daily deployment limit; older branch previews do not represent this revision. Production remains on main because PR #36 is open and unmerged.
+- No sample accounts, synthetic team, task, comment, notification or synthetic event have been inserted into the production-connected Supabase database. The staging seed SQL is committed but has not been run.
+- No real inbox test, two-student walkthrough, OAuth test, manual screen-reader/keyboard test, or fresh production Lighthouse result is claimed.
 
 **Verdict:** Code Nexus remains pre-public-beta. The work in PR #36 closes meaningful code and UX gaps, but external configuration, authenticated end-to-end evidence, legal/support ownership and final deployment verification remain release gates.
