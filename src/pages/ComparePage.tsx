@@ -101,7 +101,7 @@ function CompatibilityCard({ item, index, best }: { item: Comparison; index: num
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[#24324B]">{best ? 'Best profile match' : result.status === 'not_eligible' ? 'Eligibility mismatch' : result.score === null ? 'Not enough profile data' : 'Compatibility estimate'}</p>
-          <p className="mt-1 text-xs leading-5 text-[#718096]">{result.confidence}% of comparison signals had enough information.</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-5 text-[#65738B]"><strong className="rounded-full border border-[#DCE4F1] bg-white px-2 py-0.5 font-semibold text-[#46546D]">Evidence coverage: {result.confidence}%</strong><span>Unknown signals add no points.</span></div>
         </div>
       </div>
       {result.status === 'not_eligible' ? (
@@ -372,7 +372,7 @@ function ComparePage() {
               <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-start gap-3">
                   <span className="cnx-recommendation-icon"><Award className="h-5 w-5" /></span>
-                  <div><p className="text-xs font-bold uppercase tracking-[.15em] text-[#3D56C0]">Your best compatible option</p><h2 className="mt-1 text-xl font-semibold text-[#172033]">{recommended.record.title}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-[#64738A]">Best profile compatibility among the shortlisted events that are not explicitly ineligible, closed or cancelled. The estimate uses only signals that are available.</p></div>
+                  <div><p className="text-xs font-bold uppercase tracking-[.15em] text-[#3D56C0]">Your best compatible option</p><h2 className="mt-1 text-xl font-semibold text-[#172033]">{recommended.record.title}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-[#64738A]">Highest conservative profile score among shortlisted events that are not explicitly ineligible, closed or cancelled. Unknown fields do not add points; the evidence-coverage figure shows how complete the comparison is.</p></div>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="cnx-recommendation-score">{recommended.compatibility.score}%<small>fit</small></div>
@@ -400,7 +400,7 @@ function ComparePage() {
               <div><strong>20%</strong><span>Structured branch and study-year eligibility</span></div>
               <div><strong>10%</strong><span>Participation format and location</span></div>
             </div>
-            <p>Signals with missing profile or listing data are excluded and the remaining weights are rebalanced. This is a planning estimate—not a guarantee of eligibility, acceptance or winning. Organiser-written rules still need to be checked.</p>
+            <p>Each signal keeps its original weight. Missing or unknown profile/listing data adds no points; evidence coverage separately shows how much of the weighted information was available. This makes the score conservative when information is incomplete. It is a planning estimate—not a guarantee of eligibility, acceptance or winning. Organiser-written rules still need to be checked.</p>
           </details>
 
           <section className="mt-8">
