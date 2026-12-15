@@ -16,13 +16,13 @@ function safeNextPath(value: string | null): string {
 }
 
 function destinationLabel(path: string): string {
-  if (path === '/dashboard' || path.startsWith('/dashboard/')) return 'your dashboard'
-  if (path === '/skill-gaps' || path.startsWith('/skill-gaps/')) return 'your skill gap analysis'
+  if (path === '/dashboard' || path.startsWith('/dashboard/')) return 'your Dashboard'
+  if (path === '/skill-gaps' || path.startsWith('/skill-gaps/')) return 'Skill Gap Analysis'
   if (path === '/admin' || path.startsWith('/admin/')) return 'admin operations'
-  if (path === '/teams' || path.startsWith('/teams/')) return 'your Team Finder'
-  if (path === '/tasks' || path.startsWith('/tasks/')) return 'the Build workspace'
+  if (path === '/teams' || path.startsWith('/teams/')) return 'Team Finder'
+  if (path === '/tasks' || path.startsWith('/tasks/')) return 'Tasks'
   if (path.startsWith('/workspace/')) return 'your team workspace'
-  if (path === '/profile' || path.startsWith('/profile/')) return 'your profile'
+  if (path === '/profile' || path.startsWith('/profile/')) return 'your Profile'
   if (path === '/notifications' || path.startsWith('/notifications/')) return 'your notifications'
   if (path === '/organizer' || path.startsWith('/organizer/')) return 'the Organizer portal'
   if (path === '/my-registrations' || path.startsWith('/my-registrations/')) return 'your registrations'
@@ -160,7 +160,7 @@ function LoginPage() {
         </p>
         <div className="mt-12 flex items-center gap-3 text-sm text-white/75">
           <ShieldCheck className="h-5 w-5 text-[#AFC0FF]" aria-hidden="true" />
-          Email-based account security with Supabase Auth
+          Secure sign-in and account recovery for your account
         </div>
       </div>
 
