@@ -16,6 +16,9 @@ function safeNextPath(value: string | null): string {
 }
 
 function destinationLabel(path: string): string {
+  if (path === '/dashboard' || path.startsWith('/dashboard/')) return 'your dashboard'
+  if (path === '/skill-gaps' || path.startsWith('/skill-gaps/')) return 'your skill gap analysis'
+  if (path === '/admin' || path.startsWith('/admin/')) return 'admin operations'
   if (path === '/teams' || path.startsWith('/teams/')) return 'Teams'
   if (path === '/tasks' || path.startsWith('/tasks/')) return 'the Build workspace'
   if (path.startsWith('/workspace/')) return 'your team workspace'
