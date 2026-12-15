@@ -27,10 +27,12 @@ function DashboardSidebarLinks({
   collapsed = false,
   onNavigate,
   initialFocus = false,
+  navId = 'dashboard-workspace-links',
 }: {
   collapsed?: boolean
   onNavigate?: () => void
   initialFocus?: boolean
+  navId?: string
 }) {
   return (
     <nav
@@ -200,7 +202,7 @@ function DashboardSidebar() {
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <DashboardSidebarLinks onNavigate={() => setMobileOpen(false)} initialFocus />
+          <DashboardSidebarLinks onNavigate={() => setMobileOpen(false)} initialFocus navId="dashboard-mobile-workspace-links" />
         </div>
       </div>
     </>
