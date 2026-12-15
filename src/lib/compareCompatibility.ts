@@ -217,7 +217,21 @@ export function calculateHackathonCompatibility(
   }
 }
 
+export type CompatibilityRecommendation = 'insufficient' | 'provisional' | 'confident'
+
+/**
+ * Recommendation certainty is separate from the compatibility score.
+ * Low evidence or a low fit must never be presented as a definitive match.
+ */
+export function getCompatibilityRecommendation(result: CompatibilityResult): CompatibilityRecommendation {
+  if (result.score === null || result.confidence < 35) return 'insufficient'
+  if (result.confidence < 50 || result.score < 50) return 'provisional'
+  return 'confident'
+}
+
 export function isRecommendedCandidate(result: CompatibilityResult): boolean {
-  return result.score !== null && result.status !== 'not_eligible'
-    && result.registration !== 'closed' && result.registration !== 'cancelled'
+  return getCompatibilityRecommendation(result) !== 'insufficient'
+    && result.status !== 'not_eligible'
+    && result.registration !== 'closed'
+    && result.registration !== 'cancelled'
 }
