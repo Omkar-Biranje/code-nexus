@@ -599,6 +599,22 @@ describe('Brabble curated API adapter', () => {
     })
     expect(broadOnly.eligibleBranches).toBeNull()
     expect(broadOnly.eligibleYears).toBeNull()
+
+    const unrestricted = adapter.normalize({
+      sourceRecordId: 'unrestricted-eligibility',
+      externalUrl: 'https://brabble.ai/s/unrestricted-eligibility',
+      title: 'Unrestricted Eligibility',
+      rawPayload: {
+        id: 'unrestricted-eligibility',
+        title: 'Unrestricted Eligibility',
+        url: 'https://example.com/unrestricted-event',
+        shareUrl: 'https://brabble.ai/s/unrestricted-eligibility',
+        kind: 'competition',
+        eligibility: ['All'],
+      },
+    })
+    expect(unrestricted.eligibleBranches).toEqual(['all'])
+    expect(unrestricted.eligibleYears).toEqual(['all'])
   })
 
   it('maps explicit countries and rejects placeholder organizer values', () => {
