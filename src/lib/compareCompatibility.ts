@@ -129,8 +129,10 @@ export function calculateHackathonCompatibility(
   const yearRules = uniqueTerms(record.eligible_years ?? [])
   const branch = profile.branch ? normalizeMatchTerm(profile.branch) : ''
   const year = profile.semester && profile.semester > 0 ? Math.ceil(profile.semester / 2) : null
-  const branchKnown = branchRules.length === 0 || Boolean(branch)
-  const yearKnown = yearRules.length === 0 || year !== null
+  const branchUnrestricted = branchRules.some(rule => ['all', 'all branches', 'any branch', 'any'].includes(normalizeMatchTerm(rule)))
+  const yearUnrestricted = yearRules.some(rule => ['all', 'all years', 'any year', 'any'].includes(normalizeMatchTerm(rule)))
+  const branchKnown = branchRules.length === 0 || branchUnrestricted || Boolean(branch)
+  const yearKnown = yearRules.length === 0 || yearUnrestricted || year !== null
   const branchPass = branchRules.length === 0 || branchRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
     return ['all', 'all branches', 'any branch', 'any'].includes(normalizedRule)
