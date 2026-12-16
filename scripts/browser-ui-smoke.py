@@ -274,7 +274,7 @@ def main() -> None:
         expect(footer.get_by_role("link", name="Project Guides")).to_be_visible()
         expect(footer.get_by_role("link", name="Terms of Use")).to_be_visible()
         expect(footer.get_by_role("link", name="Privacy Notice")).to_be_visible()
-        expect(footer.get_by_role("link", name="Report a technical issue")).to_be_visible()
+        expect(footer.get_by_role("link", name="Report a public technical issue")).to_be_visible()
         sitemap_response = desktop.request.get(BASE_URL + "/sitemap.xml")
         assert sitemap_response.status == 200, "Sitemap did not return HTTP 200"
         assert "/project-guides</loc>" in sitemap_response.text(), "Sitemap is missing the current project-guides route"
