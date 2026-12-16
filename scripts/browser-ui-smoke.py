@@ -408,7 +408,7 @@ def main() -> None:
         expect(menu.get_by_role("link", name="Profile")).to_be_visible()
         expect(menu.get_by_role("link", name="My registrations")).to_be_visible()
         expect(menu.get_by_role("link", name="Notifications")).to_be_visible()
-        expect(menu.get_by_role("link", name="Organizer access")).to_be_visible()
+        expect(menu.get_by_role("link", name="Become an organizer")).to_be_visible()
         expect(menu.get_by_text("Apply for access · verified members manage events")).to_be_visible()
         expect(menu.get_by_role("link", name="Admin operations")).to_have_count(0)
         panel_style = menu.evaluate("(el) => ({backgroundImage:getComputedStyle(el).backgroundImage, radius:getComputedStyle(el).borderRadius, shadow:getComputedStyle(el).boxShadow})")
