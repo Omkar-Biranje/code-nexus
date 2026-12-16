@@ -1,11 +1,10 @@
 -- Code Nexus pre-beta team workflow fixtures
 -- TARGET: a SEPARATE, disposable staging Supabase project only.
 --
--- Create these four accounts through /signup first and confirm each email:
---   leader.test+cnx@gmail.com
---   applicant.test+cnx@gmail.com
---   teammate.test+cnx@gmail.com
---   outsider.test+cnx@gmail.com
+-- The default email values are examples. Replace the four variables below with
+-- four real, distinct, email-confirmed accounts you can access before running.
+-- Different text before '+' means different mailbox names; plus-addressing only
+-- shares one inbox when all four addresses use the same base mailbox.
 --
 -- Do not use the production-connected project (currently named code-nexus-staging).
 -- Do not store test passwords in this file or commit them to Git.
@@ -31,19 +30,24 @@ declare
   v_applicant uuid;
   v_teammate uuid;
   v_outsider uuid;
+  -- Edit these four values once if you use your own disposable test inbox.
+  v_leader_email text := 'leader.test+cnx@gmail.com';
+  v_applicant_email text := 'applicant.test+cnx@gmail.com';
+  v_teammate_email text := 'teammate.test+cnx@gmail.com';
+  v_outsider_email text := 'outsider.test+cnx@gmail.com';
   v_team uuid := '11111111-1111-1111-1111-111111111111';
   v_hackathon uuid := '99999999-9999-9999-9999-999999999999';
 begin
   -- Require the exact four confirmed test accounts. The script deliberately
   -- does not create auth users or set passwords.
   select id into v_leader from auth.users
-    where lower(email) = 'leader.test+cnx@gmail.com' and email_confirmed_at is not null;
+    where lower(email) = lower(v_leader_email) and email_confirmed_at is not null;
   select id into v_applicant from auth.users
-    where lower(email) = 'applicant.test+cnx@gmail.com' and email_confirmed_at is not null;
+    where lower(email) = lower(v_applicant_email) and email_confirmed_at is not null;
   select id into v_teammate from auth.users
-    where lower(email) = 'teammate.test+cnx@gmail.com' and email_confirmed_at is not null;
+    where lower(email) = lower(v_teammate_email) and email_confirmed_at is not null;
   select id into v_outsider from auth.users
-    where lower(email) = 'outsider.test+cnx@gmail.com' and email_confirmed_at is not null;
+    where lower(email) = lower(v_outsider_email) and email_confirmed_at is not null;
 
   if v_leader is null or v_applicant is null or v_teammate is null or v_outsider is null then
     raise exception 'Create and confirm all four +cnx test accounts through /signup before running this staging seed.';
