@@ -422,6 +422,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const metadataSummary = buildBrabbleMetadataSummary(p)
     const eligibilityTags = asStringArray(p.eligibility) ?? []
     const audienceTags = eligibilityTags.filter(isBrabbleAudienceTag)
+    const allAudiences = audienceTags.length === 1 && /^all$/i.test(audienceTags[0] ?? '')
     const difficultyTag = eligibilityTags.find((tag) => /\b(beginner|intermediate|advanced)\b/i.test(tag))
     const topicTags = eligibilityTags.filter((tag) => !audienceTags.includes(tag) && tag !== difficultyTag)
 
@@ -448,8 +449,8 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
       eligibility: audienceTags.length > 0 ? audienceTags.join('; ') : undefined,
       // Only explicit structured source fields are valid branch/year evidence.
       // Do not infer degree branches or study years from broad audience labels.
-      eligibleBranches: asStringArray(p.eligible_branches) ?? asStringArray(p.eligibleBranches),
-      eligibleYears: asStringArray(p.eligible_years) ?? asStringArray(p.eligibleYears),
+      eligibleBranches: asStringArray(p.eligible_branches) ?? asStringArray(p.eligibleBranches) ?? (allAudiences ? ['all'] : undefined),
+      eligibleYears: asStringArray(p.eligible_years) ?? asStringArray(p.eligibleYears) ?? (allAudiences ? ['all'] : undefined),
       teamSizeMin: team.min,
       teamSizeMax: team.max,
       prizeDescription: prizeLabel,
