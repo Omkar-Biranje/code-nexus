@@ -359,8 +359,8 @@ def main() -> None:
         expect(compare_browser.locator(".cnx-compare-card")).to_have_count(3)
         persisted_count = compare_browser.evaluate("() => JSON.parse(localStorage.getItem('code-nexus:compare:v1') || '[]').length")
         assert persisted_count == 3, f"Compare removal was not persisted: {persisted_count}"
-        expect(compare_browser.get_by_role("button", name="Clear board")).to_be_visible()
-        compare_browser.get_by_role("button", name="Clear board").click()
+        expect(compare_browser.get_by_role("button", name="Clear shortlist")).to_be_visible()
+        compare_browser.get_by_role("button", name="Clear shortlist").click()
         expect(compare_browser.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
         print("PASS: Compare remove, reload persistence and clear-board action")
 
