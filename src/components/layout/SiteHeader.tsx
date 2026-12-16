@@ -130,7 +130,7 @@ function SiteHeader() {
         <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', base || 'px-3 py-2')}>
           Dashboard
         </Link>
-        <Link to="/organizer" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Organizer</Link>
+        <Link to="/organizer" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Organizer access</Link>
         <Link to="/my-registrations" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>My registrations</Link>
         <Link to="/profile" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>
           <UserRound className="h-4 w-4" aria-hidden="true" /> Profile
@@ -209,8 +209,12 @@ function SiteHeader() {
 
               <div className="cnx-menu-section" aria-label="Workspace tools">
                 <p className="cnx-menu-section-label">WORKSPACE</p>
-                <NavLink to="/organizer" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
-                  <span className="cnx-menu-icon"><Users className="h-4 w-4" aria-hidden="true" /></span><span>Organizer portal</span>
+                <NavLink to="/organizer" onClick={closeMenu} aria-label="Organizer access" aria-describedby="organizer-access-help" className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><Users className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="min-w-0">
+                    <span className="block">Organizer access</span>
+                    <span id="organizer-access-help" className="mt-0.5 block text-[10px] font-medium leading-4 text-[#8995A9]">Apply for access · verified members manage events</span>
+                  </span>
                 </NavLink>
                 <NavLink to="/skill-gaps" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
                   <span className="cnx-menu-icon"><Target className="h-4 w-4" aria-hidden="true" /></span><span>Skill gap analysis</span>
