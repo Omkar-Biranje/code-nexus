@@ -21,7 +21,7 @@ The seed file is a trusted-operator SQL script. It sets a transaction-local serv
 
 ### Test accounts
 
-Create the aliases below through `/signup`. The `+cnx` suffix can route messages to one mailbox when the provider supports plus-addressing; filter the messages by alias. Use a distinct, random, 12+ character password for each test account and store it in a password manager. Do not reuse the shared example password from the audit or commit passwords to Git.
+Create the four accounts below through `/signup` only after confirming that each address is a mailbox you can access. Important: these four addresses have different local-parts before `+`, so they are not plus-address aliases of one shared inbox. To route all messages to one mailbox, replace them with four unique tags on the same base address (for example, `yourmail+leader-cnxtest@example.com`, `yourmail+applicant-cnxtest@example.com`, `yourmail+teammate-cnxtest@example.com`, and `yourmail+outsider-cnxtest@example.com`), confirm that your provider supports plus-addressing, and update the seed SQL email lookups to match before creating the accounts. Use a distinct, random, 12+ character password for each account and store it in a password manager. Do not commit passwords to Git.
 
 | Alias | Email | Role |
 |---|---|---|
