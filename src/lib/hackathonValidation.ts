@@ -117,14 +117,29 @@ export function parseIsoDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
+export function parseRegistrationDeadline(value: string | null | undefined): Date | null {
+  const raw = toNullableString(value)
+  if (!raw) return null
+
+  const dateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!dateOnly) return parseIsoDate(raw)
+
+  const year = Number(dateOnly[1])
+  const month = Number(dateOnly[2])
+  const day = Number(dateOnly[3])
+  const deadline = new Date(year, month - 1, day, 23, 59, 59, 999)
+  if (deadline.getFullYear() !== year || deadline.getMonth() !== month - 1 || deadline.getDate() !== day) {
+    return null
+  }
+  return deadline
+}
+
 export function isRegistrationOpen(
   registrationDeadline: string | null | undefined,
   now: Date = new Date(),
 ): boolean {
-  const deadline = parseIsoDate(registrationDeadline)
-  if (!deadline) {
-    return false
-  }
+  const deadline = parseRegistrationDeadline(registrationDeadline)
+  if (!deadline) return false
   return deadline.getTime() >= now.getTime()
 }
 
@@ -272,9 +287,7 @@ export function isRegistrationClosedForDisplay(
   registrationDeadline: string | null | undefined,
   now: Date = new Date(),
 ): boolean {
-  const deadline = parseIsoDate(registrationDeadline)
-  if (!deadline) {
-    return false
-  }
+  const deadline = parseRegistrationDeadline(registrationDeadline)
+  if (!deadline) return false
   return deadline.getTime() < now.getTime()
 }

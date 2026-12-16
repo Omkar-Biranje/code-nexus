@@ -4,6 +4,7 @@ import {
   canMarkVerifiedFromSearchResult,
   findDuplicateOfficialUrlRecords,
   isRegistrationClosedForDisplay,
+  isRegistrationOpen,
   isValidHttpUrl,
   normalizeOfficialUrlForComparison,
   normalizeOrganizerName,
@@ -201,5 +202,13 @@ describe('expired registration handling', () => {
     expect(isRegistrationClosedForDisplay('2026-05-01T12:00:00Z', now)).toBe(true)
     expect(isRegistrationClosedForDisplay('2026-07-01T12:00:00Z', now)).toBe(false)
     expect(isRegistrationClosedForDisplay(null, now)).toBe(false)
+  })
+
+  it('keeps date-only registration deadlines open through the local calendar day', () => {
+    const endOfDeadlineDay = new Date(2026, 5, 1, 18, 0, 0)
+    const nextDay = new Date(2026, 5, 2, 0, 1, 0)
+    expect(isRegistrationOpen('2026-06-01', endOfDeadlineDay)).toBe(true)
+    expect(isRegistrationClosedForDisplay('2026-06-01', endOfDeadlineDay)).toBe(false)
+    expect(isRegistrationClosedForDisplay('2026-06-01', nextDay)).toBe(true)
   })
 })
