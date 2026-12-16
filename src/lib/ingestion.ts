@@ -46,6 +46,8 @@ export interface NormalizedHackathon {
   technologies: string[] | null
   difficulty: string | null
   eligibility: string | null
+  eligibleBranches: string[] | null
+  eligibleYears: string[] | null
   teamSizeMin: number | null
   teamSizeMax: number | null
   prizeDescription: string | null
@@ -167,6 +169,8 @@ export function normalizeEvent(raw: Partial<NormalizedHackathon> & { title?: str
     technologies: normalizeStringArray(raw.technologies),
     difficulty: toCleanText(raw.difficulty),
     eligibility: toCleanText(raw.eligibility),
+    eligibleBranches: normalizeStringArray(raw.eligibleBranches),
+    eligibleYears: normalizeStringArray(raw.eligibleYears),
     teamSizeMin: normalizePositiveInt(raw.teamSizeMin),
     teamSizeMax: normalizePositiveInt(raw.teamSizeMax),
     prizeDescription: toCleanText(raw.prizeDescription),
@@ -401,6 +405,8 @@ export function toHackathonInsert(
     technologies: event.technologies,
     difficulty: event.difficulty,
     eligibility: event.eligibility,
+    eligible_branches: event.eligibleBranches,
+    eligible_years: event.eligibleYears,
     team_size_min: event.teamSizeMin,
     team_size_max: event.teamSizeMax,
     prize_description: event.prizeDescription,
@@ -441,6 +447,9 @@ export function toHackathonUpdate(
   if (!event.organizerWebsiteUrl) delete payload.organizer_website_url
   if (!event.officialEventUrl) delete payload.official_event_url
   if (!event.discoverySourceUrl) delete payload.discovery_source_url
+  // Sparse source records must not erase previously known structured eligibility.
+  if (!event.eligibleBranches) delete payload.eligible_branches
+  if (!event.eligibleYears) delete payload.eligible_years
   if (!event.registrationHostType || event.registrationHostType === 'unknown') delete payload.registration_host_type
   if (!event.registrationHostName) delete payload.registration_host_name
   if (event.cancelled === null) delete payload.is_cancelled
