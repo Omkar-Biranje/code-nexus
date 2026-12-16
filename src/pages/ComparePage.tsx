@@ -343,7 +343,7 @@ function ComparePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-[#DDE3EF] bg-white px-4 py-2.5 text-sm font-semibold text-[#34415A] transition hover:border-[#AEBBFA]"><ArrowLeft className="h-4 w-4" /> Explore more</Link>
-            {records.length > 0 ? <button type="button" onClick={clear} className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A8498] transition hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /> Clear board</button> : null}
+            {records.length > 0 ? <button type="button" onClick={clear} className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#7A8498] transition hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-4 w-4" /> Clear shortlist</button> : null}
           </div>
         </div>
         <div className="cnx-compare-stepper mt-7">
