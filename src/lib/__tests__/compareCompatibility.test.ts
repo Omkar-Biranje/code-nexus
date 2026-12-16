@@ -187,6 +187,17 @@ describe('profile-aware hackathon comparison', () => {
     expect(result.confidence).toBe(0)
   })
 
+  it('treats explicit all-branch and all-year rules as known without profile branch or semester', () => {
+    const result = calculateHackathonCompatibility(
+      event({ eligible_branches: ['all'], eligible_years: ['all'] }),
+      { ...profile, branch: null, semester: null },
+      Date.parse('2026-12-13T00:00:00Z'),
+    )
+
+    expect(result.status).toBe('eligible')
+    expect(result.signals.find(signal => signal.key === 'eligibility')?.score).toBe(100)
+  })
+
   it('blocks an explicit branch or year mismatch from recommendations', () => {
     const result = calculateHackathonCompatibility(event({ eligible_branches: ['ME'] }), profile, Date.parse('2026-12-13T00:00:00Z'))
     expect(result.status).toBe('not_eligible')
