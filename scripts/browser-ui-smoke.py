@@ -185,6 +185,12 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             self._send_json(SMOKE_USER)
             return
         if path == "/rest/v1/student_profiles":
+            query = parse_qs(parsed.query)
+            # Team Finder requests a collection of discoverable profiles; the
+            # compare fixture below represents the signed-in user's own profile.
+            if query.get("discoverable", [""])[0] == "eq.true":
+                self._send_json([])
+                return
             if self.__class__.compare_profile_mode == "screenshot":
                 interests = ["AI"]
             else:
@@ -445,6 +451,49 @@ def main() -> None:
         expect(mobile_workspace_toggle).to_be_focused()
         compare_browser.screenshot(path=str(ARTIFACTS / "dashboard-sidebar-mobile.png"), full_page=True)
         print("PASS: mobile dashboard drawer, focus trap and Escape dismissal")
+
+        # Exercise signed-in Teams routes with a deterministic empty account.
+        # These checks prove authenticated UI loading and empty-state behaviour;
+        # they do not claim real-account or email-delivery coverage.
+        compare_browser.set_viewport_size({"width": 1440, "height": 1000})
+        compare_browser.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Find your people")).to_be_visible()
+        expect(compare_browser.get_by_role("button", name="Create a team")).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="No recruiting teams yet")).to_be_visible()
+        compare_browser.get_by_role("button", name=re.compile(r"^My requests")).click()
+        expect(compare_browser.get_by_role("heading", name="Your join requests")).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="No join requests yet")).to_be_visible()
+        compare_browser.get_by_role("button", name=re.compile(r"^Invitations")).click()
+        expect(compare_browser.get_by_role("heading", name="No pending invitations")).to_be_visible()
+        compare_browser.get_by_role("button", name="Create a team").click()
+        create_team_dialog = compare_browser.get_by_role("dialog", name="Create your team")
+        expect(create_team_dialog).to_be_visible()
+        expect(compare_browser.get_by_label("Team name")).to_be_visible()
+        compare_browser.get_by_role("button", name="Close create team").click()
+        expect(create_team_dialog).to_be_hidden()
+        print("PASS: signed-in Teams discovery, join-request/invitation empty states and create-team form")
+
+        compare_browser.set_viewport_size({"width": 390, "height": 844})
+        compare_browser.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
+        assert_no_horizontal_overflow(compare_browser, 390)
+        compare_browser.screenshot(path=str(ARTIFACTS / "teams-signed-in-mobile.png"), full_page=True)
+        expect(compare_browser.get_by_role("heading", name="Find your people")).to_be_visible()
+
+        # Tasks with no memberships should show a useful next step, not four
+        # zero-value metrics and five filters that cannot return any results.
+        compare_browser.goto(BASE_URL + "/tasks", wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Task manager")).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="Join or create a team to start managing tasks")).to_be_visible()
+        expect(compare_browser.locator(".cnx-task-filters")).to_have_count(0)
+        expect(compare_browser.locator(".cnx-metric-tile")).to_have_count(0)
+        expect(compare_browser.get_by_role("link", name="Find or create a team")).to_have_attribute("href", "/teams")
+        assert_no_horizontal_overflow(compare_browser, 390)
+        compare_browser.screenshot(path=str(ARTIFACTS / "tasks-signed-in-empty-mobile.png"), full_page=True)
+        compare_browser.get_by_role("link", name="Find or create a team").click()
+        expect(compare_browser).to_have_url(re.compile(r"/teams$"))
+        expect(compare_browser.get_by_role("heading", name="Find your people")).to_be_visible()
+        print("PASS: signed-in Tasks empty state, decluttered controls, mobile layout and team CTA")
+
         compare_browser.close()
         MockSupabaseHandler.compare_fixture_enabled = False
 

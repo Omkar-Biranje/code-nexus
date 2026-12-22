@@ -44,9 +44,11 @@ body::before {
 }
 
 #root { min-height: 100vh; }
-img, svg { display: block; }
-a { color: inherit; text-decoration: none; }
-button, input, textarea, select { font: inherit; }
+@layer base {
+  img, svg { display: block; }
+  a { color: inherit; text-decoration: none; }
+  button, input, textarea, select { font: inherit; }
+}
 button, [role="button"] { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled) { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease; }
 button:not(:disabled):active { transform: translateY(1px) scale(0.985); }
