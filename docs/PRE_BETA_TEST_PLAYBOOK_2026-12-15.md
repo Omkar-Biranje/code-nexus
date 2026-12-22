@@ -3,6 +3,10 @@
 **Date:** 15 December 2026  
 **Status:** Pre-public-beta. Do not announce beta until the release checklist at the end is complete.  
 **Canonical production URL:** https://code-nexus-nu.vercel.app  
+**Production Supabase ref:** `cdxrypnhpbklqxzjncso` (dashboard name: `code-nexus-staging`)  
+**Staging / Preview Supabase ref:** `iwupkcprejgzqwgazgzf` (dashboard name: `code-nexus`)  
+
+> **Environment safety:** Run test-account creation, seed scripts, SMTP setup and destructive test cases only against the staging ref `iwupkcprejgzqwgazgzf`. Never use the production ref `cdxrypnhpbklqxzjncso` for disposable testers.
 **Team feature PR:** https://github.com/Omkar-Biranje/code-nexus/pull/36
 
 ## 1. Safety and environment gate
