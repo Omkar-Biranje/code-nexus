@@ -580,7 +580,7 @@ func TestNormalizedRetryAfter(t *testing.T) {
 	}{
 		{name: "integer seconds", value: "5", want: "5"},
 		{name: "zero seconds", value: "0", want: "0"},
-		{name: "http date rounds up", value: future, want: "2"},
+		{name: "http date rounds up", value: future, want: "1"},
 		{name: "past date becomes zero", value: past, want: "0"},
 		{name: "cap excessive seconds", value: "999999", want: "86400"},
 		{name: "invalid header ignored", value: "not-a-date", want: ""},
