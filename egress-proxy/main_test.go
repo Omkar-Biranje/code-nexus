@@ -595,3 +595,32 @@ func TestNormalizedRetryAfter(t *testing.T) {
 		})
 	}
 }
+
+
+func TestNormalizedRetryAfter(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	future := now.Add(1500 * time.Millisecond).Format(http.TimeFormat)
+	past := now.Add(-time.Second).Format(http.TimeFormat)
+
+	cases := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{name: "integer seconds", value: "5", want: "5"},
+		{name: "zero seconds", value: "0", want: "0"},
+		{name: "http date rounds up", value: future, want: "2"},
+		{name: "past date becomes zero", value: past, want: "0"},
+		{name: "cap excessive seconds", value: "999999", want: "86400"},
+		{name: "invalid header ignored", value: "not-a-date", want: ""},
+		{name: "negative seconds ignored", value: "-3", want: ""},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := normalizedRetryAfter(test.value, now); got != test.want {
+				t.Fatalf("normalizedRetryAfter(%q) = %q, want %q", test.value, got, test.want)
+			}
+		})
+	}
+}
