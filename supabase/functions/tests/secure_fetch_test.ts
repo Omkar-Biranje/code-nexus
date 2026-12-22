@@ -191,3 +191,79 @@ Deno.test("proxy cannot report an unapproved final redirect host", async () => {
     (error: unknown) => error instanceof SafeFetchError && error.code === "blocked_host",
   );
 });
+
+Deno.test('429 retries wait for a bounded Retry-After value', async () => {
+  let calls = 0
+  const delays: number[] = []
+  const body = await fetchSecureSource(
+    { url: sourceUrl, allowedHosts, kind: 'json', maxAttempts: 3 },
+    {
+      resolveHost: publicResolver,
+      sleep: async (milliseconds) => { delays.push(milliseconds) },
+      pinnedFetch: async () => {
+        calls += 1
+        if (calls === 1) return new Response('{"error":"rate_limited"}', {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '2' },
+        })
+        return Response.json({ events: [] })
+      },
+    },
+  )
+
+  assert.equal(body, '{"events":[]}')
+  assert.equal(calls, 2)
+  assert.deepEqual(delays, [2_000])
+})
+
+Deno.test('excessive Retry-After is not retried early inside the same ingestion run', async () => {
+  let calls = 0
+  const delays: number[] = []
+  await assert.rejects(
+    fetchSecureSource(
+      { url: sourceUrl, allowedHosts, kind: 'json', maxAttempts: 3 },
+      {
+        resolveHost: publicResolver,
+        sleep: async (milliseconds) => { delays.push(milliseconds) },
+        pinnedFetch: async () => {
+          calls += 1
+          return new Response('{"error":"rate_limited"}', {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'retry-after': '60' },
+          })
+        },
+      },
+    ),
+    (error: unknown) => error instanceof SafeFetchError &&
+      error.code === 'http_status' &&
+      error.retryAfterMs === 60_000,
+  )
+
+  assert.equal(calls, 1)
+  assert.deepEqual(delays, [])
+})
+
+Deno.test('HTTP-date Retry-After is parsed into a non-negative delay', async () => {
+  const retryAt = new Date(Date.now() + 1_000).toUTCString()
+  let calls = 0
+  const delays: number[] = []
+  await fetchSecureSource(
+    { url: sourceUrl, allowedHosts, kind: 'json', maxAttempts: 2 },
+    {
+      resolveHost: publicResolver,
+      sleep: async (milliseconds) => { delays.push(milliseconds) },
+      pinnedFetch: async () => {
+        calls += 1
+        if (calls === 1) return new Response('{}', {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': retryAt },
+        })
+        return Response.json({ ok: true })
+      },
+    },
+  )
+
+  assert.equal(calls, 2)
+  assert.equal(delays.length, 1)
+  assert.ok((delays[0] ?? -1) >= 0 && (delays[0] ?? Number.POSITIVE_INFINITY) <= 1_000)
+})
