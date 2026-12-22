@@ -4,6 +4,13 @@ Date: 13 December 2026
 
 This guide configures email confirmation and password reset for external student testers on the staging preview. It does not change application code, Vercel environment variables, or the production Supabase project.
 
+## Verified environment mapping — 22 December 2026
+
+- **Production:** Supabase project ref `cdxrypnhpbklqxzjncso` (dashboard name `code-nexus-staging`). Do not use this project for tester SMTP, seed data or disposable accounts.
+- **Staging / Vercel Preview + Development:** Supabase project ref `iwupkcprejgzqwgazgzf` (dashboard name `code-nexus`). This is the only project this guide is allowed to configure.
+
+The dashboard project names are misleading. Verify the project ref in the dashboard URL before saving any Auth or SMTP setting.
+
 ## Which email provider should be used?
 
 Use one of these approaches:
@@ -21,7 +28,7 @@ Supabase custom SMTP works on the Free plan; there is no need to upgrade Supabas
 4. Return to Resend and click the domain verification action. Continue only when Resend marks sending as verified.
 5. In Resend, create an API key with sending permission. Keep it private.
 6. Open the Code Nexus **staging** project SMTP page:
-   https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/smtp
+   https://supabase.com/dashboard/project/iwupkcprejgzqwgazgzf/auth/smtp
 7. Enable **Custom SMTP** and enter:
 
    | Supabase field | Value |
@@ -46,7 +53,7 @@ Use a separate Gmail account just for Code Nexus test messages if possible.
 3. Open https://myaccount.google.com/apppasswords and create an App Password for Code Nexus. Google may not show App Passwords for managed school/work accounts, accounts using only security keys, or Advanced Protection accounts.
 4. Keep the generated App Password private. Do not send it to me or paste it into GitHub/Vercel.
 5. Open the Code Nexus **staging** project SMTP page:
-   https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/smtp
+   https://supabase.com/dashboard/project/iwupkcprejgzqwgazgzf/auth/smtp
 6. Enable **Custom SMTP** and enter:
 
    | Supabase field | Value |
@@ -67,20 +74,17 @@ After enabling custom SMTP in the Supabase Dashboard, the default Auth email rat
 ## Set the staging Site URL and callback allowlist
 
 Open:
-https://supabase.com/dashboard/project/cdxrypnhpbklqxzjncso/auth/url-configuration
+https://supabase.com/dashboard/project/iwupkcprejgzqwgazgzf/auth/url-configuration
 
-Set **Site URL** to exactly:
+Set **Site URL** to the exact origin of the current Vercel **Preview** deployment that uses the staging environment variables. Copy the current deployment URL from Vercel; do not reuse an old PR preview URL and do not use the production alias.
 
-```text
-https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app
-```
-
-Add these **Allowed Redirect URLs** (one per entry):
+Add this **Allowed Redirect URL**:
 
 ```text
-https://code-nexus-git-feature-hosted-event-registrati-5880a1-hackmind1.vercel.app/**
 https://code-nexus-*-hackmind1.vercel.app/**
 ```
+
+The wildcard covers Code Nexus Vercel preview deployment hostnames. Keep the Site URL set to one actual, current Preview origin; do not put a placeholder or the production URL in this field.
 
 For local Vite testing, optionally add:
 

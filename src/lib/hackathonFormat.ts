@@ -113,11 +113,19 @@ export function hasMeaningfulPrize(record: Pick<HackathonRecord, 'prize_amount' 
   return record.prize_amount != null || Boolean(record.prize_description?.trim())
 }
 
+/**
+ * Only HTTPS links may be opened as external organiser/event destinations.
+ * HTTP is intentionally excluded even though ingestion may retain it as
+ * source data, because users should not be sent to an unencrypted form.
+ */
 export function isSafeExternalHttpUrl(value: string | null | undefined): value is string {
   if (!value) return false
   try {
     const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    return parsed.protocol === 'https:'
+      && Boolean(parsed.hostname)
+      && !parsed.username
+      && !parsed.password
   } catch {
     return false
   }
