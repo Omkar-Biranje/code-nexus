@@ -1234,3 +1234,7 @@ main aside { box-shadow:0 10px 28px rgba(21,34,56,.045); backdrop-filter:none; }
   border-top-color: #e6bd76;
   color: #8d5c16;
 }
+
+
+/* Route headings are programmatically focused (tabIndex=-1), not sequential tab stops. */
+h1[tabindex="-1"]:focus { outline: none; }

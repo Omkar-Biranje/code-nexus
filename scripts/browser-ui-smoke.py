@@ -230,6 +230,18 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             self._send_json({})
 
 
+def assert_route_heading_focus(page, heading_name: str) -> None:
+    heading = page.get_by_role("heading", name=heading_name, level=1)
+    expect(heading).to_be_focused()
+    state = heading.evaluate(
+        "(el) => ({tabIndex:el.tabIndex, outlineStyle:getComputedStyle(el).outlineStyle, outlineWidth:getComputedStyle(el).outlineWidth})"
+    )
+    assert state["tabIndex"] == -1, f"Route heading lost programmatic focus target: {state}"
+    assert state["outlineStyle"] == "none" or state["outlineWidth"] == "0px", (
+        f"Programmatically focused route heading still shows a decorative focus outline: {state}"
+    )
+
+
 def wait_for_explore_terminal_state(page) -> None:
     page.wait_for_function(
         r"""() => {
@@ -271,6 +283,21 @@ def main() -> None:
         assert not custom_cursor_active, "A custom cursor must not override the native pointer on the homepage."
         expect(desktop.locator(".cnx-cursor-ring")).to_have_count(0)
         print("PASS: homepage uses the native cursor (custom cursor component is not mounted)")
+        # The desktop logged-out header must expose the expected auth/navigation actions.
+        header = desktop.locator("header")
+        expect(header.get_by_role("link", name="Dashboard", exact=True)).to_be_visible()
+        expect(header.get_by_role("link", name="Log In", exact=True)).to_be_visible()
+        expect(header.get_by_role("link", name="Get Started", exact=True)).to_be_visible()
+        desktop.set_viewport_size({"width": 390, "height": 844})
+        assert_no_horizontal_overflow(desktop, 390)
+        desktop.get_by_role("button", name="Open navigation menu").click()
+        mobile_nav = desktop.get_by_role("navigation", name="Mobile primary")
+        expect(mobile_nav.get_by_role("link", name="Dashboard", exact=True)).to_be_visible()
+        expect(mobile_nav.get_by_role("link", name="Log In", exact=True)).to_be_visible()
+        expect(mobile_nav.get_by_role("link", name="Get Started", exact=True)).to_be_visible()
+        desktop.get_by_role("button", name="Close navigation menu").click()
+        desktop.set_viewport_size({"width": 1440, "height": 1000})
+        print("PASS: desktop and mobile logged-out header actions")
         expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
@@ -458,6 +485,7 @@ def main() -> None:
         compare_browser.set_viewport_size({"width": 1440, "height": 1000})
         compare_browser.goto(BASE_URL + "/teams", wait_until="networkidle", timeout=60000)
         expect(compare_browser.get_by_role("heading", name="Find your people")).to_be_visible()
+        assert_route_heading_focus(compare_browser, "Find your people")
         expect(compare_browser.get_by_role("button", name="Create a team")).to_be_visible()
         expect(compare_browser.get_by_role("heading", name="No recruiting teams yet")).to_be_visible()
         compare_browser.get_by_role("button", name=re.compile(r"^My requests")).click()
@@ -483,6 +511,7 @@ def main() -> None:
         # zero-value metrics and five filters that cannot return any results.
         compare_browser.goto(BASE_URL + "/tasks", wait_until="networkidle", timeout=60000)
         expect(compare_browser.get_by_role("heading", name="Task manager")).to_be_visible()
+        assert_route_heading_focus(compare_browser, "Task manager")
         expect(compare_browser.get_by_role("heading", name="Join or create a team to start managing tasks")).to_be_visible()
         expect(compare_browser.locator(".cnx-task-filters")).to_have_count(0)
         expect(compare_browser.locator(".cnx-metric-tile")).to_have_count(0)
