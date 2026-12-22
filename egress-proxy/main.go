@@ -278,6 +278,9 @@ func (p *egressProxy) fetchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if retryAfter := normalizedRetryAfter(response.Header.Get("Retry-After"), time.Now()); retryAfter != "" {
+			w.Header().Set("Retry-After", retryAfter)
+		}
 		if response.StatusCode == http.StatusTooManyRequests {
 			writeError(w, http.StatusTooManyRequests, "source_rate_limited")
 			return
@@ -653,6 +656,41 @@ func isPublicIP(ip net.IP) bool {
 		}
 	}
 	return true
+}
+
+// normalizedRetryAfter converts an upstream Retry-After value into safe integer seconds.
+ // It forwards only valid numeric or HTTP-date values. Values above one day are
+ // capped so the downstream ingestion client can decline an in-run retry.
+func normalizedRetryAfter(value string, now time.Time) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	if seconds, err := strconv.Atoi(value); err == nil {
+		if seconds < 0 {
+			return ""
+		}
+		if seconds > 86400 {
+			seconds = 86400
+		}
+		return strconv.Itoa(seconds)
+	}
+	retryAt, err := http.ParseTime(value)
+	if err != nil {
+		return ""
+	}
+	delay := retryAt.Sub(now)
+	if delay < 0 {
+		delay = 0
+	}
+	if delay > 24*time.Hour {
+		delay = 24 * time.Hour
+	}
+	seconds := int(delay / time.Second)
+	if delay%time.Second != 0 {
+		seconds++
+	}
+	return strconv.Itoa(seconds)
 }
 
 func writeError(w http.ResponseWriter, status int, code string) {
