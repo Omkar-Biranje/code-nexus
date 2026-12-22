@@ -23,6 +23,8 @@ function navLinkClassName({ isActive }: { isActive: boolean }): string {
 function SiteHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuToggleRef = useRef<HTMLButtonElement>(null)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
+  const accountToggleRef = useRef<HTMLButtonElement>(null)
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -84,6 +86,31 @@ function SiteHeader() {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isMenuOpen])
 
+  useEffect(() => {
+    if (!isAccountMenuOpen) return
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target
+      if (target instanceof Node && !accountMenuRef.current?.contains(target)) {
+        setIsAccountMenuOpen(false)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setIsAccountMenuOpen(false)
+      window.requestAnimationFrame(() => accountToggleRef.current?.focus())
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isAccountMenuOpen])
+
   const closeMenu = () => { setIsMenuOpen(false); setIsAccountMenuOpen(false) }
 
   async function signOut() {
@@ -103,7 +130,7 @@ function SiteHeader() {
         <Link to="/dashboard" onClick={closeMenu} className={getButtonClassName('outline', base || 'px-3 py-2')}>
           Dashboard
         </Link>
-        <Link to="/organizer" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Organizer</Link>
+        <Link to="/organizer" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>Become an organizer</Link>
         <Link to="/my-registrations" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>My registrations</Link>
         <Link to="/profile" onClick={closeMenu} className={mobile ? getButtonClassName('outline', base) : 'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#65738B] transition hover:bg-white hover:text-[#4263EB]'}>
           <UserRound className="h-4 w-4" aria-hidden="true" /> Profile
@@ -140,25 +167,76 @@ function SiteHeader() {
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unreadCount > 0 ? <span className="absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span> : null}
         </Link>
-        <div className="relative">
-          <button type="button" aria-expanded={isAccountMenuOpen} aria-haspopup="true" onClick={() => setIsAccountMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-xl border border-[#E4EAF3] bg-white px-3 py-2 text-sm font-semibold text-[#46556E] shadow-sm transition hover:border-[#CCD7EC] hover:bg-[#F8FAFF]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-[#EEF1FF] to-[#E8F8F8] text-[#5264CE]"><UserRound className="h-3.5 w-3.5" aria-hidden="true" /></span>
+        <div className="relative" ref={accountMenuRef}>
+          <button
+            ref={accountToggleRef}
+            id="account-menu-toggle"
+            type="button"
+            aria-expanded={isAccountMenuOpen}
+            aria-haspopup="true"
+            aria-controls="account-menu-panel"
+            aria-label={isAccountMenuOpen ? 'Close account menu' : 'Open account menu'}
+            onClick={() => setIsAccountMenuOpen((open) => !open)}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#DCE3F2] bg-white px-3 py-2 text-sm font-semibold text-[#34445E] shadow-sm transition hover:border-[#BAC7F3] hover:bg-[#F5F7FF] hover:text-[#354DB8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4263EB] motion-reduce:transition-none"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#E7EBFF] to-[#DDF6F5] text-[#465BC8]"><UserRound className="h-4 w-4" aria-hidden="true" /></span>
             <span>Account</span>
             <ChevronDown className={isAccountMenuOpen ? 'h-3.5 w-3.5 rotate-180 transition' : 'h-3.5 w-3.5 transition'} aria-hidden="true" />
           </button>
           {isAccountMenuOpen ? (
-            <div className="cnx-menu-panel absolute right-0 top-full z-50 mt-2 w-60 p-2">
-              <p className="truncate border-b border-[#EDF0F6] px-3 pb-2 pt-1 text-xs text-[#8995A8]">{user.email ?? 'Signed-in account'}</p>
-              <div className="pt-2">
-                <Link to="/profile" onClick={closeMenu} className="cnx-menu-item"><UserRound className="h-4 w-4" />Profile</Link>
-                <Link to="/my-registrations" onClick={closeMenu} className="cnx-menu-item"><CalendarDays className="h-4 w-4" />My registrations</Link>
-                <Link to="/organizer" onClick={closeMenu} className="cnx-menu-item"><Users className="h-4 w-4" />Organizer portal</Link>
-                <Link to="/skill-gaps" onClick={closeMenu} className="cnx-menu-item"><Target className="h-4 w-4" />Skill gap analysis</Link>
-                <Link to="/project-guides" onClick={closeMenu} className="cnx-menu-item"><BookOpen className="h-4 w-4" />Project guides</Link>
-                {isAdmin ? <Link to="/admin" onClick={closeMenu} className="cnx-menu-item"><ShieldCheck className="h-4 w-4" />Admin operations</Link> : null}
+            <div id="account-menu-panel" aria-labelledby="account-menu-toggle" className="cnx-menu-panel absolute right-0 top-full z-50 mt-3 w-72">
+              <div className="cnx-menu-profile">
+                <span className="cnx-menu-profile-avatar"><UserRound className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="min-w-0">
+                  <span className="cnx-menu-profile-title">Your account</span>
+                  <span className="cnx-menu-profile-email">{user.email ?? 'Signed-in account'}</span>
+                </span>
               </div>
-              <div className="mt-2 border-t border-[#EDF0F6] pt-2">
-                <button type="button" onClick={() => void signOut()} className="cnx-menu-item w-full text-left text-rose-600 hover:bg-rose-50 hover:text-rose-700">Sign out</button>
+
+              <div className="cnx-menu-section" aria-label="Account">
+                <p className="cnx-menu-section-label">ACCOUNT</p>
+                <NavLink to="/profile" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><UserRound className="h-4 w-4" aria-hidden="true" /></span><span>Profile</span>
+                </NavLink>
+                <NavLink to="/my-registrations" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><CalendarDays className="h-4 w-4" aria-hidden="true" /></span><span>My registrations</span>
+                </NavLink>
+                <NavLink to="/notifications" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><Bell className="h-4 w-4" aria-hidden="true" /></span><span>Notifications</span>
+                  {unreadCount > 0 ? <span className="cnx-menu-count">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+                </NavLink>
+              </div>
+
+              <div className="cnx-menu-section" aria-label="Workspace tools">
+                <p className="cnx-menu-section-label">WORKSPACE</p>
+                <NavLink to="/organizer" onClick={closeMenu} aria-label="Become an organizer" aria-describedby="organizer-access-help" className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><Users className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="min-w-0">
+                    <span className="block">Become an organizer</span>
+                    <span id="organizer-access-help" className="mt-0.5 block text-[10px] font-medium leading-4 text-[#8995A9]">Apply for access · verified members manage events</span>
+                  </span>
+                </NavLink>
+                <NavLink to="/skill-gaps" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><Target className="h-4 w-4" aria-hidden="true" /></span><span>Skill gap analysis</span>
+                </NavLink>
+                <NavLink to="/project-guides" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                  <span className="cnx-menu-icon"><BookOpen className="h-4 w-4" aria-hidden="true" /></span><span>Project guides</span>
+                </NavLink>
+              </div>
+
+              {isAdmin ? (
+                <div className="cnx-menu-section" aria-label="Administration">
+                  <p className="cnx-menu-section-label">ADMINISTRATION</p>
+                  <NavLink to="/admin" onClick={closeMenu} className={({ isActive }) => 'cnx-menu-item' + (isActive ? ' is-active' : '')}>
+                    <span className="cnx-menu-icon"><ShieldCheck className="h-4 w-4" aria-hidden="true" /></span><span>Admin operations</span>
+                  </NavLink>
+                </div>
+              ) : null}
+
+              <div className="cnx-menu-footer">
+                <button type="button" onClick={() => void signOut()} className="cnx-menu-item cnx-menu-item-danger w-full text-left">
+                  <span className="cnx-menu-icon"><X className="h-4 w-4" aria-hidden="true" /></span><span>Sign out</span>
+                </button>
               </div>
             </div>
           ) : null}
@@ -268,17 +346,11 @@ function SiteHeader() {
                 </NavLink>
               ),
             )}
-            {user ? (
-              <NavLink
-                to="/my-registrations"
-                className={({ isActive }) => `rounded-lg px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-[#EEF2FF] text-[#4263EB]' : 'text-[#65738B] hover:bg-[#F7F9FC] hover:text-[#172033]'}`}
-                onClick={closeMenu}
-              >
-                My registrations
-              </NavLink>
-            ) : null}
-            <div className={`mt-3 grid grid-cols-1 gap-2 border-t border-[#E5EAF2] pt-3 ${user ? 'sm:grid-cols-2' : 'sm:grid-cols-2'}`}>
-              {accountActions(true)}
+            <div className="cnx-mobile-account-panel mt-3">
+              <p className="cnx-menu-section-label">ACCOUNT AND WORKSPACE</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {accountActions(true)}
+              </div>
             </div>
           </div>
         </nav>

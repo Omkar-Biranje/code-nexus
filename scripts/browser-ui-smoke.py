@@ -7,13 +7,14 @@ tested separately after the staging project's SMTP configuration is completed.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
@@ -22,10 +23,89 @@ BASE_URL = os.environ.get("CODE_NEXUS_BASE_URL", "http://127.0.0.1:4173").rstrip
 ARTIFACTS = Path("artifacts/browser-ui-smoke")
 
 
+def make_compare_fixtures() -> list[dict[str, object]]:
+    options = [
+        ("11111111-1111-4111-8111-111111111111", "CNX QA Hackathon 1", ["React", "Python", "Docker"], ["AI", "Health"]),
+        ("22222222-2222-4222-8222-222222222222", "CNX QA Hackathon 2", ["Java"], ["Robotics"]),
+        ("33333333-3333-4333-8333-333333333333", "CNX QA Hackathon 3", ["React"], ["Web Development"]),
+        ("44444444-4444-4444-8444-444444444444", "CNX QA Hackathon 4", ["Java"], ["AI"]),
+        ("55555555-5555-4555-8555-555555555555", "CNX QA Hackathon 5", ["Java"], ["AI"]),
+    ]
+    records: list[dict[str, object]] = []
+    for event_id, title, skills, themes in options:
+        slug = title.lower().replace(" ", "-")
+        url = f"https://example.org/{slug}"
+        records.append({
+            "id": event_id,
+            "title": title,
+            "slug": slug,
+            "description": "Synthetic browser-only fixture used to verify Compare interactions.",
+            "description_source": "Code Nexus browser smoke fixture",
+            "organizer_name": "Code Nexus QA",
+            "official_url": url,
+            "organizer_website_url": "https://example.org/",
+            "official_event_url": url,
+            "discovery_source_url": url,
+            "registration_url": url + "/register",
+            "registration_host_type": "third_party_listing",
+            "registration_host_name": "example.org (synthetic)",
+            "registration_url_verified_at": "2026-12-15T00:00:00Z",
+            "event_origin": "external",
+            "is_cancelled": False,
+            "source_name": "Synthetic browser fixture",
+            "source_url": url,
+            "source_record_id": event_id,
+            "mode": "online",
+            "location": "Remote",
+            "country": "India",
+            "themes": themes,
+            "skills": skills,
+            "technologies": skills,
+            "difficulty": "Beginner",
+            "eligibility": "Open to first-year Computer Science students",
+            "eligible_branches": ["Computer Science"],
+            "eligible_years": ["1st year"],
+            "team_size_min": 1,
+            "team_size_max": 4,
+            "prize_description": "Synthetic QA prize",
+            "prize_amount": 1000,
+            "currency": "INR",
+            "entry_fee": 0,
+            "registration_start_at": "2026-12-01T00:00:00Z",
+            "registration_deadline": "2027-01-20T23:59:59Z",
+            "event_start_at": "2027-02-10T09:00:00Z",
+            "event_end_at": "2027-02-11T18:00:00Z",
+            "submission_deadline": "2027-02-11T17:00:00Z",
+            "verification_status": "verified",
+            "publication_status": "published",
+            "confidence_score": 0.99,
+            "first_discovered_at": "2026-12-15T00:00:00Z",
+            "last_checked_at": "2026-12-15T00:00:00Z",
+            "last_updated_at": "2026-12-15T00:00:00Z",
+            "created_at": "2026-12-15T00:00:00Z",
+        })
+    return records
+
+
+SMOKE_USER = {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "aud": "authenticated",
+    "role": "authenticated",
+    "email": "compare-smoke@example.invalid",
+    "email_confirmed_at": "2026-12-15T00:00:00Z",
+    "app_metadata": {"provider": "email", "providers": ["email"]},
+    "user_metadata": {},
+    "created_at": "2026-12-01T00:00:00Z",
+}
+
+
 class MockSupabaseHandler(BaseHTTPRequestHandler):
-    """Small deterministic PostgREST stub for cold-load and timeout UI tests."""
+    """Deterministic PostgREST/Auth stub for public and authenticated UI flows."""
 
     delay_hackathons = False
+    compare_fixture_enabled = False
+    compare_profile_mode = "complete"
+    compare_records = make_compare_fixtures()
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -44,27 +124,104 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
         self._write_cors_headers()
         self.end_headers()
 
-    def do_GET(self) -> None:
-        if urlsplit(self.path).path != "/rest/v1/hackathons":
-            body = b"{}"
-            self.send_response(200)
-        else:
-            if self.__class__.delay_hackathons:
-                # Stay pending beyond the app's 8-second request deadline.
-                time.sleep(10)
-            body = b"[]"
-            self.send_response(200)
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self._write_cors_headers()
+        self.send_header("Content-Range", "*/0")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
+    def _send_json(self, payload: object, content_range: str = "0-0/0") -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(200)
         self._write_cors_headers()
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Range", "0-0/0")
+        self.send_header("Content-Range", content_range)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         try:
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
-            # The browser correctly aborts the deliberately delayed request.
             pass
+
+    def do_GET(self) -> None:
+        parsed = urlsplit(self.path)
+        path = parsed.path
+        if path == "/rest/v1/hackathons":
+            if self.__class__.delay_hackathons:
+                # Stay pending beyond the app's 8-second request deadline.
+                time.sleep(10)
+                self._send_json([])
+                return
+            if self.__class__.compare_fixture_enabled:
+                query = parse_qs(parsed.query)
+                id_filter = query.get("id", [""])[0]
+                selected = self.__class__.compare_records
+                if self.__class__.compare_profile_mode == "screenshot":
+                    selected = [dict(record) for record in selected]
+                    for record in selected:
+                        if record["id"] == "11111111-1111-4111-8111-111111111111":
+                            record.update({
+                                "skills": [],
+                                "technologies": [],
+                                "themes": ["Health"],
+                                "eligible_branches": [],
+                                "eligible_years": [],
+                                "mode": "online",
+                            })
+                if id_filter.startswith("eq."):
+                    event_id = id_filter[3:]
+                    selected = [record for record in selected if record["id"] == event_id]
+                if "application/vnd.pgrst.object+json" in self.headers.get("Accept", ""):
+                    payload: object = selected[0] if selected else None
+                else:
+                    payload = selected
+                self._send_json(payload, f"0-{max(0, len(selected) - 1)}/{len(selected)}")
+                return
+            self._send_json([])
+            return
+
+        if path == "/auth/v1/user":
+            self._send_json(SMOKE_USER)
+            return
+        if path == "/rest/v1/student_profiles":
+            if self.__class__.compare_profile_mode == "screenshot":
+                interests = ["AI"]
+            else:
+                interests = ["AI", "Web Development"]
+            self._send_json({
+                "branch": "Computer Science",
+                "semester": 1,
+                "country": "India",
+                "interests": interests,
+            })
+            return
+        if path == "/rest/v1/student_skills":
+            if self.__class__.compare_profile_mode in ("screenshot", "no-skills"):
+                self._send_json([])
+            else:
+                self._send_json([
+                    {"skill_name": "React", "proficiency": 2},
+                    {"skill_name": "Python", "proficiency": 3},
+                ])
+            return
+        if path == "/rest/v1/saved_hackathons":
+            self._send_json(None)
+            return
+        if path == "/rest/v1/user_notifications":
+            self._send_json([])
+            return
+        if path.startswith("/rest/v1/"):
+            self._send_json([])
+            return
+        self._send_json({})
+
+    def do_POST(self) -> None:
+        path = urlsplit(self.path).path
+        if path == "/rest/v1/rpc/is_admin":
+            self._send_json(False)
+        else:
+            self._send_json({})
 
 
 def wait_for_explore_terminal_state(page) -> None:
@@ -102,10 +259,33 @@ def main() -> None:
 
         response = desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         assert response is not None and response.status == 200, "Home page did not return HTTP 200"
+        custom_cursor_active = desktop.evaluate(
+            "() => document.documentElement.classList.contains('cnx-custom-cursor')"
+        )
+        assert not custom_cursor_active, "A custom cursor must not override the native pointer on the homepage."
+        expect(desktop.locator(".cnx-cursor-ring")).to_have_count(0)
+        print("PASS: homepage uses the native cursor (custom cursor component is not mounted)")
         expect(desktop.get_by_role("heading", name="Find hackathons. Find teammates. Build smarter.")).to_be_visible()
         expect(desktop.locator('a[href="/explore"]').first).to_be_visible()
         expect(desktop.get_by_role("heading", name="Why a match makes sense")).to_be_visible()
         expect(desktop.get_by_role("group", name=re.compile("Illustrative Code Nexus workflow")).get_by_role("heading", name="One connected journey")).to_be_visible()
+        footer = desktop.locator("footer")
+        footer.scroll_into_view_if_needed()
+        expect(footer.get_by_role("link", name="Project Guides")).to_be_visible()
+        expect(footer.get_by_role("link", name="Terms of Use")).to_be_visible()
+        expect(footer.get_by_role("link", name="Privacy Notice")).to_be_visible()
+        expect(footer.get_by_role("link", name="Report a public technical issue")).to_be_visible()
+        sitemap_response = desktop.request.get(BASE_URL + "/sitemap.xml")
+        assert sitemap_response.status == 200, "Sitemap did not return HTTP 200"
+        assert "/project-guides</loc>" in sitemap_response.text(), "Sitemap is missing the current project-guides route"
+        robots_response = desktop.request.get(BASE_URL + "/robots.txt")
+        assert robots_response.status == 200, "robots.txt did not return HTTP 200"
+        assert "/sitemap.xml" in robots_response.text(), "robots.txt is missing the sitemap declaration"
+        for legal_path in ["/terms", "/privacy", "/project-guides"]:
+            legal_response = desktop.request.get(BASE_URL + legal_path)
+            assert legal_response.status == 200, f"{legal_path} did not return HTTP 200"
+        print("PASS: homepage footer, legal routes, project guide and issue-report link")
+        desktop.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
         desktop.screenshot(path=str(ARTIFACTS / "home-desktop.png"), full_page=True)
         cta_actions = desktop.locator(".cnx-final-cta-actions")
         cta_actions.scroll_into_view_if_needed()
@@ -119,6 +299,168 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Which hackathon fits your next move?")).to_be_visible()
         expect(desktop.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
         print("PASS: profile-aware Compare empty state")
+
+        # Full Select -> Match -> Decide interaction with deterministic local test fixtures.
+        MockSupabaseHandler.compare_fixture_enabled = True
+        compare_browser = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+        compare_browser.on("pageerror", lambda error: page_errors.append(str(error)))
+        compare_browser.add_init_script("""
+          const now = Math.floor(Date.now() / 1000);
+          const user = {
+            id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            aud: "authenticated",
+            role: "authenticated",
+            email: "compare-smoke@example.invalid",
+            email_confirmed_at: "2026-12-15T00:00:00Z",
+            app_metadata: { provider: "email", providers: ["email"] },
+            user_metadata: {},
+            created_at: "2026-12-01T00:00:00Z"
+          };
+          localStorage.setItem("sb-127-auth-token", JSON.stringify({
+            access_token: "browser-smoke-access-token",
+            token_type: "bearer",
+            expires_in: 3600,
+            expires_at: now + 3600,
+            refresh_token: "browser-smoke-refresh-token",
+            user
+          }));
+        """)
+        compare_browser.goto(BASE_URL + "/explore", wait_until="networkidle", timeout=60000)
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', '[]')")
+        expect(compare_browser.locator(".cnx-event-card")).to_have_count(5)
+        fixture_cards = compare_browser.locator(".cnx-event-card")
+        for index in range(4):
+            card = fixture_cards.nth(index)
+            card.get_by_role("button", name="Compare", exact=True).click()
+            expect(card.get_by_role("button", name="In compare", exact=True)).to_be_visible()
+        fifth_card = fixture_cards.nth(4)
+        fifth_card.get_by_role("button", name="Compare", exact=True).click()
+        expect(fifth_card.get_by_role("status")).to_contain_text("You can compare up to four hackathons.")
+        selected_count = compare_browser.evaluate("() => JSON.parse(localStorage.getItem('code-nexus:compare:v1') || '[]').length")
+        assert selected_count == 4, f"Compare limit stored {selected_count} items instead of four"
+        print("PASS: Explore Compare toggle, local persistence and four-event limit")
+
+        compare_browser.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        expect(compare_browser.locator(".cnx-compare-card")).to_have_count(4)
+        expect(compare_browser.locator(".cnx-recommendation")).to_be_visible()
+        expect(compare_browser.locator(".cnx-compare-card.is-best")).to_have_count(1)
+        complete_fixture_card = compare_browser.locator(".cnx-compare-card").filter(has_text="CNX QA Hackathon 1")
+        expect(complete_fixture_card.get_by_text("57%", exact=True)).to_be_visible()
+        expect(complete_fixture_card.get_by_text("Evidence coverage: 100%", exact=False)).to_be_visible()
+        best_title = compare_browser.locator(".cnx-compare-card.is-best h3").inner_text()
+        assert best_title == "CNX QA Hackathon 3", f"Unexpected best-match result: {best_title}"
+        expect(compare_browser.get_by_role("heading", name="Quick decision matrix")).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="Compatibility breakdown")).to_be_visible()
+        print("PASS: populated Compare board, profile compatibility and best-match highlight")
+
+        compare_browser.get_by_role("button", name="Remove CNX QA Hackathon 2").click()
+        expect(compare_browser.locator(".cnx-compare-card")).to_have_count(3)
+        compare_browser.reload(wait_until="networkidle")
+        expect(compare_browser.locator(".cnx-compare-card")).to_have_count(3)
+        persisted_count = compare_browser.evaluate("() => JSON.parse(localStorage.getItem('code-nexus:compare:v1') || '[]').length")
+        assert persisted_count == 3, f"Compare removal was not persisted: {persisted_count}"
+        expect(compare_browser.get_by_role("button", name="Clear shortlist")).to_be_visible()
+        compare_browser.get_by_role("button", name="Clear shortlist").click()
+        expect(compare_browser.get_by_role("heading", name="Your decision board is empty")).to_be_visible()
+        print("PASS: Compare remove, reload persistence and clear-board action")
+
+        # Missing-skills regression: the same event keeps fixed weights and shows 43%/55%.
+        MockSupabaseHandler.compare_profile_mode = "no-skills"
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', JSON.stringify(['11111111-1111-4111-8111-111111111111']))")
+        compare_browser.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        no_skills_card = compare_browser.locator(".cnx-compare-card").first
+        expect(no_skills_card.get_by_text("43%", exact=True)).to_be_visible()
+        expect(no_skills_card.get_by_text("Evidence coverage: 55%", exact=False)).to_be_visible()
+        expect(no_skills_card.get_by_text("Provisional best option — incomplete profile data", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_role("link", name="Complete profile").first).to_have_attribute("href", "/profile")
+        print("PASS: missing-skills 43%/55% fixture and provisional recommendation")
+
+        # Screenshot regression: unknown skills/eligibility plus 0% interest and online format
+        # must produce 10% fit at 35% evidence coverage, never a definitive best-match label.
+        MockSupabaseHandler.compare_profile_mode = "screenshot"
+        compare_browser.evaluate("() => localStorage.setItem('code-nexus:compare:v1', JSON.stringify(['11111111-1111-4111-8111-111111111111']))")
+        compare_browser.goto(BASE_URL + "/compare", wait_until="networkidle", timeout=60000)
+        screenshot_card = compare_browser.locator(".cnx-compare-card").first
+        expect(screenshot_card.get_by_text("10%", exact=True)).to_be_visible()
+        expect(screenshot_card.get_by_text("Evidence coverage: 35%", exact=False)).to_be_visible()
+        expect(screenshot_card.get_by_text("Provisional best option — incomplete profile data", exact=True)).to_be_visible()
+        expect(screenshot_card.get_by_text("Low evidence", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_text("Your profile is incomplete", exact=True)).to_be_visible()
+        expect(compare_browser.locator(".cnx-compare-card.is-best")).to_have_count(0)
+        unknown_row = screenshot_card.locator(".cnx-compare-signal-row").filter(has_text="Skills and technologies")
+        expect(unknown_row.locator(".cnx-compare-signal.is-unknown")).to_be_visible()
+        expect(unknown_row.locator(".cnx-compare-signal-track")).to_have_count(0)
+        methodology = compare_browser.locator(".cnx-compare-method")
+        methodology.locator("summary").click()
+        expect(methodology).to_contain_text("Skills 45%, Interests 25%, Branch/year eligibility 20%, and Format/location 10%")
+        expect(methodology).to_contain_text("Unknown signals count as 0 points")
+        expect(methodology).to_contain_text("Evidence coverage equals the total weight of known signals divided by 100")
+        print("PASS: incomplete-profile 10%/35% fixture, provisional recommendation and unknown-signal presentation")
+        MockSupabaseHandler.compare_profile_mode = "complete"
+
+        # Verify the account menu and dashboard workspace surfaces with a non-admin session.
+        compare_browser.goto(BASE_URL + "/", wait_until="networkidle", timeout=60000)
+        account_toggle = compare_browser.get_by_role("button", name="Open account menu")
+        expect(account_toggle).to_be_visible()
+        account_toggle.click()
+        menu = compare_browser.locator(".cnx-menu-panel")
+        expect(menu).to_be_visible()
+        expect(menu.get_by_role("link", name="Profile")).to_be_visible()
+        expect(menu.get_by_role("link", name="My registrations")).to_be_visible()
+        expect(menu.get_by_role("link", name="Notifications")).to_be_visible()
+        expect(menu.get_by_role("link", name="Become an organizer")).to_be_visible()
+        expect(menu.get_by_text("Apply for access · verified members manage events")).to_be_visible()
+        expect(menu.get_by_role("link", name="Admin operations")).to_have_count(0)
+        panel_style = menu.evaluate("(el) => ({backgroundImage:getComputedStyle(el).backgroundImage, radius:getComputedStyle(el).borderRadius, shadow:getComputedStyle(el).boxShadow})")
+        assert "linear-gradient" in panel_style["backgroundImage"] and panel_style["radius"] != "0px" and panel_style["shadow"] != "none", f"Account menu surface is not styled: {panel_style}"
+        compare_browser.keyboard.press("Escape")
+        expect(menu).to_be_hidden()
+        expect(account_toggle).to_be_focused()
+        print("PASS: account menu grouping, visual surface, non-admin protection and Escape handling")
+
+        compare_browser.goto(BASE_URL + "/dashboard", wait_until="networkidle", timeout=60000)
+        sidebar = compare_browser.locator(".cnx-dashboard-sidebar")
+        expect(sidebar).to_be_visible()
+        sidebar_style = sidebar.evaluate("(el) => ({backgroundImage:getComputedStyle(el).backgroundImage, borderRadius:getComputedStyle(el).borderRadius, boxShadow:getComputedStyle(el).boxShadow})")
+        assert "linear-gradient" in sidebar_style["backgroundImage"] and sidebar_style["borderRadius"] != "0px" and sidebar_style["boxShadow"] != "none", f"Dashboard sidebar surface is not styled: {sidebar_style}"
+        expect(sidebar.get_by_role("link", name="Teams")).to_be_visible()
+        sidebar_toggle = sidebar.locator('button[aria-controls="dashboard-workspace-links"]')
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
+        sidebar_toggle.click()
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "false")
+        sidebar_toggle.click()
+        expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
+        expect(sidebar.get_by_role("link", name="Teams")).to_be_visible()
+        print("PASS: dashboard sidebar background, active navigation and collapse/expand controls")
+
+        compare_browser.set_viewport_size({"width": 390, "height": 844})
+        mobile_workspace_toggle = compare_browser.get_by_role("button", name="Workspace menu")
+        expect(mobile_workspace_toggle).to_be_visible()
+        mobile_workspace_toggle.click()
+        workspace_dialog = compare_browser.get_by_role("dialog", name="Workspace navigation")
+        expect(workspace_dialog).to_be_visible()
+        expect(workspace_dialog.get_by_role("link", name="Teams")).to_be_visible()
+        compare_browser.keyboard.press("Escape")
+        expect(workspace_dialog).to_be_hidden()
+        expect(mobile_workspace_toggle).to_be_focused()
+        compare_browser.screenshot(path=str(ARTIFACTS / "dashboard-sidebar-mobile.png"), full_page=True)
+        print("PASS: mobile dashboard drawer, focus trap and Escape dismissal")
+        compare_browser.close()
+        MockSupabaseHandler.compare_fixture_enabled = False
+
+        # The student guide must explain the current team-request and discussion workflow.
+        desktop.goto(BASE_URL + "/project-guides", wait_until="networkidle", timeout=60000)
+        expect(desktop.get_by_role("heading", name="From a team request to shared tasks")).to_be_visible()
+        expect(desktop.get_by_text("A separate team-wide chat is not available yet")).to_be_visible()
+        expect(desktop.get_by_role("link", name="Find a team")).to_be_visible()
+        print("PASS: team collaboration guide and honest communication scope")
+
+        # The legacy guides route remains a redirect to the current learning path.
+        desktop.goto(BASE_URL + "/guides", wait_until="networkidle", timeout=60000)
+        expect(desktop).to_have_url(re.compile(r"/project-guides$"))
+        expect(desktop.get_by_role("heading", name="Project ideas and learning paths")).to_be_visible()
+        print("PASS: legacy /guides redirect and sitemap target")
+
 
         # Exercise a real client-side route transition and the interactive Explore search.
         desktop.locator('a[href="/explore"]').first.click()
@@ -162,10 +504,15 @@ def main() -> None:
         expect(desktop.get_by_role("heading", name="Create your account")).to_be_visible()
         desktop.locator("#signup-name").fill("Browser Test")
         desktop.locator("#signup-email").fill("browser-test@example.invalid")
+        expect(desktop.locator("#signup-password")).to_have_attribute("minlength", "12")
+        desktop.locator("#signup-password").fill("TooShort123")
+        desktop.locator("#signup-confirm").fill("TooShort123")
+        password_validity = desktop.locator("#signup-password").evaluate("(element) => element.checkValidity()")
+        assert password_validity is False, "An 11-character password must fail the browser's 12-character minimum."
+        desktop.get_by_role("checkbox").check()
         desktop.locator("#signup-password").fill("CodeNexus123")
         desktop.locator("#signup-confirm").fill("Different123")
-        # Consent is mandatory now; accept it so this test reaches password validation.
-        desktop.get_by_role("checkbox").check()
+        # Consent is mandatory; the short-password case was checked above.
         signup_requests: list[str] = []
         desktop.on("request", lambda request: signup_requests.append(request.url) if "/auth/v1/signup" in request.url else None)
         desktop.get_by_role("button", name="Create account").click()
@@ -197,14 +544,25 @@ def main() -> None:
         desktop.goto(BASE_URL + "/login?recovery=1", wait_until="networkidle", timeout=60000)
         expect(desktop.get_by_role("heading", name="Create a new password")).to_be_visible()
         expect(desktop.locator("#new-password")).to_be_visible()
+        expect(desktop.locator("#new-password")).to_have_attribute("minlength", "12")
         expect(desktop.get_by_role("button", name="Update password")).to_be_visible()
         print("PASS: password-recovery callback view")
 
-        # Protected routes must redirect a signed-out visitor to login.
-        desktop.goto(BASE_URL + "/dashboard", wait_until="networkidle", timeout=60000)
-        expect(desktop).to_have_url(re.compile(r"/login\?next="))
-        expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
-        print("PASS: authenticated-route guard redirect")
+        # Protected routes preserve their destination and explain why sign-in is required.
+        for route, destination in [
+            ("/dashboard", "your Dashboard"),
+            ("/teams", "Team Finder"),
+            ("/tasks", "Tasks"),
+            ("/profile", "your Profile"),
+            ("/skill-gaps", "Skill Gap Analysis"),
+        ]:
+            desktop.goto(BASE_URL + route, wait_until="networkidle", timeout=60000)
+            expect(desktop).to_have_url(re.compile(r"/login\?next="))
+            expect(desktop.get_by_role("heading", name="Welcome back")).to_be_visible()
+            expect(desktop.get_by_role("status")).to_contain_text(
+                f"Sign in to continue to {destination}."
+            )
+        print("PASS: five protected routes preserve intent and show route-specific sign-in copy")
 
         # Exercise the mobile navigation and check the main page for accidental overflow.
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1)

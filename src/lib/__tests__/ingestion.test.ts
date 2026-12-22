@@ -43,6 +43,17 @@ describe('ingestion normalization', () => {
     expect(normalized.teamSizeMax).toBe(4)
   })
 
+  it('normalizes explicit structured branch and year eligibility values', () => {
+    const normalized = normalizeEvent({
+      title: 'Eligibility normalization',
+      eligibleBranches: [' CSE ', 'ECE', ''],
+      eligibleYears: ['1st Year', ' 2nd Year '],
+    })
+
+    expect(normalized.eligibleBranches).toEqual(['CSE', 'ECE'])
+    expect(normalized.eligibleYears).toEqual(['1st Year', '2nd Year'])
+  })
+
   it('normalizes known event mode variants and leaves unknown values unset', () => {
     expect(normalizeEventMode('virtual')).toBe('online')
     expect(normalizeEventMode('REMOTE')).toBe('online')
@@ -52,6 +63,39 @@ describe('ingestion normalization', () => {
     expect(normalizeEventMode('hybrid event')).toBe('hybrid')
     expect(normalizeEventMode('unrecognized')).toBeNull()
     expect(normalizeEventMode(null)).toBeNull()
+  })
+})
+
+describe('structured eligibility persistence', () => {
+  it('writes explicit structured eligibility on insert and does not erase it on a sparse refresh', () => {
+    const normalized = normalizeEvent({
+      title: 'Eligibility persistence',
+      officialUrl: 'https://example.com/eligibility',
+      registrationUrl: 'https://example.com/register',
+      organizerName: 'Example Org',
+      registrationDeadline: '2099-01-01T00:00:00Z',
+      sourceName: 'Test Source',
+      sourceUrl: 'https://source.example.com/feed',
+      sourceRecordId: 'eligibility-1',
+      eligibleBranches: ['CSE', 'ECE'],
+      eligibleYears: ['1st Year', '2nd Year'],
+    })
+    const confidence = scoreConfidence(normalized, validateNormalizedEvent(normalized).issues, 'trusted_curated')
+    const inserted = toHackathonInsert(normalized, confidence)
+
+    expect(inserted.eligible_branches).toEqual(['CSE', 'ECE'])
+    expect(inserted.eligible_years).toEqual(['1st Year', '2nd Year'])
+
+    const sparseRefresh = normalizeEvent({
+      title: 'Eligibility persistence',
+      officialUrl: 'https://example.com/eligibility',
+      registrationUrl: 'https://example.com/register',
+    })
+    const sparseConfidence = scoreConfidence(sparseRefresh, validateNormalizedEvent(sparseRefresh).issues, 'trusted_curated')
+    const update = toHackathonUpdate(sparseRefresh, sparseConfidence)
+
+    expect(update).not.toHaveProperty('eligible_branches')
+    expect(update).not.toHaveProperty('eligible_years')
   })
 })
 
@@ -510,6 +554,67 @@ describe('Brabble curated API adapter', () => {
 
     const audience = makeEvent('2 to 4', ['Engineering Students', 'Postgraduate', 'Undergraduate', 'Management'])
     expect(audience.eligibility).toBe('Engineering Students; Postgraduate; Undergraduate; Management')
+  })
+
+  it('passes through explicit branch/year arrays without guessing from broad audience labels', () => {
+    const adapter = new BrabbleJsonApiAdapter({
+      name: 'Brabble.ai',
+      baseUrl: 'https://brabble.ai/api/listings?hub=hackathons',
+      trustedCurated: true,
+    })
+    const normalized = adapter.normalize({
+      sourceRecordId: 'structured-eligibility-1',
+      externalUrl: 'https://brabble.ai/s/structured-eligibility-1',
+      title: 'Structured Eligibility Test',
+      rawPayload: {
+        id: 'structured-eligibility-1',
+        title: 'Structured Eligibility Test',
+        organiser: 'Example Org',
+        url: 'https://example.com/event',
+        shareUrl: 'https://brabble.ai/s/structured-eligibility-1',
+        kind: 'competition',
+        deadline: '2099-01-01T00:00:00Z',
+        eligibility: ['Engineering Students', 'Postgraduate'],
+        eligible_branches: ['CSE', 'ECE'],
+        eligible_years: ['1st Year', '2nd Year'],
+      },
+    })
+
+    expect(normalized.eligibility).toBe('Engineering Students; Postgraduate')
+    expect(normalized.eligibleBranches).toEqual(['CSE', 'ECE'])
+    expect(normalized.eligibleYears).toEqual(['1st Year', '2nd Year'])
+
+    const broadOnly = adapter.normalize({
+      sourceRecordId: 'broad-eligibility-only',
+      externalUrl: 'https://brabble.ai/s/broad-eligibility-only',
+      title: 'Broad Eligibility Only',
+      rawPayload: {
+        id: 'broad-eligibility-only',
+        title: 'Broad Eligibility Only',
+        url: 'https://example.com/broad-event',
+        shareUrl: 'https://brabble.ai/s/broad-eligibility-only',
+        kind: 'competition',
+        eligibility: ['Engineering Students', 'Postgraduate', 'Undergraduate'],
+      },
+    })
+    expect(broadOnly.eligibleBranches).toBeNull()
+    expect(broadOnly.eligibleYears).toBeNull()
+
+    const unrestricted = adapter.normalize({
+      sourceRecordId: 'unrestricted-eligibility',
+      externalUrl: 'https://brabble.ai/s/unrestricted-eligibility',
+      title: 'Unrestricted Eligibility',
+      rawPayload: {
+        id: 'unrestricted-eligibility',
+        title: 'Unrestricted Eligibility',
+        url: 'https://example.com/unrestricted-event',
+        shareUrl: 'https://brabble.ai/s/unrestricted-eligibility',
+        kind: 'competition',
+        eligibility: ['All'],
+      },
+    })
+    expect(unrestricted.eligibleBranches).toEqual(['all'])
+    expect(unrestricted.eligibleYears).toEqual(['all'])
   })
 
   it('maps explicit countries and rejects placeholder organizer values', () => {

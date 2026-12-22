@@ -83,6 +83,8 @@ export class RssFeedAdapter implements SourceAdapter {
       mode: normalizeEventMode(asString(payload.mode)),
       location: asString(payload.location),
       country: asString(payload.country),
+      eligibleBranches: asStringArray(payload.eligible_branches) ?? asStringArray(payload.eligibleBranches),
+      eligibleYears: asStringArray(payload.eligible_years) ?? asStringArray(payload.eligibleYears),
       eventStartAt: asString(payload.eventStartAt),
       eventEndAt: asString(payload.eventEndAt),
       registrationDeadline: asString(payload.registrationDeadline),
@@ -182,6 +184,8 @@ export class HackalendarJsonApiAdapter implements SourceAdapter {
       location: asString(p.venue) ?? asString(p.venueName) ?? asString(p.location) ?? asString(p.cityLabel),
       country: asString(p.countryName) ?? asString(p.countryCode),
       themes: asStringArray(p.themes),
+      eligibleBranches: asStringArray(p.eligible_branches) ?? asStringArray(p.eligibleBranches),
+      eligibleYears: asStringArray(p.eligible_years) ?? asStringArray(p.eligibleYears),
       prizeDescription: p.prizePool == null ? undefined : String(p.prizePool),
       prizeAmount: asNumber(p.prizePool),
       entryFee: p.isFree === true ? 0 : asNumber(p.entryFee),
@@ -418,6 +422,7 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
     const metadataSummary = buildBrabbleMetadataSummary(p)
     const eligibilityTags = asStringArray(p.eligibility) ?? []
     const audienceTags = eligibilityTags.filter(isBrabbleAudienceTag)
+    const allAudiences = audienceTags.length === 1 && /^all$/i.test(audienceTags[0] ?? '')
     const difficultyTag = eligibilityTags.find((tag) => /\b(beginner|intermediate|advanced)\b/i.test(tag))
     const topicTags = eligibilityTags.filter((tag) => !audienceTags.includes(tag) && tag !== difficultyTag)
 
@@ -442,6 +447,10 @@ export class BrabbleJsonApiAdapter implements SourceAdapter {
       themes: topicTags.length > 0 ? topicTags : undefined,
       difficulty: difficultyTag,
       eligibility: audienceTags.length > 0 ? audienceTags.join('; ') : undefined,
+      // Only explicit structured source fields are valid branch/year evidence.
+      // Do not infer degree branches or study years from broad audience labels.
+      eligibleBranches: asStringArray(p.eligible_branches) ?? asStringArray(p.eligibleBranches) ?? (allAudiences ? ['all'] : undefined),
+      eligibleYears: asStringArray(p.eligible_years) ?? asStringArray(p.eligibleYears) ?? (allAudiences ? ['all'] : undefined),
       teamSizeMin: team.min,
       teamSizeMax: team.max,
       prizeDescription: prizeLabel,
@@ -706,6 +715,8 @@ export class ConfiguredJsonApiAdapter implements SourceAdapter {
       technologies: asStringArray(p.technologies),
       difficulty: asString(p.difficulty),
       eligibility: asString(p.eligibility),
+      eligibleBranches: asStringArray(p.eligible_branches) ?? asStringArray(p.eligibleBranches),
+      eligibleYears: asStringArray(p.eligible_years) ?? asStringArray(p.eligibleYears),
       teamSizeMin: asNumber(p.teamSizeMin),
       teamSizeMax: asNumber(p.teamSizeMax),
       prizeDescription: asString(p.prizeDescription),

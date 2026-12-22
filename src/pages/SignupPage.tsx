@@ -54,8 +54,8 @@ function SignupPage() {
       setError('Please review and accept the Terms of Use and Privacy Notice.')
       return
     }
-    if (password.length < 8) {
-      setError('Use a password with at least 8 characters.')
+    if (password.length < 12) {
+      setError('Use a password with at least 12 characters.')
       return
     }
     if (password !== confirmPassword) {
@@ -200,7 +200,7 @@ function SignupPage() {
               <div>
                 <label htmlFor="signup-password" className="mb-2 block text-sm font-semibold text-[#172033]">Password</label>
                 <div className="relative">
-                  <input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" aria-describedby="signup-password-guidance" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 pr-10 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
+                  <input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" aria-describedby="signup-password-guidance" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 12 characters" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 pr-10 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
                   <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8995A9] hover:text-[#4263EB]">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -211,7 +211,7 @@ function SignupPage() {
                 <input id="signup-confirm" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Re-enter password" className="w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-3 text-sm text-[#172033] outline-none transition placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" />
               </div>
             </div>
-            <p id="signup-password-guidance" className="text-xs leading-5 text-[#8995A9]">Use at least 8 characters. A unique passphrase of 12 or more characters is recommended.</p>
+            <p id="signup-password-guidance" className="text-xs leading-5 text-[#8995A9]">Use at least 12 characters and never reuse a password from another site.</p>
 
             <label className="flex items-start gap-3 text-xs leading-5 text-[#65738B]">
               <input type="checkbox" checked={termsAccepted} onChange={event => setTermsAccepted(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#4263EB] focus:ring-[#4263EB]" />

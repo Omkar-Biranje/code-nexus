@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { AlertCircle, ArrowLeft, CalendarDays, Check, Plus, UserRound, Users, Sparkles } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CalendarDays, Check, MessageSquare, Plus, UserRound, Users, Sparkles } from 'lucide-react'
 import { analyseSkillGaps, type SkillGap } from '../lib/matching'
 import { getSupabaseClient } from '../lib/supabase'
 import type { Tables } from '../types/database'
@@ -31,6 +31,7 @@ function ProjectWorkspacePage(){
   const [members,setMembers]=useState<Array<{member:Member;profile:Profile|null}>>([])
   const [tasks,setTasks]=useState<Task[]>([])
   const [comments,setComments]=useState<Comment[]>([])
+  const [commentCounts,setCommentCounts]=useState<Record<string,number>>({})
   const [joinRequests,setJoinRequests]=useState<Array<{request:JoinRequest;profile:Profile|null}>>([])
   const [skillGaps,setSkillGaps]=useState<SkillGap[]>([])
   const [hiddenSkillMembers,setHiddenSkillMembers]=useState(0)
@@ -56,7 +57,7 @@ function ProjectWorkspacePage(){
   },[supabase])
 
   const load=useCallback(async()=>{
-    if(!supabase){setError('Supabase is not configured.');setLoading(false);return}
+    if(!supabase){setError('Your team workspace is temporarily unavailable. Please try again later.');setLoading(false);return}
     setError('')
     const [{data:auth},{data:teamRow,error:teamError}]=await Promise.all([
       supabase.auth.getUser(),
@@ -81,11 +82,13 @@ function ProjectWorkspacePage(){
       ? await supabase.from('student_profiles').select('*').in('user_id',memberIds)
       : {data:[],error:null}
     if(profileRes.error){setError(profileRes.error.message);setLoading(false);return}
-    const [skillsRes,requestProfilesRes]=await Promise.all([
+    const taskIds=(taskRes.data??[]).map(task=>task.id)
+    const [skillsRes,requestProfilesRes,commentCountRes]=await Promise.all([
       memberIds.length ? supabase.from('student_skills').select('*').in('user_id',memberIds) : Promise.resolve({data:[],error:null}),
       (requestsRes.data??[]).length ? supabase.from('student_profiles').select('*').in('user_id',(requestsRes.data??[]).map(request=>request.applicant_id)) : Promise.resolve({data:[],error:null}),
+      taskIds.length ? supabase.from('task_comments').select('task_id').in('task_id',taskIds) : Promise.resolve({data:[],error:null}),
     ])
-    if(skillsRes.error||requestProfilesRes.error){setError(skillsRes.error?.message??requestProfilesRes.error?.message??'Unable to load team skill information.');setLoading(false);return}
+    if(skillsRes.error||requestProfilesRes.error||commentCountRes.error){setError(skillsRes.error?.message??requestProfilesRes.error?.message??commentCountRes.error?.message??'Unable to load team collaboration details.');setLoading(false);return}
     const visibleSkills=skillsRes.data??[]
     const discoverableMembers=(profileRes.data??[]).filter(profile=>profile.discoverable).map(profile=>profile.user_id)
     const membersWithPrivateSkills=memberIds.filter(id=>!discoverableMembers.includes(id)&&id!==auth.user.id)
@@ -96,13 +99,19 @@ function ProjectWorkspacePage(){
     setTeam(teamRow)
     setMembers(memberRows.map(member=>({member,profile:(profileRes.data??[]).find(profile=>profile.user_id===member.user_id)??null})))
     setTasks(taskRes.data??[])
-    if(selectedTask && !(taskRes.data??[]).some(task=>task.id===selectedTask)) setSelectedTask('')
+    const nextCommentCounts:Record<string,number>={}
+    for(const row of commentCountRes.data??[]) nextCommentCounts[row.task_id]=(nextCommentCounts[row.task_id]??0)+1
+    setCommentCounts(nextCommentCounts)
+    if(selectedTask && !(taskRes.data??[]).some(task=>task.id===selectedTask)) {
+      setSelectedTask('')
+      setComments([])
+    }
     setLoading(false)
   },[supabase,projectId,selectedTask])
 
 
 
-  // The effect starts an asynchronous Supabase request; state updates occur after network responses.
+  // The effect starts asynchronous Supabase reads after route and selected-task changes.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(()=>{void load()},[load])
 
@@ -119,13 +128,15 @@ function ProjectWorkspacePage(){
       .on('postgres_changes',{event:'*',schema:'public',table:'project_tasks',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'team_members',filter:`team_id=eq.${projectId}`},()=>{void load()})
       .on('postgres_changes',{event:'*',schema:'public',table:'team_join_requests',filter:`team_id=eq.${projectId}`},()=>{void load()})
-      .on('postgres_changes',{event:'*',schema:'public',table:'task_comments'},payload=>{
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'task_comments'},payload=>{
         const changed=payload.new as {task_id?:string}
-        if(!selectedTask||changed.task_id===selectedTask) void loadComments(selectedTask)
+        if(!changed.task_id || !tasks.some(task=>task.id===changed.task_id))return
+        void load()
+        if(changed.task_id===selectedTask) void loadComments(changed.task_id)
       })
       .subscribe(status=>setConnection(status==='SUBSCRIBED'?'live':status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'fallback':'connecting'))
     return()=>{void supabase.removeChannel(channel)}
-  },[supabase,projectId,load,selectedTask,loadComments])
+  },[supabase,projectId,load,selectedTask,loadComments,tasks])
 
 
 
@@ -267,7 +278,12 @@ function ProjectWorkspacePage(){
     setBusy(true);setError('')
     const {error:commentError}=await supabase.from('task_comments').insert({task_id:selectedTask,author_id:userId,body:commentDraft.trim()})
     if(commentError)setError(commentError.message)
-    else{setCommentDraft('');await loadComments(selectedTask);setNotice('Comment added.')}
+    else{
+      setCommentDraft('')
+      setCommentCounts(current=>({...current,[selectedTask]:(current[selectedTask]??0)+1}))
+      await loadComments(selectedTask)
+      setNotice('Comment added.')
+    }
     setBusy(false)
   }
 
@@ -296,9 +312,20 @@ function ProjectWorkspacePage(){
       </section>
       <section id="join-requests" className="cnx-workspace-insight rounded-2xl border border-[#E5EAF2] bg-white p-5">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-[#4263EB]"/><h2 className="font-semibold text-[#172033]">Join requests</h2><span className="rounded-full bg-[#EEF2FF] px-2 py-0.5 text-xs font-semibold text-[#4263EB]">{joinRequests.length}</span></div>
-        {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p><div className="mt-3 flex gap-2"><button disabled={busy||team.status!=='recruiting'||team.visibility!=='discoverable'} onClick={()=>void reviewJoinRequest(request.id,true)} title={team.status!=='recruiting'||team.visibility!=='discoverable'?'This team is no longer accepting public join requests':undefined} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{team.status==='recruiting'&&team.visibility==='discoverable'?'Accept':'Not accepting'}</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
+        {joinRequests.length ? <div className="mt-4 space-y-3">{joinRequests.map(({request,profile})=><div key={request.id} className="rounded-xl border border-[#E5EAF2] p-3"><p className="text-sm font-semibold text-[#172033]">{profile?.display_name??'Student profile private'}</p><p className="mt-1 text-xs text-[#65738B]">{profile?.branch??'Branch not shared'} · Requested {new Date(request.created_at).toLocaleDateString()}</p>{request.message ? <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#F7F9FC] p-3 text-sm leading-6 text-[#47556B]">{request.message}</p> : <p className="mt-2 text-xs text-[#8995A9]">No introduction message was included.</p>}<div className="mt-3 flex gap-2"><button disabled={busy||team.status!=='recruiting'||team.visibility!=='discoverable'} onClick={()=>void reviewJoinRequest(request.id,true)} title={team.status!=='recruiting'||team.visibility!=='discoverable'?'This team is no longer accepting public join requests':undefined} className="rounded-lg bg-[#4263EB] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{team.status==='recruiting'&&team.visibility==='discoverable'?'Accept':'Not accepting'}</button><button disabled={busy} onClick={()=>void reviewJoinRequest(request.id,false)} className="rounded-lg border border-[#DCE3EF] px-3 py-2 text-xs font-semibold text-[#65738B] disabled:opacity-50">Decline</button></div></div>)}</div> : <p className="mt-4 text-sm text-[#8995A9]">No pending join requests.</p>}
       </section>
     </div>
+    <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DCE3EF] bg-white p-5" aria-labelledby="team-communication-title">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="mt-0.5 flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><MessageSquare className="h-5 w-5" aria-hidden="true"/></span>
+        <div className="min-w-0">
+          <h2 id="team-communication-title" className="font-semibold text-[#172033]">Team communication</h2>
+          <p className="mt-1 text-sm leading-6 text-[#65738B]">Discuss work directly on each task. Comments stay attached to the deliverable and update live; a separate team-wide chat is not available yet.</p>
+          <p className="mt-1 text-xs text-[#8995A9]">{selectedTask ? `Selected: ${tasks.find(task=>task.id===selectedTask)?.title ?? 'Task'} · ${commentCounts[selectedTask] ?? 0} comments` : 'Choose Discuss on a task card to open its conversation.'}</p>
+        </div>
+      </div>
+      <a href="#task-board" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#DCE3EF] px-4 py-2 text-xs font-semibold text-[#47556B] hover:border-[#C9D4FF] hover:text-[#3654C7]">Browse task discussions</a>
+    </section>
     <ProjectJourneyPanel
       projectDefined={Boolean(team.goal?.trim() || team.description?.trim())}
       memberCount={members.length}
@@ -337,10 +364,22 @@ function ProjectWorkspacePage(){
         {columns.map(column=><section key={column.status} className="cnx-kanban-lane min-w-0 rounded-2xl bg-[#F0F3F8] p-3">
           <div className="flex items-center justify-between px-1 py-2"><h2 className="text-sm font-semibold text-[#344158]">{column.label}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs text-[#65738B]">{tasks.filter(t=>t.status===column.status).length}</span></div>
           <div className="mt-2 space-y-3">{tasks.filter(task=>task.status===column.status).map(task=><article key={task.id} className={selectedTask===task.id?'cnx-kanban-task is-selected rounded-xl border border-[#4263EB] bg-white p-4 shadow-sm':'cnx-kanban-task rounded-xl border border-[#E0E6EF] bg-white p-4 shadow-sm'}>
-            <button className="block w-full text-left" onClick={()=>setSelectedTask(task.id)}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
+            <button className="block w-full text-left" onClick={()=>{setSelectedTask(task.id);void loadComments(task.id)}}><span className={`rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${priorityClass(task.priority)}`}>{task.priority}</span><h3 className="mt-3 text-sm font-semibold text-[#172033]">{task.title}</h3>{task.description?<p className="mt-1 line-clamp-2 text-xs leading-5 text-[#65738B]">{task.description}</p>:null}</button>
             <div className="mt-3 space-y-2 text-xs text-[#65738B]"><div><UserRound className="mr-1 inline h-3.5 w-3.5"/>{members.find(m=>m.member.user_id===task.owner_user_id)?.profile?.display_name??(task.owner_user_id?'Member':'Unassigned')}</div>{task.due_at?<div><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>{new Date(task.due_at).toLocaleDateString()}</div>:null}</div>
             <label className="mt-3 block"><span className="sr-only">Task status</span><select disabled={busy} value={task.status} onChange={e=>void updateTask(task.id,{status:e.target.value as Status})} className="w-full rounded-lg border border-[#E5EAF2] bg-[#FAFBFD] px-2 py-2 text-xs"><option value="todo">To do</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="done">Done</option></select></label>
-            <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={()=>{
+                  setSelectedTask(task.id)
+                  void loadComments(task.id)
+                  window.setTimeout(()=>document.getElementById('task-discussion-panel')?.scrollIntoView({behavior:'smooth',block:'nearest'}),0)
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#C9D4FF] bg-[#F3F6FF] px-3 py-2 text-xs font-semibold text-[#3654C7]"
+                aria-label={`Discuss ${task.title}, ${commentCounts[task.id] ?? 0} comments`}
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true"/>Discuss ({commentCounts[task.id] ?? 0})
+              </button>
               <button
                 type="button"
                 disabled={busy}
@@ -364,7 +403,7 @@ function ProjectWorkspacePage(){
       </div>
       <aside className="space-y-5">
         <section className="cnx-workspace-sidebar rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Team members</h2><div className="mt-4 space-y-3">{members.map(({member,profile})=><div key={member.user_id} className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.display_name??'Student'} {member.user_id===userId?'(you)':''}</p><p className="text-xs text-[#8995A9]">{profile?.branch??'Branch not shared'}</p></div><div className="flex items-center gap-2"><span className="rounded-lg bg-[#F2F5FA] px-2 py-1 text-[10px] font-semibold uppercase text-[#65738B]">{member.member_role}</span>{isLeader&&member.user_id!==userId?<><button disabled={busy} onClick={()=>void updateMemberRole(member.user_id,member.member_role==='leader'?'member':'leader')} className="rounded-lg border border-[#DCE3EF] px-2 py-1.5 text-[10px] font-semibold text-[#47556B] disabled:opacity-50">{member.member_role==='leader'?'Demote':'Make leader'}</button>{member.member_role==='member'?<button disabled={busy} onClick={()=>void removeMember(member.user_id)} className="rounded-lg border border-rose-200 px-2 py-1.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50">Remove</button>:null}</>:null}</div></div>)}</div></section>
-        <section className="cnx-workspace-sidebar rounded-2xl border border-[#E5EAF2] bg-white p-5"><h2 className="font-semibold text-[#172033]">Task discussion</h2>{selected?<><p className="mt-1 text-xs text-[#65738B]">{selected.title}</p><div className="mt-4 max-h-64 space-y-3 overflow-y-auto">{comments.length?comments.map(comment=><div key={comment.id} className="rounded-xl bg-[#F7F9FC] p-3"><p className="text-xs text-[#65738B]">{members.find(m=>m.member.user_id===comment.author_id)?.profile?.display_name??(comment.author_id===userId?'You':'Team member')} · {new Date(comment.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm text-[#344158]">{comment.body}</p></div>):<p className="text-xs text-[#8995A9]">No comments on this task yet.</p>}</div><form onSubmit={addComment} className="mt-4"><textarea rows={2} value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a task comment…" className={inputClass}/><button disabled={busy||!commentDraft.trim()} className="mt-2 w-full rounded-xl bg-[#172033] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Add comment</button></form></>:<p className="mt-3 text-sm leading-6 text-[#8995A9]">Select a task to view its comments and discuss progress with your team.</p>}</section>
+        <section id="task-discussion-panel" className="cnx-workspace-sidebar rounded-2xl border border-[#E5EAF2] bg-white p-5" aria-labelledby="task-discussion-title"><div className="flex items-center justify-between gap-3"><h2 id="task-discussion-title" className="font-semibold text-[#172033]">Task discussion</h2>{selected ? <span className="rounded-full bg-[#EEF2FF] px-2.5 py-1 text-xs font-semibold text-[#3654C7]">{commentCounts[selectedTask] ?? comments.length} comments</span> : null}</div>{selected?<><p className="mt-1 text-xs text-[#65738B]">{selected.title}</p><div className="mt-4 max-h-64 space-y-3 overflow-y-auto" aria-live="polite" aria-relevant="additions text">{comments.length?comments.map(comment=><div key={comment.id} className="rounded-xl bg-[#F7F9FC] p-3"><p className="text-xs text-[#65738B]">{members.find(m=>m.member.user_id===comment.author_id)?.profile?.display_name??(comment.author_id===userId?'You':'Team member')} · {new Date(comment.created_at).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm text-[#344158]">{comment.body}</p></div>):<p className="text-xs text-[#8995A9]">No comments on this task yet.</p>}</div><form onSubmit={addComment} className="mt-4"><textarea rows={2} value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder="Add a task comment…" className={inputClass}/><button disabled={busy||!commentDraft.trim()} className="mt-2 w-full rounded-xl bg-[#172033] px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50">Add comment</button></form></>:<p className="mt-3 text-sm leading-6 text-[#8995A9]">Select a task to view its comments and discuss progress with your team.</p>}</section>
       </aside>
     </div>
     {teamSettingsOpen&&team?<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0E1728]/55 p-4 sm:p-8"><div role="dialog" aria-modal="true" aria-labelledby="team-settings-title" className="my-6 w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-8"><div className="flex items-center justify-between"><h2 id="team-settings-title" className="text-xl font-semibold">Team settings</h2><button onClick={()=>setTeamSettingsOpen(false)} aria-label="Close settings">✕</button></div><form onSubmit={saveTeamSettings} className="mt-5 space-y-4"><Field label="Team name"><input name="name" required minLength={2} maxLength={100} defaultValue={team.name} className={inputClass}/></Field><Field label="Description"><textarea name="description" maxLength={1200} defaultValue={team.description} rows={3} className={inputClass}/></Field><Field label="Goal"><input name="goal" maxLength={1200} defaultValue={team.goal??''} className={inputClass}/></Field><Field label="Team interests (comma separated)"><input name="interests" defaultValue={(team.interests??[]).join(', ')} placeholder="AI, healthcare, sustainability" className={inputClass}/></Field><Field label="Collaboration availability (comma separated)"><input name="availability" defaultValue={availabilitySlots(team.availability).join(', ')} placeholder="Weekends, evenings, weekdays" className={inputClass}/></Field><div className="grid gap-4 sm:grid-cols-2"><Field label="Status"><select name="status" defaultValue={team.status} className={inputClass}><option value="recruiting">Recruiting</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></Field><Field label="Visibility"><select name="visibility" defaultValue={team.visibility} className={inputClass}><option value="discoverable">Discoverable</option><option value="invite_only">Invite only</option></select></Field><Field label="Maximum members"><select name="max_members" defaultValue={team.max_members} className={inputClass}>{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n} value={n}>{n}</option>)}</select></Field></div><div className="flex justify-between gap-3 pt-3">{members.length>1?<button type="button" disabled={busy} onClick={()=>{const next=members.find(m=>m.member.user_id!==userId);if(next)void transferLeadership(next.member.user_id)}} className="rounded-xl border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-800 disabled:opacity-50">Transfer leadership to next member</button>:<span/>}<button disabled={busy} className="rounded-xl bg-[#4263EB] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy?'Saving…':'Save settings'}</button></div></form></div></div>:null}

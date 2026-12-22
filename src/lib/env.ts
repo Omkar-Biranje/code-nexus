@@ -32,4 +32,4 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export const supabaseConfigMessage =
-  'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to a local .env file (see .env.example), then restart the dev server.'
+  'This service is temporarily unavailable. Please try again later.'

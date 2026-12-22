@@ -96,8 +96,8 @@ export function HackathonErrorState({
 export function HackathonConfigState() {
   return (
     <StatePanel
-      title="Supabase setup required"
-      message="Supabase is not configured for this environment. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to a local .env file using .env.example as a template, restart the dev server, and apply the database migrations to your Supabase project. No sample hackathon data is shown."
+      title="Hackathon listings are temporarily unavailable"
+      message="We can’t load hackathon opportunities right now. Please try again shortly."
       icon={<Settings2 className="h-6 w-6" aria-hidden="true" />}
       role="alert"
       ariaLive="assertive"

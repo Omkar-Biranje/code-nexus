@@ -39,7 +39,7 @@ function ProfilePage() {
 
   const loadProfile = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured. Add the public Vite Supabase URL and publishable key.')
+      setError('Your profile is temporarily unavailable. Please try again later.')
       setLoading(false)
       return
     }
@@ -526,7 +526,7 @@ function ProfilePage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-[#4263EB]">One-time verification code</p>
               <p className="mt-2 text-2xl font-bold tracking-[0.2em] text-[#172033]">{whatsappCode}</p>
               <p className="mt-2 text-sm leading-6 text-[#65738B]">From the phone number you entered, send <strong>LINK {whatsappCode}</strong> to <strong>{whatsappBusinessNumber || 'the Code Nexus WhatsApp Business number'}</strong>. This code expires in 10 minutes and can be used once.</p>
-              {!whatsappBusinessNumber ? <p className="mt-2 text-xs text-amber-700">The business display number is not configured on this staging deployment yet.</p> : null}
+              {!whatsappBusinessNumber ? <p className="mt-2 text-xs text-amber-700">WhatsApp notifications are not available right now.</p> : null}
             </div> : null}
             <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
               <Field label="WhatsApp number (international format)">

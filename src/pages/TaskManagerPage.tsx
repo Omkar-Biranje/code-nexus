@@ -36,7 +36,7 @@ function TaskManagerPage() {
 
   const loadTasks = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured. Task data cannot be loaded.')
+      setError('Your team tasks are temporarily unavailable. Please try again later.')
       setLoading(false)
       return
     }

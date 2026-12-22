@@ -6,11 +6,19 @@ import { getSupabaseClient } from '../lib/supabase'
 import { analyseSkillGaps, matchCandidates } from '../lib/matching'
 import type { MatchCandidate, TeamSkillRequirement } from '../lib/matchingTypes'
 import type { Tables } from '../types/database'
+import {
+  canWithdrawTeamJoinRequest,
+  getTeamJoinRequestStatusClassName,
+  getTeamJoinRequestStatusLabel,
+  TEAM_JOIN_REQUEST_MESSAGE_MAX_LENGTH,
+} from '../lib/teamJoinRequests'
 
 type Team = Tables<'team_projects'>
 type Requirement = Tables<'team_required_skills'>
 type Profile = Tables<'student_profiles'>
 type Skill = Tables<'student_skills'>
+type JoinRequest = Tables<'team_join_requests'>
+type JoinRequestCardData = { request: JoinRequest; teamName: string | null }
 
 type TeamCardData = {
   team: Team
@@ -59,14 +67,16 @@ function TeamFinderPage() {
   const [myTeamCards, setMyTeamCards] = useState<MyTeamCardData[]>([])
   const [students, setStudents] = useState<StudentCardData[]>([])
   const [invitations, setInvitations] = useState<InvitationCardData[]>([])
+  const [myJoinRequests, setMyJoinRequests] = useState<JoinRequestCardData[]>([])
+  const [joinMessageByTeam, setJoinMessageByTeam] = useState<Record<string, string>>({})
   const [searchParams] = useSearchParams()
   const rawRequestedHackathonId = searchParams.get('hackathonId') ?? ''
   const requestedHackathonId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawRequestedHackathonId)
     ? rawRequestedHackathonId
     : ''
-  const [tab, setTab] = useState<'teams' | 'my-teams' | 'students' | 'invitations'>(() => {
+  const [tab, setTab] = useState<'teams' | 'my-teams' | 'students' | 'invitations' | 'my-requests'>(() => {
     const requestedTab = searchParams.get('tab')
-    return requestedTab === 'my-teams' || requestedTab === 'students' || requestedTab === 'invitations' ? requestedTab : 'teams'
+    return requestedTab === 'my-teams' || requestedTab === 'students' || requestedTab === 'invitations' || requestedTab === 'my-requests' ? requestedTab : 'teams'
   })
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -79,7 +89,7 @@ function TeamFinderPage() {
 
   const load = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured. Add the public URL and publishable key first.')
+      setError('Team Finder is temporarily unavailable. Please try again later.')
       setLoading(false)
       return
     }
@@ -170,19 +180,33 @@ function TeamFinderPage() {
       [...visibleTeamRows,...leaderTeamRows].map(team=>[team.id,team])
     ).values()]
 
-    const [reqRes, memberRes, requestRes, leaderRequestRes, publicSkillsRes] = await Promise.all([
+    const [reqRes, memberRes, requestRes, leaderRequestRes, publicSkillsRes, requestHistoryRes] = await Promise.all([
       matchingTeamRows.length ? supabase.from('team_required_skills').select('*').in('team_id',matchingTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       matchingTeamRows.length ? supabase.from('team_members').select('team_id,user_id,status').in('team_id',matchingTeamRows.map(t=>t.id)).in('status',['active','invited']) : Promise.resolve({data:[],error:null}),
       visibleTeamRows.length ? supabase.from('team_join_requests').select('team_id').eq('applicant_id',id).eq('status','pending').in('team_id',visibleTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       leaderTeamRows.length ? supabase.from('team_join_requests').select('team_id,applicant_id').eq('status','pending').in('team_id',leaderTeamRows.map(t=>t.id)) : Promise.resolve({data:[],error:null}),
       (studentsRes.data?.length ?? 0) ? supabase.from('student_skills').select('*').in('user_id',(studentsRes.data ?? []).map(p=>p.user_id)) : Promise.resolve({data:[],error:null}),
+      supabase.from('team_join_requests').select('*').eq('applicant_id',id).order('created_at',{ascending:false}).limit(100),
     ])
-    const relationError = [reqRes,memberRes,requestRes,leaderRequestRes,publicSkillsRes].find(item=>item.error)
+    const relationError = [reqRes,memberRes,requestRes,leaderRequestRes,publicSkillsRes,requestHistoryRes].find(item=>item.error)
     if (relationError?.error) {
       setError(relationError.error.message)
       setLoading(false)
       return
     }
+
+    const requestHistoryRows = requestHistoryRes.data ?? []
+    const historyTeamIds = [...new Set(requestHistoryRows.map(request => request.team_id))]
+    const historyTeamsRes = historyTeamIds.length
+      ? await supabase.from('team_projects').select('id,name').in('id',historyTeamIds)
+      : { data: [], error: null }
+    // A missing team label should not hide a student's own request history.
+    // Team rows can be unavailable after a project is archived or deleted.
+    const historyTeamNames = new Map((historyTeamsRes.data ?? []).map(team => [team.id, team.name]))
+    setMyJoinRequests(requestHistoryRows.map(request => ({
+      request,
+      teamName: historyTeamNames.get(request.team_id) ?? null,
+    })))
 
     const reqs = reqRes.data ?? []
     const teamMembers = memberRes.data ?? []
@@ -288,18 +312,47 @@ function TeamFinderPage() {
     setBusyId('')
   }
 
-  async function requestJoin(teamId:string){
+  async function requestJoin(teamId:string,message:string){
     if(!supabase) return
     setBusyId(teamId)
     setError('')
     const {data:createdRequest,error:joinError}=await supabase.from('team_join_requests')
-      .insert({team_id:teamId,applicant_id:userId,status:'pending'})
+      .insert({
+        team_id:teamId,
+        applicant_id:userId,
+        status:'pending',
+        message:message.trim().slice(0,TEAM_JOIN_REQUEST_MESSAGE_MAX_LENGTH) || null,
+      })
       .select('id')
       .single()
     if(joinError) setError(joinError.code==='23505'?'A join request is already pending for this team.':joinError.message)
     else if(!createdRequest) setError('Your join request was not saved. Refresh the team list and try again.')
     else {
-      setNotice('Join request submitted. The team leader will be notified.')
+      setNotice('Join request submitted. The team leader will be notified, and you can track its status in My requests.')
+      setJoinMessageByTeam(current => ({ ...current, [teamId]: '' }))
+      await load()
+    }
+    setBusyId('')
+  }
+
+
+  async function cancelJoinRequest(requestId:string){
+    if(!supabase)return
+    const busyKey = `cancel-request:${requestId}`
+    setBusyId(busyKey)
+    setError('')
+    setNotice('')
+    const {data:cancelled,error:cancelError}=await supabase.from('team_join_requests')
+      .update({status:'cancelled'})
+      .eq('id',requestId)
+      .eq('applicant_id',userId)
+      .eq('status','pending')
+      .select('id')
+      .maybeSingle()
+    if(cancelError)setError(cancelError.message)
+    else if(!cancelled)setError('This request has already been reviewed or withdrawn. Refresh to see its latest status.')
+    else{
+      setNotice('Your join request has been withdrawn.')
       await load()
     }
     setBusyId('')
@@ -406,14 +459,15 @@ function TeamFinderPage() {
         </article>
       </div>
       {error?<div role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle className="mr-2 inline h-4 w-4"/>{error}</div>:null}
-      {notice?<div role="status" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
+      {notice?<div role="status" aria-live="polite" className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><Check className="mr-2 inline h-4 w-4"/>{notice}</div>:null}
 
       <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="cnx-segmented-tabs inline-flex rounded-xl border border-[#E5EAF2] bg-white p-1">
+        <div className="cnx-segmented-tabs inline-flex flex-wrap rounded-xl border border-[#E5EAF2] bg-white p-1">
           <button onClick={()=>setTab('teams')} className={tab==='teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Users className="mr-2 inline h-4 w-4"/> Teams</button>
           <button onClick={()=>setTab('my-teams')} className={tab==='my-teams'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><ListChecks className="mr-2 inline h-4 w-4"/> My teams ({myTeamCards.length})</button>
           <button onClick={()=>setTab('students')} className={tab==='students'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}><Sparkles className="mr-2 inline h-4 w-4"/> Teammates</button>
           <button onClick={()=>setTab('invitations')} className={tab==='invitations'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}>Invitations ({invitations.length})</button>
+          <button onClick={()=>setTab('my-requests')} className={tab==='my-requests'?'rounded-lg bg-[#EEF2FF] px-4 py-2 text-sm font-semibold text-[#4263EB]':'rounded-lg px-4 py-2 text-sm font-semibold text-[#65738B]'}>My requests ({myJoinRequests.filter(item=>item.request.status==='pending').length})</button>
         </div>
         <label className="cnx-feature-search relative block w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search skills, projects or roles" className="w-full rounded-xl border border-[#DCE3EF] bg-white py-3 pl-9 pr-3 text-sm outline-none focus:border-[#4263EB]"/></label>
       </div>
@@ -428,7 +482,23 @@ function TeamFinderPage() {
               <p className="mt-2 min-h-12 text-sm leading-6 text-[#65738B]">{item.team.description || item.team.goal || 'The team is recruiting for a hackathon project.'}</p>
               <div className="mt-4 flex flex-wrap gap-2">{item.requirements.slice(0,6).map(req=><span key={req.id} className="rounded-lg bg-[#F2F5FA] px-2.5 py-1 text-xs text-[#47556B]">{req.skill_name}</span>)}</div>
               {gaps.length?<p className="mt-4 text-xs text-[#9A6410]">{gaps.length} requested skill area(s) · coverage is shown after members share their skills</p>:null}
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4"><span className="text-xs text-[#8995A9]"><Clock3 className="mr-1 inline h-3.5 w-3.5"/> {new Date(item.team.created_at).toLocaleDateString()}</span><button disabled={item.pendingRequest||busyId===item.team.id} onClick={()=>void requestJoin(item.team.id)} className="rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{item.pendingRequest?'Request pending':busyId===item.team.id?'Sending…':'Request to join'}</button></div>
+              <label className="mt-5 block">
+                <span className="mb-1.5 block text-xs font-semibold text-[#47556B]">Note to the team leader (optional)</span>
+                <textarea
+                  rows={2}
+                  maxLength={TEAM_JOIN_REQUEST_MESSAGE_MAX_LENGTH}
+                  value={joinMessageByTeam[item.team.id] ?? ''}
+                  onChange={event=>setJoinMessageByTeam(current=>({...current,[item.team.id]:event.target.value}))}
+                  placeholder="Introduce yourself or explain how you could contribute."
+                  aria-label={`Optional introduction for ${item.team.name}`}
+                  className="w-full resize-y rounded-xl border border-[#DCE3EF] bg-white px-3 py-2.5 text-xs text-[#344158] outline-none placeholder:text-[#9AA5B5] focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10"
+                />
+                <span className="mt-1 block text-right text-[10px] text-[#8995A9]">{(joinMessageByTeam[item.team.id] ?? '').length}/{TEAM_JOIN_REQUEST_MESSAGE_MAX_LENGTH}</span>
+              </label>
+              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4">
+                <span className="text-xs text-[#8995A9]"><Clock3 className="mr-1 inline h-3.5 w-3.5"/> {new Date(item.team.created_at).toLocaleDateString()}</span>
+                <button disabled={item.pendingRequest||busyId===item.team.id} onClick={()=>void requestJoin(item.team.id,joinMessageByTeam[item.team.id] ?? '')} className="rounded-xl bg-[#172033] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{item.pendingRequest?'Request pending':busyId===item.team.id?'Sending…':'Request to join'}</button>
+              </div>
             </article>
           }):<Empty title="No recruiting teams yet" description="There are no public recruiting teams to show. Create one for your project, or check back after students publish their teams."/>}
         </div>
@@ -554,6 +624,32 @@ function TeamFinderPage() {
           {!filteredStudents.length && myTeams.length ? <Empty title="No matching student profiles yet" description="Only students who opt in to discovery appear. Add the skills and role requirements to your team so matching can explain fit."/> : null}
         </div>
       ):null}
+
+
+      {!loading && tab==='my-requests' ? (
+        <section className="mt-6 space-y-4" aria-labelledby="my-join-requests-title">
+          <div className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+            <h2 id="my-join-requests-title" className="text-xl font-semibold text-[#172033]">Your join requests</h2>
+            <p className="mt-1 text-sm leading-6 text-[#65738B]">Track applications you have sent to recruiting teams. You can withdraw a request while it is still pending. Leaders' decisions also appear in Notifications.</p>
+          </div>
+          {myJoinRequests.length ? myJoinRequests.map(({request,teamName})=>(
+            <article key={request.id} className="rounded-2xl border border-[#E5EAF2] bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-[#172033]">{teamName ?? 'Team details no longer available'}</h3>
+                  <p className="mt-1 text-xs text-[#8995A9]">Sent {new Date(request.created_at).toLocaleString()}</p>
+                </div>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${getTeamJoinRequestStatusClassName(request.status)}`}>{getTeamJoinRequestStatusLabel(request.status)}</span>
+              </div>
+              {request.message ? <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#F7F9FC] p-3 text-sm leading-6 text-[#47556B]">{request.message}</p> : <p className="mt-3 text-xs text-[#8995A9]">No introduction message was added.</p>}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEF1F6] pt-4">
+                {request.status==='accepted' ? <Link to={`/workspace/${request.team_id}`} className="text-xs font-semibold text-[#4263EB]">Open team workspace</Link> : <span className="text-xs text-[#8995A9]">{request.status==='pending'?'Waiting for the team leader to review.':request.status==='rejected'?'You can apply again if the team is still recruiting.':'This request is closed.'}</span>}
+                {canWithdrawTeamJoinRequest(request.status) ? <button type="button" disabled={busyId===`cancel-request:${request.id}`} onClick={()=>void cancelJoinRequest(request.id)} className="rounded-xl border border-[#DCE3EF] px-4 py-2.5 text-xs font-semibold text-[#47556B] disabled:opacity-50">{busyId===`cancel-request:${request.id}`?'Withdrawing…':'Withdraw request'}</button> : null}
+              </div>
+            </article>
+          )) : <Empty title="No join requests yet" description="Request to join a recruiting team and your applications will appear here. You can include a short introduction for the team leader."/>}
+        </section>
+      ) : null}
 
       {!loading && tab==='invitations' ? (
         <div className="mt-6 space-y-4">

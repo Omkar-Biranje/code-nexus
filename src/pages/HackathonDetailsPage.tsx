@@ -100,19 +100,33 @@ function HackathonDetailsPage() {
     ? 'See event page'
     : rawRegistrationStatus
 
-  const hasOverviewDetails = Boolean(
-    (record?.mode && record.mode !== 'unknown') || record?.location?.trim() || record?.country?.trim() ||
-    record?.difficulty?.trim() || record?.themes?.length || record?.skills?.length || record?.technologies?.length
-  )
-  const hasDateDetails = Boolean(
-    record?.registration_start_at || record?.registration_deadline || record?.event_start_at ||
-    record?.event_end_at || record?.submission_deadline
-  )
-  const hasEligibilityDetails = Boolean(
-    record?.eligibility?.trim() || record?.eligible_branches?.length || record?.eligible_years?.length ||
-    record?.team_size_min != null || record?.team_size_max != null || record?.entry_fee != null ||
-    record?.prize_description?.trim() || record?.prize_amount != null
-  )
+  const missingOverviewFields = [
+    !(record?.mode && record.mode !== 'unknown') ? 'Mode' : null,
+    !record?.location?.trim() ? 'Location' : null,
+    !record?.country?.trim() ? 'Country' : null,
+    !record?.difficulty?.trim() ? 'Difficulty' : null,
+    !record?.themes?.length ? 'Themes' : null,
+    !record?.skills?.length ? 'Skills' : null,
+    !record?.technologies?.length ? 'Technologies' : null,
+  ].filter((field): field is string => field !== null)
+  const missingDateFields = [
+    !record?.registration_start_at ? 'Registration opens' : null,
+    !record?.registration_deadline ? 'Registration deadline' : null,
+    !record?.event_start_at ? 'Event start' : null,
+    !record?.event_end_at ? 'Event end' : null,
+    !record?.submission_deadline ? 'Submission deadline' : null,
+  ].filter((field): field is string => field !== null)
+  const missingEligibilityFields = [
+    !record?.eligibility?.trim() ? 'Eligibility' : null,
+    !record?.eligible_branches?.length ? 'Eligible branches' : null,
+    !record?.eligible_years?.length ? 'Eligible years' : null,
+    record?.team_size_min == null && record?.team_size_max == null ? 'Team size' : null,
+    record?.entry_fee == null ? 'Entry fee' : null,
+    !record?.prize_description?.trim() && record?.prize_amount == null ? 'Prize' : null,
+  ].filter((field): field is string => field !== null)
+  const hasOverviewDetails = missingOverviewFields.length < 7
+  const hasDateDetails = missingDateFields.length < 5
+  const hasEligibilityDetails = missingEligibilityFields.length < 6
   const hasSourceDetails = Boolean(
     officialEventLink || organizerWebsiteLink || legacyEventLink || discoverySourceLink ||
     record?.source_name?.trim() || record?.last_checked_at || record?.last_updated_at
@@ -233,41 +247,44 @@ function HackathonDetailsPage() {
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           {hasOverviewDetails ? (
             <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Mode" value={record.mode && record.mode !== 'unknown' ? formatMode(record.mode) : 'Not supplied in the event listing'} />
-              <DetailRow label="Location" value={record.location?.trim() || 'Not supplied in the event listing'} />
-              <DetailRow label="Country" value={record.country?.trim() || 'Not supplied in the event listing'} />
-              <DetailRow label="Difficulty" value={record.difficulty?.trim() || 'Not supplied in the event listing'} />
-              <DetailRow label="Themes" value={record.themes?.length ? displayList(record.themes) : 'Not supplied in the event listing'} />
-              <DetailRow label="Skills" value={record.skills?.length ? displayList(record.skills) : 'Not supplied in the event listing'} />
-              <DetailRow label="Technologies" value={record.technologies?.length ? displayList(record.technologies) : 'Not supplied in the event listing'} />
+              {record.mode && record.mode !== 'unknown' ? <DetailRow label="Mode" value={formatMode(record.mode)} /> : null}
+              {record.location?.trim() ? <DetailRow label="Location" value={record.location.trim()} /> : null}
+              {record.country?.trim() ? <DetailRow label="Country" value={record.country.trim()} /> : null}
+              {record.difficulty?.trim() ? <DetailRow label="Difficulty" value={record.difficulty.trim()} /> : null}
+              {record.themes?.length ? <DetailRow label="Themes" value={displayList(record.themes)} /> : null}
+              {record.skills?.length ? <DetailRow label="Skills" value={displayList(record.skills)} /> : null}
+              {record.technologies?.length ? <DetailRow label="Technologies" value={displayList(record.technologies)} /> : null}
+              <MissingFields fields={missingOverviewFields} />
             </DetailSection>
           ) : (
             <DetailSection title="Event overview" icon={<Globe2 className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <p className="text-sm leading-6 text-[#65738B]">The source listing does not include event mode, location, skills or other overview details yet. Check the official event page before applying.</p>
+              <p className="text-sm leading-6 text-[#65738B]">The listing does not include overview details yet. Check the official event page before applying.</p>
             </DetailSection>
           )}
           {hasDateDetails ? (
             <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Registration opens" value={record.registration_start_at ? formatDateTime(record.registration_start_at) : 'Not supplied in the event listing'} />
-              <DetailRow label="Registration deadline" value={record.registration_deadline ? formatDateTime(record.registration_deadline) : 'Not supplied in the event listing'} />
-              <DetailRow label="Event start" value={record.event_start_at ? formatDateTime(record.event_start_at) : 'Not supplied in the event listing'} />
-              <DetailRow label="Event end" value={record.event_end_at ? formatDateTime(record.event_end_at) : 'Not supplied in the event listing'} />
-              <DetailRow label="Submission deadline" value={record.submission_deadline ? formatDateTime(record.submission_deadline) : 'Not supplied in the event listing'} />
+              {record.registration_start_at ? <DetailRow label="Registration opens" value={formatDateTime(record.registration_start_at)} /> : null}
+              {record.registration_deadline ? <DetailRow label="Registration deadline" value={formatDateTime(record.registration_deadline)} /> : null}
+              {record.event_start_at ? <DetailRow label="Event start" value={formatDateTime(record.event_start_at)} /> : null}
+              {record.event_end_at ? <DetailRow label="Event end" value={formatDateTime(record.event_end_at)} /> : null}
+              {record.submission_deadline ? <DetailRow label="Submission deadline" value={formatDateTime(record.submission_deadline)} /> : null}
+              <MissingFields fields={missingDateFields} />
             </DetailSection>
           ) : (
             <DetailSection title="Important dates" icon={<Calendar className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <p className="text-sm leading-6 text-[#65738B]">The source listing does not publish registration or event dates yet. Check the official event page before making plans.</p>
+              <p className="text-sm leading-6 text-[#65738B]">The listing does not publish registration or event dates yet. Check the official event page before making plans.</p>
               {officialEventLink ? <SourceLink href={officialEventLink} label="Check official event page" /> : null}
             </DetailSection>
           )}
           {hasEligibilityDetails ? (
             <DetailSection title="Eligibility and team requirements" icon={<Users className="h-4.5 w-4.5" aria-hidden="true" />}>
-              <DetailRow label="Eligibility" value={record.eligibility?.trim() || 'Not supplied in the event listing'} />
-              <DetailRow label="Eligible branches" value={record.eligible_branches?.length ? displayList(record.eligible_branches) : 'Not supplied in the event listing'} />
-              <DetailRow label="Eligible years" value={record.eligible_years?.length ? displayList(record.eligible_years) : 'Not supplied in the event listing'} />
-              <DetailRow label="Team size" value={record.team_size_min != null || record.team_size_max != null ? formatTeamSize(record.team_size_min, record.team_size_max) : 'Not supplied in the event listing'} />
-              <DetailRow label="Entry fee" value={record.entry_fee != null ? formatEntryFee(record.entry_fee, record.currency) : 'Not supplied in the event listing'} />
-              <DetailRow label="Prize" value={record.prize_description?.trim() || record.prize_amount != null ? formatPrize(record) : 'Not supplied in the event listing'} />
+              {record.eligibility?.trim() ? <DetailRow label="Eligibility" value={record.eligibility.trim()} /> : null}
+              {record.eligible_branches?.length ? <DetailRow label="Eligible branches" value={displayList(record.eligible_branches)} /> : null}
+              {record.eligible_years?.length ? <DetailRow label="Eligible years" value={displayList(record.eligible_years)} /> : null}
+              {record.team_size_min != null || record.team_size_max != null ? <DetailRow label="Team size" value={formatTeamSize(record.team_size_min, record.team_size_max)} /> : null}
+              {record.entry_fee != null ? <DetailRow label="Entry fee" value={formatEntryFee(record.entry_fee, record.currency)} /> : null}
+              {record.prize_description?.trim() || record.prize_amount != null ? <DetailRow label="Prize" value={formatPrize(record)} /> : null}
+              <MissingFields fields={missingEligibilityFields} />
             </DetailSection>
           ) : null}
         </div>
@@ -291,6 +308,18 @@ function HackathonDetailsPage() {
         ) : null}
       </div>
     </section>
+  )
+}
+
+function MissingFields({ fields }: { fields: string[] }) {
+  if (!fields.length) return null
+  return (
+    <details className="mt-4 rounded-xl border border-[#E5EAF2] bg-white/80 p-3">
+      <summary className="cursor-pointer text-xs font-semibold text-[#65738B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4263EB]">
+        {fields.length} details not included in the listing
+      </summary>
+      <p className="mt-2 text-xs leading-5 text-[#8995A9]">Not supplied: {fields.join(', ')}.</p>
+    </details>
   )
 }
 

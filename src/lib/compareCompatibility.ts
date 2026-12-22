@@ -1,4 +1,5 @@
 import type { HackathonRecord } from '../types/hackathon'
+import { isRegistrationClosedForDisplay } from './hackathonValidation'
 
 export type ProfileSkill = { skill_name: string; proficiency: number }
 export type CompatibilityProfile = {
@@ -31,6 +32,40 @@ export function normalizeMatchTerm(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').replace(/\s+/g, ' ')
 }
 
+// Curated aliases only: do not treat loosely similar branch names as equivalent.
+function canonicalBranch(value: string): string {
+  const normalized = normalizeMatchTerm(value)
+  const aliases: Record<string, string> = {
+    cse: 'cse',
+    'computer science': 'cse',
+    'computer science engineering': 'cse',
+    'computer science and engineering': 'cse',
+    ece: 'ece',
+    'electronics and communication': 'ece',
+    'electronics communication': 'ece',
+    'electronics and communication engineering': 'ece',
+    'electronics communication engineering': 'ece',
+    eee: 'eee',
+    'electrical and electronics': 'eee',
+    'electrical and electronics engineering': 'eee',
+    me: 'me',
+    mechanical: 'me',
+    'mechanical engineering': 'me',
+    ise: 'ise',
+    'information science': 'ise',
+    'information science and engineering': 'ise',
+    it: 'it',
+    'information technology': 'it',
+    aiml: 'aiml',
+    'ai ml': 'aiml',
+    'artificial intelligence and machine learning': 'aiml',
+    aids: 'aids',
+    'ai ds': 'aids',
+    'artificial intelligence and data science': 'aids',
+  }
+  return aliases[normalized] ?? normalized
+}
+
 function uniqueTerms(values: Array<string | null | undefined>): string[] {
   const seen = new Set<string>()
   return values.map(value => value?.trim() ?? '').filter(Boolean).filter(value => {
@@ -56,7 +91,8 @@ function yearNumber(value: string): number | null {
 function registrationState(record: HackathonRecord, now: number): CompatibilityResult['registration'] {
   if (record.is_cancelled === true) return 'cancelled'
   const deadline = record.registration_deadline ? Date.parse(record.registration_deadline) : Number.NaN
-  if (Number.isFinite(deadline) && deadline < now) return 'closed'
+  if (Number.isFinite(deadline) && isRegistrationClosedForDisplay(record.registration_deadline, new Date(now))) return 'closed'
+  if (record.registration_deadline && !Number.isFinite(deadline)) return 'unknown'
   if (record.registration_start_at) {
     const start = Date.parse(record.registration_start_at)
     if (Number.isFinite(start) && start > now) return 'upcoming'
@@ -93,12 +129,15 @@ export function calculateHackathonCompatibility(
   const yearRules = uniqueTerms(record.eligible_years ?? [])
   const branch = profile.branch ? normalizeMatchTerm(profile.branch) : ''
   const year = profile.semester && profile.semester > 0 ? Math.ceil(profile.semester / 2) : null
-  const branchKnown = branchRules.length === 0 || Boolean(branch)
-  const yearKnown = yearRules.length === 0 || year !== null
+  const branchUnrestricted = branchRules.some(rule => ['all', 'all branches', 'any branch', 'any'].includes(normalizeMatchTerm(rule)))
+  const yearUnrestricted = yearRules.some(rule => ['all', 'all years', 'any year', 'any'].includes(normalizeMatchTerm(rule)))
+  const branchKnown = branchRules.length === 0 || branchUnrestricted || Boolean(branch)
+  const yearKnown = yearRules.length === 0 || yearUnrestricted || year !== null
   const branchPass = branchRules.length === 0 || branchRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
     return ['all', 'all branches', 'any branch', 'any'].includes(normalizedRule)
-      || normalizedRule === branch || normalizedRule.includes(branch) || branch.includes(normalizedRule)
+      || canonicalBranch(normalizedRule) === canonicalBranch(branch)
+      || normalizedRule.includes(branch) || branch.includes(normalizedRule)
   })
   const yearPass = yearRules.length === 0 || yearRules.some(rule => {
     const normalizedRule = normalizeMatchTerm(rule)
@@ -159,8 +198,11 @@ export function calculateHackathonCompatibility(
   // A profile-fit score needs at least one direct profile-to-event signal.
   // Online format or eligibility alone must never create a false 100% match.
   const hasProfileMatchEvidence = skillScore !== null || interestScore !== null
-  const score = weightTotal > 0 && hasProfileMatchEvidence
-    ? Math.round(known.reduce((sum, signal) => sum + (signal.score ?? 0) * signal.weight, 0) / weightTotal)
+  // Keep every signal's original weight. Unknown data contributes no points;
+  // confidence separately communicates how much of the evidence was available.
+  // Do not renormalize the denominator: doing so can reward incomplete profiles.
+  const score = hasProfileMatchEvidence
+    ? Math.round(known.reduce((sum, signal) => sum + (signal.score ?? 0) * signal.weight, 0) / 100)
     : null
   const registration = registrationState(record, now)
 
@@ -177,7 +219,21 @@ export function calculateHackathonCompatibility(
   }
 }
 
+export type CompatibilityRecommendation = 'insufficient' | 'provisional' | 'confident'
+
+/**
+ * Recommendation certainty is separate from the compatibility score.
+ * Low evidence or a low fit must never be presented as a definitive match.
+ */
+export function getCompatibilityRecommendation(result: CompatibilityResult): CompatibilityRecommendation {
+  if (result.score === null || result.confidence < 35) return 'insufficient'
+  if (result.confidence < 50 || result.score < 50) return 'provisional'
+  return 'confident'
+}
+
 export function isRecommendedCandidate(result: CompatibilityResult): boolean {
-  return result.score !== null && result.status !== 'not_eligible'
-    && result.registration !== 'closed' && result.registration !== 'cancelled'
+  return getCompatibilityRecommendation(result) !== 'insufficient'
+    && result.status !== 'not_eligible'
+    && result.registration !== 'closed'
+    && result.registration !== 'cancelled'
 }

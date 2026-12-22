@@ -25,7 +25,7 @@ function SkillGapAnalysisPage() {
 
   const loadTeams = useCallback(async () => {
     if (!supabase) {
-      setError('Supabase is not configured. Please try again after configuration is restored.')
+      setError('Skill gap analysis is temporarily unavailable. Please try again later.')
       setLoadingTeams(false)
       return
     }
