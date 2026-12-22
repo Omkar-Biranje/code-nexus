@@ -197,8 +197,10 @@ function TaskManagerPage() {
       {error ? <div role="alert" className="mt-6 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div> : null}
       {notice ? <div role="status" className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline h-4 w-4" />{notice}</div> : null}
 
+      {tasks.length > 0 ? (
+        <>
       <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={<ListTodo className="h-5 w-5" />} label="Tasks in your teams" value={summary.total} detail="Real workspace tasks" />
+        <Metric icon={<ListTodo className="h-5 w-5" />} label="Tasks in your teams" value={summary.total} detail="Across all your teams" />
         <Metric icon={<Clock3 className="h-5 w-5" />} label="In progress" value={summary.inProgress} detail="Currently being worked on" />
         <Metric icon={<Circle className="h-5 w-5" />} label="Blocked" value={summary.blocked} detail="Needs attention" />
         <Metric icon={<CalendarDays className="h-5 w-5" />} label="Overdue" value={summary.overdue} detail="Past deadline and not complete" />
@@ -210,7 +212,7 @@ function TaskManagerPage() {
             <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#65738B]">Search tasks</span>
             <span className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8995A9]" />
-              <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search title, description or team…" className="w-full rounded-xl border border-[#D7DEEA] bg-white px-10 py-3 text-sm text-[#172033] outline-none transition focus:border-[#6672E8] focus:ring-4 focus:ring-[#6672E8]/10" />
+              <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks…" className="w-full rounded-xl border border-[#D7DEEA] bg-white px-10 py-3 text-sm text-[#172033] outline-none transition focus:border-[#6672E8] focus:ring-4 focus:ring-[#6672E8]/10" />
             </span>
           </label>
           <label className="min-w-0 flex-1">
@@ -249,13 +251,16 @@ function TaskManagerPage() {
         </div>
       </div>
 
+        </>
+      ) : null}
+
       {loading ? (
         <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map(item => <div key={item} className="h-48 animate-pulse rounded-3xl bg-white/75" />)}</div>
       ) : teams.length === 0 ? (
         <div className="cnx-glass-card mt-7 rounded-3xl p-8 text-center sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EDEBFF] to-[#DFF9FB] text-[#625EE0] shadow-inner"><Users className="h-7 w-7" /></div>
           <h2 className="mt-5 text-xl font-semibold text-[#172033]">Join or create a team to start managing tasks</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#65738B]">This page shows tasks from your real active team workspaces. Create a team or accept an invitation, then tasks will appear here without sample or placeholder records.</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#65738B]">Create a team or accept an invitation, and your team’s tasks will appear here.</p>
           <Link to="/teams" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#465DE5] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#5968DB]/20 transition hover:-translate-y-0.5">Find or create a team <ArrowRight className="h-4 w-4" /></Link>
         </div>
       ) : tasks.length === 0 ? (
