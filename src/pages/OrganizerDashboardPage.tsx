@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { BellRing, CalendarPlus, CheckCircle2, ClipboardList, Megaphone, PlusCircle, RefreshCw, ShieldCheck, Users } from 'lucide-react'
+import { BellRing, CalendarPlus, CheckCircle2, ClipboardList, ExternalLink, Megaphone, PlusCircle, RefreshCw, ShieldCheck, Users } from 'lucide-react'
 import {
   createHostedEvent, getErrorText, getEventAnnouncements, getEventRegistrations,
   getOrganizerEvents, getOrganizerMemberships, publishEventAnnouncement,
@@ -71,7 +71,7 @@ function OrganizerDashboardPage() {
     setOrgWebsite(selectedOrganizer.website_url ?? '')
     setOrgEvidenceUrl(selectedOrganizer.verification_evidence_url ?? '')
     setOrgDescription(selectedOrganizer.description ?? '')
-  }, [isResubmission, selectedOrganizer?.id])
+  }, [isResubmission, selectedOrganizer])
   const selectedEvent = organizerEvents.find((item) => item.id === selectedEventId) ?? organizerEvents[0]
   const activeParticipantCount = registrations.filter((row) => ['registered','accepted'].includes(row.status)).length
   const waitingCount = registrations.filter((row) => row.status === 'waitlisted').length
