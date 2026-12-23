@@ -65,7 +65,6 @@ function OrganizerDashboardPage() {
     (selectedOrganizer?.verification_status === 'pending' || selectedOrganizer?.verification_status === 'verified')
   const canManageParticipants =
     hasOrganizerManagementRole && selectedOrganizer?.verification_status === 'verified'
-  const canManageEvents = canPrepareDrafts
   const isResubmission = canResubmitOrganizerApplication(selectedOrganizer?.verification_status)
   const needsEvidence = selectedOrganizer?.verification_status === 'pending' && !selectedOrganizer.verification_evidence_url
   const isUpdatingApplication = isResubmission || needsEvidence
