@@ -724,7 +724,20 @@ def main() -> None:
         expect(compare_browser.get_by_text("Organiser profile submitted.", exact=False)).to_be_visible()
         expect(compare_browser.get_by_text("pending", exact=True).first).to_be_visible()
 
+        # A legacy pending application without proof must let the applicant add the missing evidence.
+        MockSupabaseHandler.organizer_status = "pending"
+        MockSupabaseHandler.organizer_evidence_url = None
+        MockSupabaseHandler.organizer_review_note = None
+        compare_browser.reload(wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Complete your organiser verification")).to_be_visible()
+        expect(compare_browser.locator("#org-evidence")).to_have_value("")
+        compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke")
+        compare_browser.get_by_role("button", name="Submit verification evidence").click()
+        expect(compare_browser.get_by_text("Your verification evidence has been added. Your organiser application remains pending review.", exact=True)).to_be_visible()
+        print("PASS: existing pending organiser without evidence can complete the verification submission")
+
         MockSupabaseHandler.organizer_status = "rejected"
+        MockSupabaseHandler.organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
         MockSupabaseHandler.organizer_review_note = "Please provide an official institution or public registry link."
         compare_browser.reload(wait_until="networkidle", timeout=60000)
         expect(compare_browser.get_by_role("heading", name="Update your organiser application")).to_be_visible()
