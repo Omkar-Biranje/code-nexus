@@ -9,7 +9,7 @@ select ok(
   'moderator decisions have a dedicated audit table'
 );
 select ok(
-  to_regprocedure('public.request_organizer_profile(text,text,text,text,text)') is not null,
+  to_regprocedure('public.submit_organizer_application(text,text,text,text,text)') is not null,
   'organizer application RPC requires evidence URL'
 );
 select ok(
