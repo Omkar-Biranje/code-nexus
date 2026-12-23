@@ -821,9 +821,9 @@ def main() -> None:
         admin_browser.close()
         MockSupabaseHandler.organizer_is_admin = False
         compare_browser.goto(BASE_URL + "/organizer", wait_until="networkidle", timeout=60000)
-        expect(compare_browser.get_by_role("heading", name="CNX Private QA Draft")).to_be_visible()
+        expect(compare_browser.get_by_role("button", name=re.compile(r"CNX Private QA Draft"))).to_be_visible()
         expect(compare_browser.get_by_text("Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity.", exact=True)).to_have_count(0)
-        expect(compare_browser.get_by_text("No registrations received yet.", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_role("heading", name="Participant management")).to_be_visible()
         assert MockSupabaseHandler.organizer_participant_queries >= 2, "Verified organiser should load participant and announcement data"
         MockSupabaseHandler.organizer_event_enabled = False
         MockSupabaseHandler.organizer_fixture_enabled = False
