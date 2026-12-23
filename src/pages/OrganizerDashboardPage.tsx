@@ -7,6 +7,7 @@ import {
   type EventRegistration, type OrganizerMembership, type OrganizerProfile,
 } from '../lib/hostedEvents'
 import { getButtonClassName } from '../components/ui/buttonStyles'
+import { canResubmitOrganizerApplication, normalizeOrganizerEvidenceUrl } from '../lib/organizerVerification'
 
 type HostedEvent = {
   id: string; title: string; slug: string | null; publication_status: string;
@@ -34,6 +35,7 @@ function OrganizerDashboardPage() {
   const [orgName, setOrgName] = useState('')
   const [orgType, setOrgType] = useState('community')
   const [orgWebsite, setOrgWebsite] = useState('')
+  const [orgEvidenceUrl, setOrgEvidenceUrl] = useState('')
   const [orgDescription, setOrgDescription] = useState('')
 
   const [eventTitle, setEventTitle] = useState('')
@@ -56,7 +58,20 @@ function OrganizerDashboardPage() {
     [memberships, selectedProfileId],
   )
   const selectedOrganizer = selectedMembership?.organizer_profiles as OrganizerProfile | undefined
-  const canManageEvents = selectedMembership?.member_role === 'owner' || selectedMembership?.member_role === 'admin'
+  const canManageEvents =
+    (selectedMembership?.member_role === 'owner' || selectedMembership?.member_role === 'admin') &&
+    selectedOrganizer?.verification_status !== 'suspended' &&
+    selectedOrganizer?.verification_status !== 'rejected'
+  const isResubmission = canResubmitOrganizerApplication(selectedOrganizer?.verification_status)
+
+  useEffect(() => {
+    if (!isResubmission || !selectedOrganizer) return
+    setOrgName(selectedOrganizer.display_name)
+    setOrgType(selectedOrganizer.organizer_type)
+    setOrgWebsite(selectedOrganizer.website_url ?? '')
+    setOrgEvidenceUrl(selectedOrganizer.verification_evidence_url ?? '')
+    setOrgDescription(selectedOrganizer.description ?? '')
+  }, [isResubmission, selectedOrganizer?.id])
   const selectedEvent = organizerEvents.find((item) => item.id === selectedEventId) ?? organizerEvents[0]
   const activeParticipantCount = registrations.filter((row) => ['registered','accepted'].includes(row.status)).length
   const waitingCount = registrations.filter((row) => row.status === 'waitlisted').length
@@ -98,13 +113,29 @@ function OrganizerDashboardPage() {
 
   async function applyAsOrganizer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setSaving(true); setError(''); setNotice('')
+    const evidenceUrl = normalizeOrganizerEvidenceUrl(orgEvidenceUrl)
+    if (!evidenceUrl) {
+      setError('Add a valid public HTTPS evidence link before submitting. Do not upload identity documents, passwords or private information.')
+      setSaving(false)
+      return
+    }
+    if (orgWebsite.trim() && !normalizeOrganizerEvidenceUrl(orgWebsite)) {
+      setError('The official website must be a valid HTTPS URL.')
+      setSaving(false)
+      return
+    }
     try {
       await requestOrganizerProfile({
-        displayName: orgName, type: orgType, website: orgWebsite, description: orgDescription,
+        displayName: orgName,
+        type: orgType,
+        website: orgWebsite,
+        description: orgDescription,
+        evidenceUrl,
       })
-      setNotice('Organiser profile submitted. It will remain pending until Code Nexus verifies the organiser identity.')
+      setNotice(isResubmission
+        ? 'Your updated organiser application has been resubmitted for review. Your previous review remains in the audit history.'
+        : 'Organiser profile submitted. It will remain pending until Code Nexus verifies the organiser identity.')
       setLoading(true)
-      setOrgName(''); setOrgWebsite(''); setOrgDescription('')
       setReload((value) => value + 1)
     } catch (caught) { setError(getErrorText(caught)) }
     finally { setSaving(false) }
@@ -193,12 +224,13 @@ function OrganizerDashboardPage() {
       {error ? <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {notice ? <p role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
 
-      {memberships.length === 0 ? (
+      {memberships.length === 0 || isResubmission ? (
         <div className="mt-7 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6 sm:p-8">
             <ShieldCheck className="h-8 w-8 text-[#4263EB]" />
-            <h2 className="mt-4 text-xl font-semibold text-[#172033]">Become a Code Nexus organiser</h2>
-            <p className="mt-2 text-sm leading-6 text-[#65738B]">Submit your organisation details for review. Once verified, you can publish hosted hackathons and collect registrations directly inside Code Nexus.</p>
+            <h2 className="mt-4 text-xl font-semibold text-[#172033]">{isResubmission ? 'Update your organiser application' : 'Become a Code Nexus organiser'}</h2>
+            <p className="mt-2 text-sm leading-6 text-[#65738B]">Submit an official website and a public evidence link so the moderation team can verify who operates the organisation. Once verified, eligible hosted events can be published on Code Nexus.</p>
+            {isResubmission ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"><strong>Changes requested by the review team</strong><p className="mt-1">{selectedOrganizer?.verification_review_note || 'Your previous application was not approved. Update the details and supporting evidence, then resubmit.'}</p></div> : null}
             <ul className="mt-5 space-y-2 text-sm text-[#65738B]">
               <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Organiser identity review</li>
               <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Your own event registration page</li>
@@ -206,14 +238,16 @@ function OrganizerDashboardPage() {
             </ul>
           </div>
           <form onSubmit={applyAsOrganizer} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 sm:p-8">
-            <h2 className="text-lg font-semibold text-[#172033]">Organiser application</h2>
+            <h2 className="text-lg font-semibold text-[#172033]">{isResubmission ? 'Resubmit organiser application' : 'Organiser application'}</h2>
+            <p className="mt-2 text-sm leading-6 text-[#65738B]">Provide links that the moderation team can open without signing in. We never ask for passwords, payment details or government ID numbers in this form.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div><label className={labelClass} htmlFor="org-name">Organisation / host name</label><input id="org-name" required minLength={2} maxLength={120} value={orgName} onChange={(e) => setOrgName(e.target.value)} className={fieldClass} placeholder="Your organisation" /></div>
               <div><label className={labelClass} htmlFor="org-type">Organiser type</label><select id="org-type" value={orgType} onChange={(e) => setOrgType(e.target.value)} className={fieldClass}><option value="individual">Individual</option><option value="company">Company</option><option value="university">University</option><option value="community">Community</option><option value="nonprofit">Non-profit</option><option value="other">Other</option></select></div>
-              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-website">Official website (HTTPS)</label><input id="org-website" type="url" value={orgWebsite} onChange={(e) => setOrgWebsite(e.target.value)} className={fieldClass} placeholder="https://example.org" /></div>
+              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-website">Official website (HTTPS, optional)</label><input id="org-website" type="url" value={orgWebsite} onChange={(e) => setOrgWebsite(e.target.value)} className={fieldClass} placeholder="https://example.org" /></div>
+              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-evidence">Verification evidence URL (required)</label><input id="org-evidence" type="url" required maxLength={2048} value={orgEvidenceUrl} onChange={(e) => setOrgEvidenceUrl(e.target.value)} className={fieldClass} placeholder="https://example.org/about-us or public registry listing" /><p className="mt-2 text-xs leading-5 text-[#8995A9]">Use an official about page, institution directory, company/public registry entry, or an official event page that links this organisation. The link must be HTTPS and publicly accessible.</p></div>
               <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-description">About the organiser</label><textarea id="org-description" rows={4} maxLength={1200} value={orgDescription} onChange={(e) => setOrgDescription(e.target.value)} className={fieldClass} placeholder="Describe the organisation and the events you host." /></div>
             </div>
-            <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-5 w-full justify-center disabled:opacity-60')}>{saving ? 'Submitting…' : 'Submit organiser application'}</button>
+            <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-5 w-full justify-center disabled:opacity-60')}>{saving ? (isResubmission ? 'Resubmitting…' : 'Submitting…') : (isResubmission ? 'Resubmit for verification' : 'Submit organiser application')}</button>
           </form>
         </div>
       ) : (
@@ -228,7 +262,13 @@ function OrganizerDashboardPage() {
               <div><h2 className="text-lg font-semibold text-[#172033]">Organiser profile</h2><p className="mt-1 text-sm text-[#65738B]">{selectedOrganizer?.display_name} · {selectedMembership?.member_role}</p></div>
               <StatusPill value={selectedOrganizer?.verification_status ?? 'pending'} />
             </div>
-            {selectedOrganizer?.verification_status !== 'verified' ? <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Your organiser profile is not verified yet. You can prepare event drafts, but those events will not be publicly listed or accept registrations until Code Nexus verifies the organiser and event details.</p> : <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Verified organiser. Eligible events can be published after the required event details pass checks.</p>}
+            {selectedOrganizer?.verification_status === 'verified'
+              ? <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Verified organiser. Eligible events can be published after the required event details pass checks.</p>
+              : selectedOrganizer?.verification_status === 'suspended'
+                ? <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-800">This organiser account is suspended. Event publishing and participant management are disabled. Contact Code Nexus support if you believe this is incorrect.</p>
+                : <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">Your organiser profile is awaiting verification. You may prepare private event drafts, but events will not be publicly listed or accept registrations until verification and event checks are complete.</p>}
+            {selectedOrganizer?.verification_review_note ? <p className="mt-3 rounded-xl border border-[#E5EAF2] bg-[#F7F9FC] px-4 py-3 text-sm leading-6 text-[#65738B]"><strong className="text-[#172033]">Latest review note:</strong> {selectedOrganizer.verification_review_note}</p> : null}
+            {selectedOrganizer?.verification_evidence_url ? <a href={selectedOrganizer.verification_evidence_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#4263EB]">View submitted verification evidence <ExternalLink className="h-4 w-4" /></a> : null}
             {memberships.length > 1 ? <label className="mt-4 block max-w-sm text-sm font-semibold text-[#172033]">Switch organiser<select value={selectedProfileId} onChange={(e) => setSelectedProfileId(e.target.value)} className={fieldClass + ' mt-2'}>{memberships.map((m) => <option key={m.organizer_profile_id} value={m.organizer_profile_id}>{m.organizer_profiles.display_name}</option>)}</select></label> : null}
           </div>
 
