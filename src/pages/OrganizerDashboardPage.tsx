@@ -63,11 +63,13 @@ function OrganizerDashboardPage() {
     selectedOrganizer?.verification_status !== 'suspended' &&
     selectedOrganizer?.verification_status !== 'rejected'
   const isResubmission = canResubmitOrganizerApplication(selectedOrganizer?.verification_status)
-  const orgNameValue = orgName ?? (isResubmission ? selectedOrganizer?.display_name ?? '' : '')
-  const orgTypeValue = orgType ?? (isResubmission ? selectedOrganizer?.organizer_type ?? 'community' : 'community')
-  const orgWebsiteValue = orgWebsite ?? (isResubmission ? selectedOrganizer?.website_url ?? '' : '')
-  const orgEvidenceUrlValue = orgEvidenceUrl ?? (isResubmission ? selectedOrganizer?.verification_evidence_url ?? '' : '')
-  const orgDescriptionValue = orgDescription ?? (isResubmission ? selectedOrganizer?.description ?? '' : '')
+  const needsEvidence = selectedOrganizer?.verification_status === 'pending' && !selectedOrganizer.verification_evidence_url
+  const isUpdatingApplication = isResubmission || needsEvidence
+  const orgNameValue = orgName ?? (isUpdatingApplication ? selectedOrganizer?.display_name ?? '' : '')
+  const orgTypeValue = orgType ?? (isUpdatingApplication ? selectedOrganizer?.organizer_type ?? 'community' : 'community')
+  const orgWebsiteValue = orgWebsite ?? (isUpdatingApplication ? selectedOrganizer?.website_url ?? '' : '')
+  const orgEvidenceUrlValue = orgEvidenceUrl ?? (isUpdatingApplication ? selectedOrganizer?.verification_evidence_url ?? '' : '')
+  const orgDescriptionValue = orgDescription ?? (isUpdatingApplication ? selectedOrganizer?.description ?? '' : '')
   const selectedEvent = organizerEvents.find((item) => item.id === selectedEventId) ?? organizerEvents[0]
   const activeParticipantCount = registrations.filter((row) => ['registered','accepted'].includes(row.status)).length
   const waitingCount = registrations.filter((row) => row.status === 'waitlisted').length
@@ -130,7 +132,9 @@ function OrganizerDashboardPage() {
       })
       setNotice(isResubmission
         ? 'Your updated organiser application has been resubmitted for review. Your previous review remains in the audit history.'
-        : 'Organiser profile submitted. It will remain pending until Code Nexus verifies the organiser identity.')
+        : needsEvidence
+          ? 'Your verification evidence has been added. Your organiser application remains pending review.'
+          : 'Organiser profile submitted. It will remain pending until Code Nexus verifies the organiser identity.')
       setLoading(true)
       setReload((value) => value + 1)
     } catch (caught) { setError(getErrorText(caught)) }
@@ -220,13 +224,14 @@ function OrganizerDashboardPage() {
       {error ? <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {notice ? <p role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
 
-      {memberships.length === 0 || isResubmission ? (
+      {memberships.length === 0 || isUpdatingApplication ? (
         <div className="mt-7 grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6 sm:p-8">
             <ShieldCheck className="h-8 w-8 text-[#4263EB]" />
-            <h2 className="mt-4 text-xl font-semibold text-[#172033]">{isResubmission ? 'Update your organiser application' : 'Become a Code Nexus organiser'}</h2>
+            <h2 className="mt-4 text-xl font-semibold text-[#172033]">{isResubmission ? 'Update your organiser application' : needsEvidence ? 'Complete your organiser verification' : 'Become a Code Nexus organiser'}</h2>
             <p className="mt-2 text-sm leading-6 text-[#65738B]">Submit an official website and a public evidence link so the moderation team can verify who operates the organisation. Once verified, eligible hosted events can be published on Code Nexus.</p>
             {isResubmission ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"><strong>Changes requested by the review team</strong><p className="mt-1">{selectedOrganizer?.verification_review_note || 'Your previous application was not approved. Update the details and supporting evidence, then resubmit.'}</p></div> : null}
+            {needsEvidence ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><strong>One item is needed to complete verification.</strong><p className="mt-1">Your application is already pending. Add a public HTTPS evidence link so the review team can continue checking the organiser identity.</p></div> : null}
             <ul className="mt-5 space-y-2 text-sm text-[#65738B]">
               <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Organiser identity review</li>
               <li className="flex gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> Your own event registration page</li>
@@ -234,7 +239,7 @@ function OrganizerDashboardPage() {
             </ul>
           </div>
           <form onSubmit={applyAsOrganizer} className="rounded-3xl border border-[#E5EAF2] bg-white p-6 sm:p-8">
-            <h2 className="text-lg font-semibold text-[#172033]">{isResubmission ? 'Resubmit organiser application' : 'Organiser application'}</h2>
+            <h2 className="text-lg font-semibold text-[#172033]">{isResubmission ? 'Resubmit organiser application' : needsEvidence ? 'Complete verification evidence' : 'Organiser application'}</h2>
             <p className="mt-2 text-sm leading-6 text-[#65738B]">Provide links that the moderation team can open without signing in. We never ask for passwords, payment details or government ID numbers in this form.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div><label className={labelClass} htmlFor="org-name">Organisation / host name</label><input id="org-name" required minLength={2} maxLength={120} value={orgNameValue} onChange={(e) => setOrgName(e.target.value)} className={fieldClass} placeholder="Your organisation" /></div>
@@ -243,7 +248,7 @@ function OrganizerDashboardPage() {
               <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-evidence">Verification evidence URL (required)</label><input id="org-evidence" type="url" required maxLength={2048} value={orgEvidenceUrlValue} onChange={(e) => setOrgEvidenceUrl(e.target.value)} className={fieldClass} placeholder="https://example.org/about-us or public registry listing" /><p className="mt-2 text-xs leading-5 text-[#8995A9]">Use an official about page, institution directory, company/public registry entry, or an official event page that links this organisation. The link must be HTTPS and publicly accessible.</p></div>
               <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-description">About the organiser</label><textarea id="org-description" rows={4} maxLength={1200} value={orgDescriptionValue} onChange={(e) => setOrgDescription(e.target.value)} className={fieldClass} placeholder="Describe the organisation and the events you host." /></div>
             </div>
-            <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-5 w-full justify-center disabled:opacity-60')}>{saving ? (isResubmission ? 'Resubmitting…' : 'Submitting…') : (isResubmission ? 'Resubmit for verification' : 'Submit organiser application')}</button>
+            <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-5 w-full justify-center disabled:opacity-60')}>{saving ? (isResubmission ? 'Resubmitting…' : needsEvidence ? 'Saving evidence…' : 'Submitting…') : (isResubmission ? 'Resubmit for verification' : needsEvidence ? 'Submit verification evidence' : 'Submit organiser application')}</button>
           </form>
         </div>
       ) : (
