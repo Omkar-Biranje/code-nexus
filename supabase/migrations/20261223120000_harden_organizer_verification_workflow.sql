@@ -43,7 +43,7 @@ create policy organizer_verification_reviews_admin_read
   on public.organizer_verification_reviews
   for select
   to authenticated
-  using (public.is_admin(auth.uid()));
+  using ((select public.is_admin((select auth.uid()))));
 
 -- Only the profile owner may change evidence while the application is pending or
 -- rejected. Verification/review fields remain moderator-controlled, except that a
@@ -57,6 +57,7 @@ as $$
 declare
   v_is_admin boolean := public.is_admin(auth.uid());
   v_is_owner boolean := public.is_organizer_member(old.id, array['owner']);
+  v_resubmit_context boolean := coalesce(pg_catalog.current_setting('app.organizer_resubmission', true), '') = 'true';
   v_resubmitting_rejected boolean;
 begin
   if v_is_admin then
@@ -68,6 +69,7 @@ begin
     and new.verification_status = 'pending'
     and new.created_by = auth.uid()
     and v_is_owner
+    and v_resubmit_context
     and new.verification_evidence_url is not null
     and new.verification_evidence_url ~* '^https://[a-z0-9.-]+(:[0-9]+)?(/|$)'
     and new.verified_by is null
@@ -104,7 +106,7 @@ $$;
 -- Five-argument application RPC. Existing pending applications are updated in place;
 -- rejected applications can be resubmitted; verified/suspended applications cannot
 -- create duplicate profiles. Advisory locking protects concurrent submissions.
-create or replace function private.request_organizer_profile(
+create or replace function private.submit_organizer_application(
   p_display_name text,
   p_organizer_type text,
   p_website_url text,
@@ -178,6 +180,10 @@ begin
       raise exception 'This organiser application cannot be resubmitted.';
     end if;
 
+    if v_existing_status = 'rejected' then
+      perform pg_catalog.set_config('app.organizer_resubmission', 'true', true);
+    end if;
+
     update public.organizer_profiles
     set display_name = v_name,
         organizer_type = v_type,
@@ -226,8 +232,8 @@ begin
 end;
 $$;
 
-revoke all on function private.request_organizer_profile(text, text, text, text, text) from public, anon;
-grant execute on function private.request_organizer_profile(text, text, text, text, text) to authenticated;
+revoke all on function private.submit_organizer_application(text, text, text, text, text) from public, anon;
+grant execute on function private.submit_organizer_application(text, text, text, text, text) to authenticated;
 
 -- Keep the legacy overload callable for older clients, but require the new evidence
 -- field; it deliberately fails closed when a client has not supplied one.
@@ -242,7 +248,7 @@ language sql
 security definer
 set search_path = ''
 as $$
-  select private.request_organizer_profile(
+  select private.submit_organizer_application(
     p_display_name, p_organizer_type, p_website_url, p_description, null::text
   );
 $$;
@@ -250,7 +256,7 @@ $$;
 revoke all on function private.request_organizer_profile(text, text, text, text) from public, anon;
 grant execute on function private.request_organizer_profile(text, text, text, text) to authenticated;
 
-create or replace function public.request_organizer_profile(
+create or replace function public.submit_organizer_application(
   p_display_name text,
   p_organizer_type text,
   p_website_url text,
@@ -262,13 +268,13 @@ language sql
 security invoker
 set search_path = ''
 as $$
-  select private.request_organizer_profile(
+  select private.submit_organizer_application(
     p_display_name, p_organizer_type, p_website_url, p_description, p_verification_evidence_url
   );
 $$;
 
-revoke all on function public.request_organizer_profile(text, text, text, text, text) from public, anon;
-grant execute on function public.request_organizer_profile(text, text, text, text, text) to authenticated;
+revoke all on function public.submit_organizer_application(text, text, text, text, text) from public, anon;
+grant execute on function public.submit_organizer_application(text, text, text, text, text) to authenticated;
 
 create or replace function public.request_organizer_profile(
   p_display_name text,
