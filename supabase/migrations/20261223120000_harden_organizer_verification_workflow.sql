@@ -81,23 +81,13 @@ begin
 
   if new.created_by is distinct from old.created_by
     or (new.verification_status is distinct from old.verification_status and not v_resubmitting_rejected)
-    or new.verified_by is distinct from old.verified_by
-    or new.verified_at is distinct from old.verified_at
-    or new.reviewed_by is distinct from old.reviewed_by
-    or new.reviewed_at is distinct from old.reviewed_at
-    or new.verification_review_note is distinct from old.verification_review_note
+    or (new.verified_by is distinct from old.verified_by and not v_resubmitting_rejected)
+    or (new.verified_at is distinct from old.verified_at and not v_resubmitting_rejected)
+    or (new.reviewed_by is distinct from old.reviewed_by and not v_resubmitting_rejected)
+    or (new.reviewed_at is distinct from old.reviewed_at and not v_resubmitting_rejected)
+    or (new.verification_review_note is distinct from old.verification_review_note and not v_resubmitting_rejected)
   then
-    raise exception 'Organizer trust-field guard rejected update (old_status %, new_status %, owner_id_matches %, is_owner %, evidence_is_https %, verified_by_null %, verified_at_null %, reviewed_by_null %, reviewed_at_null %, review_note_null %)',
-      old.verification_status,
-      new.verification_status,
-      old.created_by = auth.uid(),
-      v_is_owner,
-      (new.verification_evidence_url is not null and new.verification_evidence_url ~* '^https://[a-z0-9.-]+(:[0-9]+)?(/|$)'),
-      new.verified_by is null,
-      new.verified_at is null,
-      new.reviewed_by is null,
-      new.reviewed_at is null,
-      new.verification_review_note is null;
+    raise exception 'Only platform moderators may change organiser verification decisions';
   end if;
 
   if new.verification_evidence_url is distinct from old.verification_evidence_url
