@@ -189,6 +189,75 @@ select is(
   'approved applicant receives an acceptance notification'
 );
 
+-- A separate applicant can withdraw their own pending request. The withdrawn
+-- row remains in history, and the partial unique index permits a new request.
+select set_config(
+  'request.jwt.claim.sub',
+  (select user_id::text from cnx_workflow_test_users where role_name='outsider'),
+  true
+);
+insert into public.team_join_requests(team_id,applicant_id,message)
+select current_setting('test.workflow_team_id')::uuid,user_id,'CI withdrawal regression'
+from cnx_workflow_test_users where role_name='outsider';
+select set_config(
+  'test.workflow_withdraw_request_id',
+  (select id::text from public.team_join_requests
+   where team_id=current_setting('test.workflow_team_id')::uuid
+     and applicant_id=(select user_id from cnx_workflow_test_users where role_name='outsider')
+     and status='pending'),
+  true
+);
+select is(
+  (select status from public.team_join_requests where id=current_setting('test.workflow_withdraw_request_id')::uuid),
+  'pending',
+  'applicant request starts in pending state before withdrawal'
+);
+select lives_ok(
+  $update public.team_join_requests
+    set status='cancelled'
+    where id=current_setting('test.workflow_withdraw_request_id')::uuid
+      and applicant_id=auth.uid()
+      and status='pending'$,
+  'applicant can withdraw their own pending join request'
+);
+select is(
+  (select status from public.team_join_requests where id=current_setting('test.workflow_withdraw_request_id')::uuid),
+  'cancelled',
+  'withdrawal persists cancelled status in request history'
+);
+select ok(
+  (select reviewed_by is null and reviewed_at is null
+   from public.team_join_requests
+   where id=current_setting('test.workflow_withdraw_request_id')::uuid),
+  'withdrawal does not record a leader review'
+);
+
+-- A cancelled request does not block a later application from the same user.
+insert into public.team_join_requests(team_id,applicant_id,message)
+select current_setting('test.workflow_team_id')::uuid,user_id,'CI re-application after withdrawal'
+from cnx_workflow_test_users where role_name='outsider';
+select is(
+  (select count(*) from public.team_join_requests
+   where team_id=current_setting('test.workflow_team_id')::uuid
+     and applicant_id=(select user_id from cnx_workflow_test_users where role_name='outsider')
+     and status='pending'),
+  1::bigint,
+  'applicant can submit a fresh request after withdrawing the previous one'
+);
+update public.team_join_requests
+set status='cancelled'
+where team_id=current_setting('test.workflow_team_id')::uuid
+  and applicant_id=(select user_id from cnx_workflow_test_users where role_name='outsider')
+  and status='pending';
+select is(
+  (select count(*) from public.team_join_requests
+   where team_id=current_setting('test.workflow_team_id')::uuid
+     and applicant_id=(select user_id from cnx_workflow_test_users where role_name='outsider')
+     and status='pending'),
+  0::bigint,
+  're-applied request can also be withdrawn and leaves no pending row'
+);
+
 -- Leader creates a task and assigns it to the invited/accepted member.
 select set_config(
   'request.jwt.claim.sub',
