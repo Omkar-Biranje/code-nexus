@@ -764,7 +764,7 @@ def main() -> None:
         compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke")
         compare_browser.get_by_role("button", name="Submit verification evidence").click()
         expect(compare_browser.get_by_text("Your verification evidence has been added. Your organiser application remains pending review.", exact=True)).to_be_visible()
-        expect(compare_browser.get_by_role("heading", name="CNX Private QA Draft")).to_be_visible()
+        expect(compare_browser.get_by_text("CNX Private QA Draft", exact=True)).to_be_visible()
         expect(compare_browser.get_by_text("Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity.", exact=True)).to_be_visible()
         expect(compare_browser.get_by_role("button", name=re.compile(r"^Create event draft$"))).to_be_visible()
         assert MockSupabaseHandler.organizer_participant_queries == 0, "Pending organiser must not fetch participant data"
@@ -824,6 +824,7 @@ def main() -> None:
         expect(compare_browser.get_by_role("heading", name="CNX Private QA Draft")).to_be_visible()
         expect(compare_browser.get_by_text("Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity.", exact=True)).to_have_count(0)
         expect(compare_browser.get_by_text("No registrations received yet.", exact=True)).to_be_visible()
+        assert MockSupabaseHandler.organizer_participant_queries >= 2, "Verified organiser should load participant and announcement data"
         MockSupabaseHandler.organizer_event_enabled = False
         MockSupabaseHandler.organizer_fixture_enabled = False
         print("PASS: admin verifies only with evidence and review is recorded in the audit history")
