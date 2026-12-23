@@ -264,6 +264,33 @@ begin
 end;
 $auto_publish_organizer$;
 
+-- Pending organiser owners/admins may inspect link changes on their own private drafts.
+-- Published-event link history remains restricted to verified organisers.
+drop policy if exists event_link_history_admin_or_organizer_read on public.event_link_history;
+create policy event_link_history_admin_or_organizer_read
+on public.event_link_history
+for select
+to authenticated
+using (
+  (select private.is_admin())
+  or exists (
+    select 1
+    from public.hackathons h
+    where h.id = event_link_history.hackathon_id
+      and h.event_origin = 'hosted'
+      and (
+        (
+          h.publication_status = 'draft'
+          and private.is_organizer_draft_member(h.organizer_profile_id)
+        )
+        or (
+          h.publication_status in ('published', 'archived')
+          and private.is_organizer_operational_member(h.organizer_profile_id)
+        )
+      )
+  )
+);
+
 -- Drafts are permitted to pending and verified organisers. Participant operations,
 -- event publication and published-event administration require a verified organiser.
 drop policy if exists hackathons_organizer_create_verified_published on public.hackathons;
