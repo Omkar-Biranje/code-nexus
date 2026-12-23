@@ -25,6 +25,23 @@ select ok(
   'organizer profile stores the latest moderator note'
 );
 
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.can_manage_hackathon(uuid)'::regprocedure)) > 0,
+  'event manager RLS helper requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.update_hosted_event_registration_status(uuid,text)'::regprocedure)) > 0,
+  'direct registration status RPC requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.publish_event_announcement(uuid,text,text)'::regprocedure)) > 0,
+  'direct announcement RPC requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_draft_member' in pg_get_functiondef('public.auto_publish_verified_organizer_event()'::regprocedure)) > 0,
+  'hosted event trigger retains safe draft access for pending organisers'
+);
+
 insert into auth.users (id, aud, role, email)
 values
   ('c5e50000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'pgtap-organizer-owner@example.invalid'),
