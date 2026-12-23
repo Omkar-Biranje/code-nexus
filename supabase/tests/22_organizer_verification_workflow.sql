@@ -39,7 +39,7 @@ set local role authenticated;
 
 select set_config(
   'test.organizer_verification_id',
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'Verification Workflow Test Club',
     'community',
     'https://example.invalid',
@@ -65,7 +65,7 @@ select ok(
 );
 
 select is(
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'Verification Workflow Test Club Updated',
     'community',
     'https://example.invalid',
@@ -87,7 +87,7 @@ select is(
 );
 
 select throws_ok(
-  $$select public.request_organizer_profile(
+  $$select public.submit_organizer_application(
     'Missing Evidence Club',
     'community',
     'https://example.invalid',
@@ -162,7 +162,7 @@ select set_config('request.jwt.claim.sub', 'c5e50000-0000-4000-8000-000000000001
 set local role authenticated;
 
 select is(
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'Verification Workflow Test Club Resubmitted',
     'community',
     'https://example.invalid',
@@ -248,7 +248,7 @@ select set_config('request.jwt.claim.sub', 'c5e50000-0000-4000-8000-000000000001
 set local role authenticated;
 
 select throws_ok(
-  $$select public.request_organizer_profile(
+  $$select public.submit_organizer_application(
     'Duplicate Verified Club',
     'community',
     'https://example.invalid',
