@@ -473,9 +473,9 @@ begin
   update public.organizer_profiles
   set verification_status = v_decision,
       verified_by = case when v_decision = 'verified' then v_reviewer else null end,
-      verified_at = case when v_decision = 'verified' then pg_catalog.now() else null end,
+      verified_at = case when v_decision = 'verified' then pg_catalog.clock_timestamp() else null end,
       reviewed_by = v_reviewer,
-      reviewed_at = pg_catalog.now(),
+      reviewed_at = pg_catalog.clock_timestamp(),
       verification_review_note = v_note
   where id = p_organizer_profile_id;
 
@@ -485,7 +485,8 @@ begin
     previous_status,
     decision,
     review_note,
-    evidence_url_snapshot
+    evidence_url_snapshot,
+    reviewed_at
   )
   values (
     p_organizer_profile_id,
@@ -493,7 +494,8 @@ begin
     v_profile.verification_status,
     v_decision,
     v_note,
-    v_profile.verification_evidence_url
+    v_profile.verification_evidence_url,
+    pg_catalog.clock_timestamp()
   );
 
   return p_organizer_profile_id;
