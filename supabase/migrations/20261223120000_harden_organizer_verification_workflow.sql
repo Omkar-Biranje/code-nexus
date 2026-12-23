@@ -56,6 +56,7 @@ set search_path = public
 as $$
 declare
   v_is_admin boolean := public.is_admin(auth.uid());
+  v_is_owner boolean := public.is_organizer_member(old.id, array['owner']);
   v_resubmit_context boolean := coalesce(pg_catalog.current_setting('app.organizer_resubmission', true), '') = 'true';
   v_resubmitting_rejected boolean;
 begin
