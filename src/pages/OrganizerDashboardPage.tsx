@@ -115,7 +115,7 @@ function OrganizerDashboardPage() {
       setSaving(false)
       return
     }
-    if (orgWebsite.trim() && !normalizeOrganizerEvidenceUrl(orgWebsiteValue)) {
+    if (orgWebsiteValue.trim() && !normalizeOrganizerEvidenceUrl(orgWebsiteValue)) {
       setError('The official website must be a valid HTTPS URL.')
       setSaving(false)
       return
