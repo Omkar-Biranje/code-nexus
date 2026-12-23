@@ -686,8 +686,11 @@ export type Database = {
           display_name: string
           id: string
           organizer_type: string
+          reviewed_at: string | null
+          reviewed_by: string | null
           updated_at: string
           verification_evidence_url: string | null
+          verification_review_note: string | null
           verification_status: string
           verified_at: string | null
           verified_by: string | null
@@ -701,8 +704,11 @@ export type Database = {
           display_name: string
           id?: string
           organizer_type: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           updated_at?: string
           verification_evidence_url?: string | null
+          verification_review_note?: string | null
           verification_status?: string
           verified_at?: string | null
           verified_by?: string | null
@@ -715,14 +721,58 @@ export type Database = {
           display_name?: string
           id?: string
           organizer_type?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           updated_at?: string
           verification_evidence_url?: string | null
+          verification_review_note?: string | null
           verification_status?: string
           verified_at?: string | null
           verified_by?: string | null
           website_url?: string | null
         }
         Relationships: []
+      }
+      organizer_verification_reviews: {
+        Row: {
+          decision: string
+          evidence_url_snapshot: string | null
+          id: string
+          organizer_profile_id: string
+          previous_status: string
+          reviewed_at: string
+          review_note: string | null
+          reviewer_user_id: string
+        }
+        Insert: {
+          decision: string
+          evidence_url_snapshot?: string | null
+          id?: string
+          organizer_profile_id: string
+          previous_status: string
+          reviewed_at?: string
+          review_note?: string | null
+          reviewer_user_id: string
+        }
+        Update: {
+          decision?: string
+          evidence_url_snapshot?: string | null
+          id?: string
+          organizer_profile_id?: string
+          previous_status?: string
+          reviewed_at?: string
+          review_note?: string | null
+          reviewer_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizer_verification_reviews_organizer_profile_id_fkey"
+            columns: ["organizer_profile_id"]
+            isOneToOne: false
+            referencedRelation: "organizer_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       project_tasks: {
         Row: {
@@ -1262,7 +1312,16 @@ export type Database = {
           p_description?: string
           p_display_name: string
           p_organizer_type: string
+          p_verification_evidence_url: string
           p_website_url?: string
+        }
+        Returns: string
+      }
+      review_organizer_profile: {
+        Args: {
+          p_decision: string
+          p_note?: string
+          p_organizer_profile_id: string
         }
         Returns: string
       }
