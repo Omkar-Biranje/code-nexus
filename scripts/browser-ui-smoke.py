@@ -106,6 +106,10 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
     compare_fixture_enabled = False
     compare_profile_mode = "complete"
     compare_records = make_compare_fixtures()
+    withdraw_fixture_enabled = False
+    withdraw_fixture_status = "pending"
+    withdraw_fixture_request_id = "66666666-6666-4666-8666-666666666666"
+    withdraw_fixture_team_id = "77777777-7777-4777-8777-777777777777"
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -181,6 +185,41 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             self._send_json([])
             return
 
+        if path == "/rest/v1/team_join_requests":
+            query = parse_qs(parsed.query)
+            if (
+                self.__class__.withdraw_fixture_enabled
+                and query.get("applicant_id", [""])[0] == f"eq.{SMOKE_USER['id']}"
+            ):
+                self._send_json([{
+                    "id": self.__class__.withdraw_fixture_request_id,
+                    "team_id": self.__class__.withdraw_fixture_team_id,
+                    "applicant_id": SMOKE_USER["id"],
+                    "message": "I would like to contribute to this team.",
+                    "status": self.__class__.withdraw_fixture_status,
+                    "reviewed_by": None,
+                    "reviewed_at": None,
+                    "created_at": "2026-12-23T04:00:00Z",
+                }])
+            else:
+                self._send_json([])
+            return
+
+        if path == "/rest/v1/team_projects":
+            query = parse_qs(parsed.query)
+            team_filter = query.get("id", [""])[0]
+            if (
+                self.__class__.withdraw_fixture_enabled
+                and self.__class__.withdraw_fixture_team_id in team_filter
+            ):
+                self._send_json([{
+                    "id": self.__class__.withdraw_fixture_team_id,
+                    "name": "CNX Withdraw QA Team",
+                }])
+            else:
+                self._send_json([])
+            return
+
         if path == "/auth/v1/user":
             self._send_json(SMOKE_USER)
             return
@@ -228,6 +267,32 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
             self._send_json(False)
         else:
             self._send_json({})
+
+    def do_PATCH(self) -> None:
+        parsed = urlsplit(self.path)
+        if parsed.path != "/rest/v1/team_join_requests":
+            self._send_json([])
+            return
+
+        query = parse_qs(parsed.query)
+        content_length = int(self.headers.get("Content-Length", "0"))
+        payload = json.loads(self.rfile.read(content_length) or b"{}")
+        matches = (
+            self.__class__.withdraw_fixture_enabled
+            and query.get("id", [""])[0] == f"eq.{self.__class__.withdraw_fixture_request_id}"
+            and query.get("applicant_id", [""])[0] == f"eq.{SMOKE_USER['id']}"
+            and query.get("status", [""])[0] == "eq.pending"
+            and payload.get("status") == "cancelled"
+            and self.__class__.withdraw_fixture_status == "pending"
+        )
+        if matches:
+            self.__class__.withdraw_fixture_status = "cancelled"
+            response: object = {"id": self.__class__.withdraw_fixture_request_id}
+            if "application/vnd.pgrst.object+json" not in self.headers.get("Accept", ""):
+                response = [response]
+            self._send_json(response)
+        else:
+            self._send_json([])
 
 
 def assert_route_heading_focus(page, heading_name: str) -> None:
@@ -491,6 +556,28 @@ def main() -> None:
         compare_browser.get_by_role("button", name=re.compile(r"^My requests")).click()
         expect(compare_browser.get_by_role("heading", name="Your join requests")).to_be_visible()
         expect(compare_browser.get_by_role("heading", name="No join requests yet")).to_be_visible()
+
+        # A pending applicant request must be withdrawable from My requests.
+        # The PostgREST fixture persists the cancelled status across page reloads.
+        MockSupabaseHandler.withdraw_fixture_enabled = True
+        MockSupabaseHandler.withdraw_fixture_status = "pending"
+        compare_browser.reload(wait_until="networkidle", timeout=60000)
+        compare_browser.get_by_role("button", name=re.compile(r"^My requests")).click()
+        withdraw_card = compare_browser.locator("article").filter(has_text="CNX Withdraw QA Team")
+        expect(withdraw_card.get_by_text("Pending", exact=True)).to_be_visible()
+        withdraw_button = withdraw_card.get_by_role("button", name="Withdraw request")
+        expect(withdraw_button).to_be_visible()
+        withdraw_button.click()
+        expect(compare_browser.get_by_text("Your join request has been withdrawn.", exact=True)).to_be_visible()
+        expect(withdraw_card.get_by_text("Withdrawn", exact=True)).to_be_visible()
+        expect(withdraw_card.get_by_role("button", name="Withdraw request")).to_have_count(0)
+        compare_browser.reload(wait_until="networkidle", timeout=60000)
+        compare_browser.get_by_role("button", name=re.compile(r"^My requests")).click()
+        expect(withdraw_card.get_by_text("Withdrawn", exact=True)).to_be_visible()
+        expect(withdraw_card.get_by_role("button", name="Withdraw request")).to_have_count(0)
+        MockSupabaseHandler.withdraw_fixture_enabled = False
+        print("PASS: applicant withdraws a pending team join request; Withdrawn status persists after reload")
+
         compare_browser.get_by_role("button", name=re.compile(r"^Invitations")).click()
         expect(compare_browser.get_by_role("heading", name="No pending invitations")).to_be_visible()
         compare_browser.get_by_role("button", name="Create a team").click()
