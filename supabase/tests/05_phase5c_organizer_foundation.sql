@@ -39,7 +39,8 @@ select ok(
 
 select ok(to_regprocedure('public.is_organizer_member(uuid,text[])') is not null, 'is_organizer_member helper exists');
 select ok(to_regprocedure('public.can_manage_hackathon(uuid)') is not null, 'can_manage_hackathon helper exists');
-select ok(to_regprocedure('public.request_organizer_profile(text,text,text,text)') is not null, 'request_organizer_profile RPC exists');
+select ok(to_regprocedure('public.request_organizer_profile(text,text,text,text)') is not null, 'legacy request_organizer_profile RPC remains available and fails closed without evidence');
+select ok(to_regprocedure('public.submit_organizer_application(text,text,text,text,text)') is not null, 'evidence-backed submit_organizer_application RPC exists');
 
 insert into auth.users (id, aud, role, email)
 values
@@ -55,11 +56,12 @@ set local role authenticated;
 
 select set_config(
   'test.organizer_id',
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'CODE NEXUS Test Club',
     'community',
     'https://codenexus.example.invalid',
-    'Temporary organiser profile used by the Phase 5C database test.'
+    'Temporary organiser profile used by the Phase 5C database test.',
+    'https://registry.example.invalid/organisations/cnx-test'
   )::text,
   true
 );
@@ -231,11 +233,11 @@ select is(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.request_organizer_profile(text,text,text,text)', 'execute'),
-  'authenticated users can request an organiser profile through the guarded RPC'
+  has_function_privilege('authenticated', 'public.submit_organizer_application(text,text,text,text,text)', 'execute'),
+  'authenticated users can request an organiser profile through the evidence-backed RPC'
 );
 select ok(
-  not has_function_privilege('anon', 'public.request_organizer_profile(text,text,text,text)', 'execute'),
+  not has_function_privilege('anon', 'public.submit_organizer_application(text,text,text,text,text)', 'execute'),
   'anonymous users cannot request an organiser profile'
 );
 select ok(

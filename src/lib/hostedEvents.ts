@@ -11,6 +11,10 @@ export interface OrganizerProfile {
   website_url: string | null
   description: string | null
   verification_status: 'pending' | 'verified' | 'rejected' | 'suspended'
+  verification_evidence_url: string | null
+  verification_review_note: string | null
+  reviewed_at: string | null
+  created_at: string
 }
 
 export interface OrganizerMembership {
@@ -107,22 +111,23 @@ export async function getOrganizerMemberships(): Promise<OrganizerMembership[]> 
   const { data: auth } = await client.auth.getUser()
   if (!auth.user) throw new Error('Sign in to open the organiser portal.')
   const { data, error } = await client.from('organizer_members')
-    .select('organizer_profile_id,member_role,member_status,organizer_profiles(id,display_name,organizer_type,website_url,description,verification_status)')
+    .select('organizer_profile_id,member_role,member_status,organizer_profiles(id,display_name,organizer_type,website_url,description,verification_status,verification_evidence_url,verification_review_note,reviewed_at,created_at)')
     .eq('user_id', auth.user.id).eq('member_status', 'active')
   if (error) throw error
   return (data ?? []) as unknown as OrganizerMembership[]
 }
 
 export async function requestOrganizerProfile(input: {
-  displayName: string; type: string; website?: string; description?: string
+  displayName: string; type: string; website?: string; description?: string; evidenceUrl: string
 }): Promise<string> {
   const client = db()
   if (!client) throw new Error('Supabase is not configured.')
-  const { data, error } = await client.rpc('request_organizer_profile', {
+  const { data, error } = await client.rpc('submit_organizer_application', {
     p_display_name: input.displayName.trim(),
     p_organizer_type: input.type,
     p_website_url: input.website?.trim() || null,
     p_description: input.description?.trim() || null,
+    p_verification_evidence_url: input.evidenceUrl.trim(),
   })
   if (error) throw error
   return String(data)

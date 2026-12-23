@@ -110,6 +110,13 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
     withdraw_fixture_status = "pending"
     withdraw_fixture_request_id = "66666666-6666-4666-8666-666666666666"
     withdraw_fixture_team_id = "77777777-7777-4777-8777-777777777777"
+    organizer_fixture_enabled = False
+    organizer_is_admin = False
+    organizer_status = "none"
+    organizer_profile_id = "88888888-8888-4888-8888-888888888888"
+    organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
+    organizer_review_note = None
+    organizer_reviews: list[dict[str, object]] = []
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -183,6 +190,57 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
                 self._send_json(payload, f"0-{max(0, len(selected) - 1)}/{len(selected)}")
                 return
             self._send_json([])
+            return
+
+        if path == "/rest/v1/organizer_members":
+            if self.__class__.organizer_fixture_enabled and self.__class__.organizer_status != "none":
+                self._send_json([{
+                    "organizer_profile_id": self.__class__.organizer_profile_id,
+                    "member_role": "owner",
+                    "member_status": "active",
+                    "organizer_profiles": {
+                        "id": self.__class__.organizer_profile_id,
+                        "display_name": "CNX Verification QA",
+                        "organizer_type": "community",
+                        "website_url": "https://cnx.example.org",
+                        "description": "Synthetic organiser fixture for browser verification tests.",
+                        "verification_status": self.__class__.organizer_status,
+                        "verification_evidence_url": self.__class__.organizer_evidence_url,
+                        "verification_review_note": self.__class__.organizer_review_note,
+                        "reviewed_at": "2026-12-23T05:00:00Z" if self.__class__.organizer_review_note else None,
+                        "created_at": "2026-12-23T04:00:00Z",
+                    },
+                }])
+            else:
+                self._send_json([])
+            return
+
+        if path == "/rest/v1/organizer_profiles":
+            query = parse_qs(parsed.query)
+            requested_status = query.get("verification_status", [""])[0].removeprefix("eq.")
+            if (
+                self.__class__.organizer_fixture_enabled
+                and self.__class__.organizer_is_admin
+                and self.__class__.organizer_status == requested_status
+            ):
+                self._send_json([{
+                    "id": self.__class__.organizer_profile_id,
+                    "display_name": "CNX Verification QA",
+                    "organizer_type": "community",
+                    "website_url": "https://cnx.example.org",
+                    "verification_evidence_url": self.__class__.organizer_evidence_url,
+                    "description": "Synthetic organiser fixture for browser verification tests.",
+                    "verification_status": self.__class__.organizer_status,
+                    "verification_review_note": self.__class__.organizer_review_note,
+                    "created_at": "2026-12-23T04:00:00Z",
+                    "created_by": SMOKE_USER["id"],
+                }])
+            else:
+                self._send_json([])
+            return
+
+        if path == "/rest/v1/organizer_verification_reviews":
+            self._send_json(self.__class__.organizer_reviews)
             return
 
         if path == "/rest/v1/team_join_requests":
@@ -263,10 +321,46 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlsplit(self.path).path
+        content_length = int(self.headers.get("Content-Length", "0"))
+        payload = json.loads(self.rfile.read(content_length) or b"{}")
         if path == "/rest/v1/rpc/is_admin":
-            self._send_json(False)
-        else:
-            self._send_json({})
+            self._send_json(self.__class__.organizer_is_admin)
+            return
+        if path == "/rest/v1/rpc/submit_organizer_application":
+            evidence = str(payload.get("p_verification_evidence_url") or "")
+            if not self.__class__.organizer_fixture_enabled or not evidence.startswith("https://"):
+                self._send_json({"message": "A public HTTPS evidence URL is required."})
+                return
+            self.__class__.organizer_status = "pending"
+            self.__class__.organizer_evidence_url = evidence
+            self.__class__.organizer_review_note = None
+            self._send_json(self.__class__.organizer_profile_id)
+            return
+        if path == "/rest/v1/rpc/review_organizer_profile":
+            decision = str(payload.get("p_decision") or "")
+            note = payload.get("p_note")
+            if not self.__class__.organizer_fixture_enabled or not self.__class__.organizer_is_admin:
+                self._send_json({"message": "Only platform administrators can review organiser applications."})
+                return
+            if decision in ("rejected", "suspended") and not note:
+                self._send_json({"message": "A review reason is required."})
+                return
+            previous = self.__class__.organizer_status
+            self.__class__.organizer_status = decision
+            self.__class__.organizer_review_note = note
+            self.__class__.organizer_reviews.append({
+                "id": f"review-{len(self.__class__.organizer_reviews) + 1}",
+                "organizer_profile_id": self.__class__.organizer_profile_id,
+                "reviewer_user_id": "99999999-9999-4999-8999-999999999999",
+                "previous_status": previous,
+                "decision": decision,
+                "review_note": note,
+                "evidence_url_snapshot": self.__class__.organizer_evidence_url,
+                "reviewed_at": "2026-12-23T05:10:00Z",
+            })
+            self._send_json(self.__class__.organizer_profile_id)
+            return
+        self._send_json({})
 
     def do_PATCH(self) -> None:
         parsed = urlsplit(self.path)
@@ -609,6 +703,91 @@ def main() -> None:
         expect(compare_browser).to_have_url(re.compile(r"/teams$"))
         expect(compare_browser.get_by_role("heading", name="Find your people")).to_be_visible()
         print("PASS: signed-in Tasks empty state, decluttered controls, mobile layout and team CTA")
+
+        # Organizer application requires public HTTPS evidence; rejected applicants
+        # can update the same profile and resubmit without creating duplicate records.
+        MockSupabaseHandler.organizer_fixture_enabled = True
+        MockSupabaseHandler.organizer_is_admin = False
+        MockSupabaseHandler.organizer_status = "none"
+        MockSupabaseHandler.organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
+        MockSupabaseHandler.organizer_review_note = None
+        MockSupabaseHandler.organizer_reviews = []
+        compare_browser.goto(BASE_URL + "/organizer", wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Become a Code Nexus organiser")).to_be_visible()
+        expect(compare_browser.locator("#org-evidence")).to_have_attribute("required", "")
+        compare_browser.locator("#org-name").fill("CNX Verification QA")
+        compare_browser.locator("#org-type").select_option("community")
+        compare_browser.locator("#org-website").fill("https://cnx.example.org")
+        compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke")
+        compare_browser.locator("#org-description").fill("A student community organising open technology workshops and hackathons.")
+        compare_browser.get_by_role("button", name="Submit organiser application").click()
+        expect(compare_browser.get_by_text("Organiser profile submitted.", exact=False)).to_be_visible()
+        expect(compare_browser.get_by_text("pending", exact=True).first).to_be_visible()
+
+        # A legacy pending application without proof must let the applicant add the missing evidence.
+        MockSupabaseHandler.organizer_status = "pending"
+        MockSupabaseHandler.organizer_evidence_url = None
+        MockSupabaseHandler.organizer_review_note = None
+        compare_browser.reload(wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Complete your organiser verification")).to_be_visible()
+        expect(compare_browser.locator("#org-evidence")).to_have_value("")
+        compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke")
+        compare_browser.get_by_role("button", name="Submit verification evidence").click()
+        expect(compare_browser.get_by_text("Your verification evidence has been added. Your organiser application remains pending review.", exact=True)).to_be_visible()
+        print("PASS: existing pending organiser without evidence can complete the verification submission")
+
+        MockSupabaseHandler.organizer_status = "rejected"
+        MockSupabaseHandler.organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
+        MockSupabaseHandler.organizer_review_note = "Please provide an official institution or public registry link."
+        compare_browser.reload(wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="Update your organiser application")).to_be_visible()
+        expect(compare_browser.get_by_text("Please provide an official institution or public registry link.")).to_be_visible()
+        expect(compare_browser.locator("#org-evidence")).to_have_value("https://registry.example.org/organisations/cnx-smoke")
+        compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke-updated")
+        compare_browser.get_by_role("button", name="Resubmit for verification").click()
+        expect(compare_browser.get_by_text("Your updated organiser application has been resubmitted for review.", exact=False)).to_be_visible()
+        expect(compare_browser.get_by_text("pending", exact=True).first).to_be_visible()
+        print("PASS: organizer application requires public evidence and rejected profile can be resubmitted")
+
+        # A non-admin account cannot open moderator controls. A synthetic admin session
+        # uses the same page and RPC as production but does not touch a real user or profile.
+        MockSupabaseHandler.organizer_is_admin = True
+        MockSupabaseHandler.organizer_status = "pending"
+        admin_browser = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+        admin_browser.on("pageerror", lambda error: page_errors.append(str(error)))
+        admin_browser.add_init_script("""
+          const now = Math.floor(Date.now() / 1000);
+          const user = {
+            id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            aud: "authenticated",
+            role: "authenticated",
+            email: "admin-smoke@example.invalid",
+            email_confirmed_at: "2026-12-15T00:00:00Z",
+            app_metadata: { provider: "email", providers: ["email"] },
+            user_metadata: {},
+            created_at: "2026-12-01T00:00:00Z"
+          };
+          localStorage.setItem("sb-127-auth-token", JSON.stringify({
+            access_token: "browser-smoke-admin-token",
+            token_type: "bearer",
+            expires_in: 3600,
+            expires_at: now + 3600,
+            refresh_token: "browser-smoke-admin-refresh-token",
+            user
+          }));
+        """)
+        admin_browser.goto(BASE_URL + "/admin", wait_until="networkidle", timeout=60000)
+        expect(admin_browser.get_by_role("heading", name="Organiser verification")).to_be_visible()
+        expect(admin_browser.get_by_role("link", name="Open verification evidence")).to_be_visible()
+        admin_browser.get_by_role("button", name="Verify organiser").click()
+        expect(admin_browser.get_by_text("CNX Verification QA marked verified.", exact=False)).to_be_visible()
+        expect(admin_browser.get_by_text("pending → verified", exact=False)).to_be_visible()
+        expect(admin_browser.get_by_text("No pending organiser applications.", exact=True)).to_be_visible()
+        admin_browser.screenshot(path=str(ARTIFACTS / "organizer-verification-admin.png"), full_page=True)
+        admin_browser.close()
+        MockSupabaseHandler.organizer_is_admin = False
+        MockSupabaseHandler.organizer_fixture_enabled = False
+        print("PASS: admin verifies only with evidence and review is recorded in the audit history")
 
         compare_browser.close()
         MockSupabaseHandler.compare_fixture_enabled = False

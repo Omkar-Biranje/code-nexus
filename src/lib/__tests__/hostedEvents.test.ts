@@ -9,6 +9,10 @@ const organizer: OrganizerProfile = {
   website_url: 'https://example.org',
   description: 'Student builder community',
   verification_status: 'verified',
+  verification_evidence_url: 'https://example.org/about',
+  verification_review_note: null,
+  reviewed_at: null,
+  created_at: '2026-12-23T00:00:00Z',
 }
 
 const draft: HostedEventDraft = {

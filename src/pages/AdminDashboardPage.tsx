@@ -347,25 +347,63 @@ function AdminDashboardPage() {
   )
 }
 
+type OrganizerQueueStatus = 'pending' | 'verified' | 'rejected' | 'suspended'
+type OrganizerReviewDecision = 'verified' | 'rejected' | 'suspended'
+
 function OrganizerVerificationQueue() {
   const supabase = getSupabaseClient()
+  const [queueStatus, setQueueStatus] = useState<OrganizerQueueStatus>('pending')
   const [profiles, setProfiles] = useState<Array<{
-    id: string; display_name: string; organizer_type: string; website_url: string | null;
-    description: string | null; created_at: string; created_by: string
+    id: string
+    display_name: string
+    organizer_type: string
+    website_url: string | null
+    verification_evidence_url: string | null
+    description: string | null
+    verification_status: string
+    verification_review_note: string | null
+    created_at: string
+    created_by: string
   }>>([])
+  const [reviews, setReviews] = useState<Array<{
+    id: string
+    organizer_profile_id: string
+    reviewer_user_id: string
+    previous_status: string
+    decision: string
+    review_note: string | null
+    evidence_url_snapshot: string | null
+    reviewed_at: string
+  }>>([])
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
-    if (!supabase) return
-    const { data, error: queryError } = await supabase.from('organizer_profiles')
-      .select('id,display_name,organizer_type,website_url,description,created_at,created_by')
-      .eq('verification_status','pending').order('created_at',{ascending:true})
-    if (queryError) setError(queryError.message)
-    else setProfiles(data ?? [])
+    if (!supabase) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    const [profileResult, reviewResult] = await Promise.all([
+      supabase.from('organizer_profiles')
+        .select('id,display_name,organizer_type,website_url,verification_evidence_url,description,verification_status,verification_review_note,created_at,created_by')
+        .eq('verification_status', queueStatus)
+        .order('created_at', { ascending: true }),
+      supabase.from('organizer_verification_reviews')
+        .select('id,organizer_profile_id,reviewer_user_id,previous_status,decision,review_note,evidence_url_snapshot,reviewed_at')
+        .order('reviewed_at', { ascending: false })
+        .limit(12),
+    ])
+    if (profileResult.error) setError(profileResult.error.message)
+    else setProfiles(profileResult.data ?? [])
+    if (reviewResult.error) setError((current) => current || reviewResult.error.message)
+    else setReviews(reviewResult.data ?? [])
     setLoading(false)
-  }, [supabase])
+  }, [supabase, queueStatus])
 
   useEffect(() => {
     let active = true
@@ -373,18 +411,33 @@ function OrganizerVerificationQueue() {
     return () => { active = false }
   }, [load])
 
-  async function review(id: string, decision: 'verified' | 'rejected') {
+  async function review(profile: (typeof profiles)[number], decision: OrganizerReviewDecision) {
     if (!supabase) return
-    setBusy(id); setError('')
-    const { data: auth } = await supabase.auth.getUser()
-    if (!auth.user) { setError('Your administrator session expired. Sign in again.'); setBusy(''); return }
-    const { error: updateError } = await supabase.from('organizer_profiles').update({
-      verification_status: decision,
-      verified_by: decision === 'verified' ? auth.user.id : null,
-      verified_at: decision === 'verified' ? new Date().toISOString() : null,
-    }).eq('id', id)
-    if (updateError) setError(updateError.message)
-    else { setLoading(true); await load() }
+    const note = reviewNotes[profile.id]?.trim() || null
+    if ((decision === 'rejected' || decision === 'suspended') && !note) {
+      setError('Add a reason before rejecting or suspending an organiser.')
+      return
+    }
+    if (decision === 'verified' && !profile.verification_evidence_url) {
+      setError('This application has no verification evidence link. Ask the applicant to resubmit with public HTTPS evidence before verifying.')
+      return
+    }
+
+    setBusy(profile.id)
+    setError('')
+    setNotice('')
+    const { error: reviewError } = await supabase.rpc('review_organizer_profile', {
+      p_organizer_profile_id: profile.id,
+      p_decision: decision,
+      p_note: note ?? undefined,
+    })
+    if (reviewError) {
+      setError(reviewError.message)
+    } else {
+      setNotice(`${profile.display_name} marked ${decision}. The decision has been recorded in the organiser review history.`)
+      setReviewNotes((current) => ({ ...current, [profile.id]: '' }))
+      await load()
+    }
     setBusy('')
   }
 
@@ -393,28 +446,66 @@ function OrganizerVerificationQueue() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Building2 className="h-5 w-5" /></div>
-          <div><h2 className="text-base font-semibold text-[#172033]">Organiser verification</h2><p className="mt-1 text-sm text-[#65738B]">Review organiser identity before enabling hosted-event publication.</p></div>
+          <div><h2 className="text-base font-semibold text-[#172033]">Organiser verification</h2><p className="mt-1 text-sm text-[#65738B]">Review public identity evidence before enabling hosted-event publication. Every decision is audited.</p></div>
         </div>
-        <Button variant="secondary" onClick={() => { setLoading(true); void load() }} disabled={loading || Boolean(busy)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs font-semibold text-[#65738B]" htmlFor="organizer-review-status">Applications</label>
+          <select id="organizer-review-status" value={queueStatus} onChange={(event) => setQueueStatus(event.target.value as OrganizerQueueStatus)} className="rounded-xl border border-[#DCE3EF] bg-white px-3 py-2 text-sm text-[#172033]">
+            <option value="pending">Pending review</option>
+            <option value="verified">Verified</option>
+            <option value="rejected">Rejected</option>
+            <option value="suspended">Suspended</option>
+          </select>
+          <Button variant="secondary" onClick={() => void load()} disabled={loading || Boolean(busy)}><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh</Button>
+        </div>
       </div>
       {error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
-      {loading ? <p className="mt-5 text-sm text-[#65738B]">Loading pending applications…</p> : profiles.length === 0 ? <p className="mt-5 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No organiser applications are awaiting review.</p> : (
+      {notice ? <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p> : null}
+      {loading ? <p className="mt-5 text-sm text-[#65738B]">Loading organiser applications…</p> : profiles.length === 0 ? <p className="mt-5 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No {queueStatus} organiser applications.</p> : (
         <div className="mt-5 grid gap-3 lg:grid-cols-2">
           {profiles.map((profile) => (
             <article key={profile.id} className="rounded-2xl border border-[#E5EAF2] p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold text-[#172033]">{profile.display_name}</h3><p className="mt-1 text-xs capitalize text-[#8995A9]">{profile.organizer_type.replaceAll('_',' ')} · Applied {formatDate(profile.created_at)}</p></div><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Pending review</span></div>
-              {profile.description ? <p className="mt-3 text-sm leading-6 text-[#65738B]">{profile.description}</p> : null}
-              {profile.website_url ? <a href={profile.website_url} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#4263EB]">Official website <ExternalLink className="h-3.5 w-3.5" /></a> : <p className="mt-2 text-xs text-[#8995A9]">No website supplied</p>}
-              <p className="mt-3 break-all text-[11px] text-[#8995A9]">Account: {profile.created_by}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => void review(profile.id,'verified')} disabled={Boolean(busy)}><CheckCircle2 className="h-4 w-4" />{busy===profile.id ? 'Saving…' : 'Verify organiser'}</Button>
-                <Button variant="secondary" onClick={() => void review(profile.id,'rejected')} disabled={Boolean(busy)}><XCircle className="h-4 w-4" />Reject</Button>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><h3 className="font-semibold text-[#172033]">{profile.display_name}</h3><p className="mt-1 text-xs capitalize text-[#8995A9]">{profile.organizer_type.replaceAll('_',' ')} · Applied {formatDate(profile.created_at)}</p></div>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${profile.verification_status === 'verified' ? 'bg-emerald-50 text-emerald-700' : profile.verification_status === 'pending' ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`}>{profile.verification_status}</span>
               </div>
+              {profile.description ? <p className="mt-3 text-sm leading-6 text-[#65738B]">{profile.description}</p> : <p className="mt-3 text-xs text-[#8995A9]">No organisation description supplied.</p>}
+              <div className="mt-3 flex flex-col gap-2">
+                {profile.website_url ? <a href={profile.website_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-[#4263EB]">Official website <ExternalLink className="h-3.5 w-3.5" /></a> : <p className="text-xs text-[#8995A9]">No official website supplied.</p>}
+                {profile.verification_evidence_url ? <a href={profile.verification_evidence_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-[#16866B]">Open verification evidence <ExternalLink className="h-3.5 w-3.5" /></a> : <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">No verification evidence link. Do not approve this application.</p>}
+              </div>
+              {profile.verification_review_note ? <p className="mt-3 rounded-lg bg-[#F7F9FC] p-3 text-sm leading-5 text-[#65738B]"><strong className="text-[#172033]">Latest review note:</strong> {profile.verification_review_note}</p> : null}
+              <p className="mt-3 break-all text-[11px] text-[#8995A9]">Applicant account: {profile.created_by}</p>
+
+              {(queueStatus === 'pending' || queueStatus === 'verified' || queueStatus === 'suspended') ? (
+                <div className="mt-4 space-y-3 border-t border-[#EEF1F6] pt-4">
+                  <label className="block text-xs font-semibold text-[#65738B]" htmlFor={`organizer-review-note-${profile.id}`}>
+                    Review note {queueStatus === 'pending' ? '(required if rejecting)' : '(required if suspending)'}
+                    <textarea id={`organizer-review-note-${profile.id}`} value={reviewNotes[profile.id] ?? ''} onChange={(event) => setReviewNotes((current) => ({ ...current, [profile.id]: event.target.value }))} rows={2} maxLength={1200} className="mt-2 w-full rounded-xl border border-[#DCE3EF] bg-white px-3 py-2 text-sm font-normal text-[#172033] outline-none focus:border-[#4263EB] focus:ring-4 focus:ring-[#4263EB]/10" placeholder="Record what you checked or why the application needs changes." />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {queueStatus === 'pending' ? <>
+                      <Button onClick={() => void review(profile, 'verified')} disabled={Boolean(busy) || !profile.verification_evidence_url}><CheckCircle2 className="h-4 w-4" />{busy === profile.id ? 'Saving…' : 'Verify organiser'}</Button>
+                      <Button variant="secondary" onClick={() => void review(profile, 'rejected')} disabled={Boolean(busy) || !(reviewNotes[profile.id] ?? '').trim()}><XCircle className="h-4 w-4" />Request changes / Reject</Button>
+                    </> : queueStatus === 'verified' ? (
+                      <Button variant="secondary" onClick={() => void review(profile, 'suspended')} disabled={Boolean(busy) || !(reviewNotes[profile.id] ?? '').trim()}><ShieldCheck className="h-4 w-4" />Suspend organiser</Button>
+                    ) : (
+                      <Button onClick={() => void review(profile, 'verified')} disabled={Boolean(busy) || !profile.verification_evidence_url}><CheckCircle2 className="h-4 w-4" />Restore verification</Button>
+                    )}
+                  </div>
+                </div>
+              ) : <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">The applicant must update the evidence and resubmit this rejected application. The previous decision remains in the audit history.</p>}
             </article>
           ))}
         </div>
       )}
-      <p className="mt-4 text-xs leading-5 text-[#8995A9]">Only verified organisers can publish Code Nexus-hosted events. Review the supplied identity and official website before approving. This action does not verify a specific event's facts.</p>
+
+      <section className="mt-6 border-t border-[#EEF1F6] pt-5">
+        <h3 className="text-sm font-semibold text-[#172033]">Recent verification decisions</h3>
+        {reviews.length === 0 ? <p className="mt-2 text-xs text-[#8995A9]">No organiser decisions have been recorded yet.</p> : <div className="mt-3 divide-y divide-[#EEF1F6]">{reviews.map((item) => <div key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-3 text-xs"><div><p className="font-semibold capitalize text-[#34445E]">{item.previous_status} → {item.decision}</p>{item.review_note ? <p className="mt-1 max-w-xl text-[#65738B]">{item.review_note}</p> : null}<p className="mt-1 break-all text-[#8995A9]">Profile {item.organizer_profile_id} · Reviewer {item.reviewer_user_id}</p></div><time className="text-[#8995A9]" dateTime={item.reviewed_at}>{formatDate(item.reviewed_at)}</time></div>)}</div>}
+      </section>
+
+      <p className="mt-4 text-xs leading-5 text-[#8995A9]">Verification confirms the organisation identity only. Each event still has its own completeness and event-facts checks. Approval, rejection and suspension are stored in a protected review history.</p>
     </section>
   )
 }

@@ -63,11 +63,12 @@ set local role authenticated;
 
 select set_config(
   'test.auto_organizer_id',
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'Auto Publish Test Club',
     'community',
     'https://auto-publish.example.invalid',
-    'Temporary organizer profile for the verified-organizer publication tests.'
+    'Temporary organizer profile for the verified-organizer publication tests.',
+    'https://registry.example.invalid/organisations/auto-publish-club'
   )::text,
   true
 );
