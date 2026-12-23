@@ -56,7 +56,6 @@ set search_path = public
 as $$
 declare
   v_is_admin boolean := public.is_admin(auth.uid());
-  v_is_owner boolean := public.is_organizer_member(old.id, array['owner']);
   v_resubmit_context boolean := coalesce(pg_catalog.current_setting('app.organizer_resubmission', true), '') = 'true';
   v_resubmitting_rejected boolean;
 begin
@@ -67,8 +66,8 @@ begin
   v_resubmitting_rejected :=
     old.verification_status = 'rejected'
     and new.verification_status = 'pending'
-    and new.created_by = auth.uid()
-    and v_is_owner
+    and old.created_by = auth.uid()
+    and new.created_by = old.created_by
     and v_resubmit_context
     and new.verification_evidence_url is not null
     and new.verification_evidence_url ~* '^https://[a-z0-9.-]+(:[0-9]+)?(/|$)'
