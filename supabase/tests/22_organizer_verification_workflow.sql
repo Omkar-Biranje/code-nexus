@@ -54,6 +54,10 @@ select is(
   'pending',
   'new organizer application starts pending'
 );
+select ok(
+  private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'pending organiser owner can prepare private event drafts'
+);
 select is(
   (select verification_evidence_url from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'https://registry.example.invalid/organisations/test-club',
@@ -143,6 +147,10 @@ select is(
   'rejected',
   'rejection status is persisted'
 );
+select ok(
+  not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'rejected organiser cannot manage events'
+);
 select is(
   (select verification_review_note from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'Please submit a public organisation registry or official institution page.',
@@ -176,6 +184,10 @@ select is(
   (select verification_status from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'pending',
   'resubmitted application returns to pending review'
+);
+select ok(
+  private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'resubmitted pending organiser can prepare private drafts again'
 );
 select is(
   (select verification_review_note from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
@@ -218,6 +230,10 @@ select is(
   (select verification_status from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'verified',
   'approved status is persisted'
+);
+select ok(
+  private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'verified organiser retains event-management access'
 );
 select is(
   (select verified_by from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
@@ -277,6 +293,10 @@ select is(
   (select verification_status from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'suspended',
   'suspension status is persisted'
+);
+select ok(
+  not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'suspended organiser loses event-management access'
 );
 select is(
   (select count(*) from public.organizer_verification_reviews
