@@ -58,10 +58,14 @@ function OrganizerDashboardPage() {
     [memberships, selectedProfileId],
   )
   const selectedOrganizer = selectedMembership?.organizer_profiles as OrganizerProfile | undefined
-  const canManageEvents =
-    (selectedMembership?.member_role === 'owner' || selectedMembership?.member_role === 'admin') &&
-    selectedOrganizer?.verification_status !== 'suspended' &&
-    selectedOrganizer?.verification_status !== 'rejected'
+  const hasOrganizerManagementRole =
+    selectedMembership?.member_role === 'owner' || selectedMembership?.member_role === 'admin'
+  const canPrepareDrafts =
+    hasOrganizerManagementRole &&
+    (selectedOrganizer?.verification_status === 'pending' || selectedOrganizer?.verification_status === 'verified')
+  const canManageParticipants =
+    hasOrganizerManagementRole && selectedOrganizer?.verification_status === 'verified'
+  const canManageEvents = canPrepareDrafts
   const isResubmission = canResubmitOrganizerApplication(selectedOrganizer?.verification_status)
   const needsEvidence = selectedOrganizer?.verification_status === 'pending' && !selectedOrganizer.verification_evidence_url
   const isUpdatingApplication = isResubmission || needsEvidence
@@ -89,7 +93,7 @@ function OrganizerDashboardPage() {
         const eventId = selectedEventId && rows.some((row) => row.id === selectedEventId)
           ? selectedEventId : rows.find((row) => row.publication_status === 'published')?.id ?? rows[0]?.id ?? ''
         setSelectedEventId(eventId)
-        if (eventId) {
+        if (eventId && canManageParticipants) {
           const [registrationRows, announcementRows] = await Promise.all([
             getEventRegistrations(eventId), getEventAnnouncements(eventId),
           ])
@@ -101,7 +105,7 @@ function OrganizerDashboardPage() {
     } catch (caught) {
       setError(getErrorText(caught))
     } finally { setLoading(false) }
-  }, [selectedProfileId, selectedEventId])
+  }, [selectedProfileId, selectedEventId, canManageParticipants])
 
   useEffect(() => {
     let active = true
@@ -178,6 +182,10 @@ function OrganizerDashboardPage() {
 
   async function loadEvent(eventId: string) {
     setSelectedEventId(eventId); setError('')
+    if (!canManageParticipants) {
+      setRegistrations([]); setAnnouncements([])
+      return
+    }
     try {
       const [registrationRows, announcementRows] = await Promise.all([
         getEventRegistrations(eventId), getEventAnnouncements(eventId),
@@ -187,6 +195,7 @@ function OrganizerDashboardPage() {
   }
 
   async function handleStatus(row: EventRegistration, status: 'accepted' | 'rejected' | 'cancelled') {
+    if (!canManageParticipants) { setError('Participant management unlocks after organiser verification.'); return }
     setBusyRegistration(row.id); setError(''); setNotice('')
     try {
       await updateRegistrationStatus(row.id, status)
@@ -198,6 +207,7 @@ function OrganizerDashboardPage() {
 
   async function postAnnouncement(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!canManageParticipants) { setError('Announcements unlock after organiser verification.'); return }
     if (!selectedEvent) return
     setSaving(true); setError(''); setNotice('')
     try {
@@ -217,7 +227,7 @@ function OrganizerDashboardPage() {
         <div className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4263EB]">Event operations</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#172033] sm:text-4xl">Organizer portal</h1>
-          <p className="mt-3 text-sm leading-7 text-[#65738B]">Publish events, manage individual registrations, control your participant list and send important announcements from one workspace.</p>
+          <p className="mt-3 text-sm leading-7 text-[#65738B]">Prepare hosted event drafts, and manage participants and announcements once your organisation is verified.</p>
         </div>
         <button type="button" onClick={() => { setLoading(true); setReload((v) => v + 1) }} className={getButtonClassName('outline')}><RefreshCw className="h-4 w-4" /> Refresh data</button>
       </div>
@@ -274,8 +284,8 @@ function OrganizerDashboardPage() {
           </div>
 
           <div className="mt-7 grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-            {canManageEvents ? <form onSubmit={submitEvent} className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7">
-              <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><CalendarPlus className="h-5 w-5" /></div><div><h2 className="text-lg font-semibold text-[#172033]">Create a hosted hackathon</h2><p className="text-xs text-[#8995A9]">Registration will be handled inside Code Nexus.</p></div></div>
+            {canPrepareDrafts ? <form onSubmit={submitEvent} className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7">
+              <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><CalendarPlus className="h-5 w-5" /></div><div><h2 className="text-lg font-semibold text-[#172033]">Create a hosted hackathon</h2><p className="text-xs text-[#8995A9]">{selectedOrganizer?.verification_status === 'verified' ? 'Registration will be handled inside Code Nexus.' : 'Drafts stay private until your organisation is verified.'}</p></div></div>
               <div className="mt-5 space-y-4">
                 <div><label className={labelClass} htmlFor="event-title">Event title</label><input id="event-title" required minLength={6} maxLength={160} value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} className={fieldClass} placeholder="e.g. Code Nexus Buildathon" /></div>
                 <div><label className={labelClass} htmlFor="event-desc">Description</label><textarea id="event-desc" rows={4} required minLength={40} maxLength={5000} value={eventDescription} onChange={(e) => setEventDescription(e.target.value)} className={fieldClass} placeholder="Explain the challenge, eligibility, format, deliverables and who can participate." /></div>
@@ -297,7 +307,7 @@ function OrganizerDashboardPage() {
               </div>
               <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-6 w-full justify-center disabled:opacity-60')}><PlusCircle className="h-4 w-4" />{saving ? 'Creating event…' : 'Create event draft'}</button>
               <p className="mt-3 text-xs leading-5 text-[#8995A9]">The event's Code Nexus URL becomes its official event and registration page. Public publication is subject to organiser verification and validation.</p>
-            </form> : <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6 text-sm leading-6 text-[#65738B]">You have read access to this organiser workspace. Only organiser owners and admins can create events or send participant announcements.</div>}
+            </form> : <div className="rounded-3xl border border-[#E5EAF2] bg-white p-6 text-sm leading-6 text-[#65738B]">You have read access to this organiser workspace. Organiser owners and admins can prepare drafts while verification is pending.</div>}
 
             <div className="space-y-6">
               <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7">
@@ -310,10 +320,10 @@ function OrganizerDashboardPage() {
                   <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-[#172033]">Participant management</h2><p className="mt-1 text-xs text-[#8995A9]">{selectedEvent.title}</p></div><span className="rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4263EB]">{registrations.length} applications</span></div>
                     <p className="mt-3 text-xs leading-5 text-[#8995A9]">This list contains only students who registered through Code Nexus and consented to share their participant profile. External registration platform users are not included.</p>
-                    {registrations.length === 0 ? <p className="mt-4 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No registrations received yet.</p> : <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-[#E5EAF2] text-xs uppercase tracking-wide text-[#8995A9]"><tr><th className="py-3 pr-3">Participant</th><th className="py-3 pr-3">College / branch</th><th className="py-3 pr-3">Team</th><th className="py-3 pr-3">Status</th><th className="py-3">Action</th></tr></thead><tbody className="divide-y divide-[#EEF1F6]">{registrations.map((row) => <tr key={row.id}><td className="py-3 pr-3 font-medium text-[#172033]">{row.participant?.display_name ?? 'Student'}</td><td className="py-3 pr-3 text-xs text-[#65738B]">{row.participant?.college ?? '—'} · {row.participant?.branch ?? '—'}</td><td className="py-3 pr-3 text-xs text-[#65738B]">{row.team_name ?? 'Individual'}</td><td className="py-3 pr-3"><StatusPill value={row.status} /></td><td className="py-3"><div className="flex flex-wrap gap-1">{canManageEvents && ['registered','waitlisted','accepted'].includes(row.status) ? <><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'accepted')} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 disabled:opacity-50">Accept</button><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'rejected')} className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Reject</button><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'cancelled')} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50">Cancel</button></> : <span className="text-xs text-[#8995A9]">No action</span>}</div></td></tr>)}</tbody></table></div>}
+                    {canManageParticipants ? (registrations.length === 0 ? <p className="mt-4 rounded-xl bg-[#F7F9FC] p-4 text-sm text-[#65738B]">No registrations received yet.</p> : <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-[#E5EAF2] text-xs uppercase tracking-wide text-[#8995A9]"><tr><th className="py-3 pr-3">Participant</th><th className="py-3 pr-3">College / branch</th><th className="py-3 pr-3">Team</th><th className="py-3 pr-3">Status</th><th className="py-3">Action</th></tr></thead><tbody className="divide-y divide-[#EEF1F6]">{registrations.map((row) => <tr key={row.id}><td className="py-3 pr-3 font-medium text-[#172033]">{row.participant?.display_name ?? 'Student'}</td><td className="py-3 pr-3 text-xs text-[#65738B]">{row.participant?.college ?? '—'} · {row.participant?.branch ?? '—'}</td><td className="py-3 pr-3 text-xs text-[#65738B]">{row.team_name ?? 'Individual'}</td><td className="py-3 pr-3"><StatusPill value={row.status} /></td><td className="py-3"><div className="flex flex-wrap gap-1">{canManageParticipants && ['registered','waitlisted','accepted'].includes(row.status) ? <><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'accepted')} className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 disabled:opacity-50">Accept</button><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'rejected')} className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 disabled:opacity-50">Reject</button><button type="button" disabled={busyRegistration===row.id} onClick={() => void handleStatus(row,'cancelled')} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50">Cancel</button></> : <span className="text-xs text-[#8995A9]">No action</span>}</div></td></tr>)}</tbody></table></div>) : <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity. While your application is pending, you can prepare private event drafts.</p>}
                   </section>
 
-                  {selectedEvent.publication_status === 'published' && canManageEvents ? <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Megaphone className="h-5 w-5" /></div><div><h2 className="text-lg font-semibold text-[#172033]">Participant announcements</h2><p className="text-xs text-[#8995A9]">Send an important update to registered and accepted students.</p></div></div><form onSubmit={postAnnouncement} className="mt-5 space-y-3"><input required minLength={3} maxLength={160} value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} className={fieldClass} placeholder="Announcement title" /><textarea required minLength={3} maxLength={600} rows={3} value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} className={fieldClass} placeholder="Share the important event update…" /><button type="submit" disabled={saving || activeParticipantCount===0} className={getButtonClassName('primary','w-full justify-center disabled:opacity-50')}><BellRing className="h-4 w-4" />{saving ? 'Publishing…' : 'Publish announcement'}</button><p className="text-xs leading-5 text-[#8995A9]">Creates an in-app notification for every registered/accepted participant and queues a WhatsApp message only for users with a verified number and explicit opt-in. Actual delivery also requires Meta WhatsApp configuration.</p></form>{announcements.length ? <div className="mt-5 space-y-3 border-t border-[#EEF1F6] pt-5">{announcements.map((item) => <div key={String(item.id)} className="rounded-xl bg-[#F7F9FC] p-4"><p className="font-semibold text-[#172033]">{String(item.title)}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#65738B]">{String(item.body)}</p><p className="mt-2 text-xs text-[#8995A9]">{new Date(String(item.published_at)).toLocaleString()}</p></div>)}</div> : null}</section> : null}
+                  {selectedEvent.publication_status === 'published' && canManageParticipants ? <section className="rounded-3xl border border-[#E5EAF2] bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FF] text-[#4263EB]"><Megaphone className="h-5 w-5" /></div><div><h2 className="text-lg font-semibold text-[#172033]">Participant announcements</h2><p className="text-xs text-[#8995A9]">Send an important update to registered and accepted students.</p></div></div><form onSubmit={postAnnouncement} className="mt-5 space-y-3"><input required minLength={3} maxLength={160} value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} className={fieldClass} placeholder="Announcement title" /><textarea required minLength={3} maxLength={600} rows={3} value={announcementBody} onChange={(e) => setAnnouncementBody(e.target.value)} className={fieldClass} placeholder="Share the important event update…" /><button type="submit" disabled={saving || activeParticipantCount===0} className={getButtonClassName('primary','w-full justify-center disabled:opacity-50')}><BellRing className="h-4 w-4" />{saving ? 'Publishing…' : 'Publish announcement'}</button><p className="text-xs leading-5 text-[#8995A9]">Creates an in-app notification for every registered/accepted participant and queues a WhatsApp message only for users with a verified number and explicit opt-in. Actual delivery also requires Meta WhatsApp configuration.</p></form>{announcements.length ? <div className="mt-5 space-y-3 border-t border-[#EEF1F6] pt-5">{announcements.map((item) => <div key={String(item.id)} className="rounded-xl bg-[#F7F9FC] p-4"><p className="font-semibold text-[#172033]">{String(item.title)}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[#65738B]">{String(item.body)}</p><p className="mt-2 text-xs text-[#8995A9]">{new Date(String(item.published_at)).toLocaleString()}</p></div>)}</div> : null}</section> : null}
                 </>
               ) : null}
             </div>
