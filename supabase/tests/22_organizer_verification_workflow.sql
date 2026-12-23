@@ -25,6 +25,34 @@ select ok(
   'organizer profile stores the latest moderator note'
 );
 
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.can_manage_hackathon(uuid)'::regprocedure)) > 0,
+  'event manager RLS helper requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.update_hosted_event_registration_status(uuid,text)'::regprocedure)) > 0,
+  'direct registration status RPC requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_operational_member' in pg_get_functiondef('private.publish_event_announcement(uuid,text,text)'::regprocedure)) > 0,
+  'direct announcement RPC requires verified organiser status'
+);
+select ok(
+  position('private.is_organizer_draft_member' in pg_get_functiondef('public.auto_publish_verified_organizer_event()'::regprocedure)) > 0,
+  'hosted event trigger retains safe draft access for pending organisers'
+);
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'event_link_history'
+      and policyname = 'event_link_history_admin_or_organizer_read'
+      and coalesce(qual, '') ilike '%is_organizer_draft_member%'
+      and coalesce(qual, '') ilike '%is_organizer_operational_member%'
+  ),
+  'event link history is visible to pending draft owners and verified organisers only'
+);
+
 insert into auth.users (id, aud, role, email)
 values
   ('c5e50000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'pgtap-organizer-owner@example.invalid'),
@@ -55,8 +83,12 @@ select is(
   'new organizer application starts pending'
 );
 select ok(
-  private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  private.is_organizer_draft_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
   'pending organiser owner can prepare private event drafts'
+);
+select ok(
+  not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'pending organiser cannot manage participant registrations or announcements'
 );
 select is(
   (select verification_evidence_url from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
@@ -148,6 +180,10 @@ select is(
   'rejection status is persisted'
 );
 select ok(
+  not private.is_organizer_draft_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'rejected organiser cannot prepare event drafts'
+);
+select ok(
   not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
   'rejected organiser cannot manage events'
 );
@@ -186,8 +222,12 @@ select is(
   'resubmitted application returns to pending review'
 );
 select ok(
-  private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  private.is_organizer_draft_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
   'resubmitted pending organiser can prepare private drafts again'
+);
+select ok(
+  not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'resubmitted pending organiser still cannot manage participants before verification'
 );
 select is(
   (select verification_review_note from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
@@ -235,6 +275,10 @@ reset role;
 select set_config('request.jwt.claim.sub', 'c5e50000-0000-4000-8000-000000000001', true);
 set local role authenticated;
 
+select ok(
+  private.is_organizer_draft_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'verified organiser can prepare and edit event drafts'
+);
 select ok(
   private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
   'verified organiser retains event-management access'
@@ -309,6 +353,10 @@ select is(
   (select verification_status from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   'suspended',
   'suspension status is persisted'
+);
+select ok(
+  not private.is_organizer_draft_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
+  'suspended organiser cannot prepare event drafts'
 );
 select ok(
   not private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
