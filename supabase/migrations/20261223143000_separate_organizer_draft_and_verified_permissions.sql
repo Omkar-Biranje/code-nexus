@@ -159,7 +159,7 @@ begin
     public.is_admin(v_user_id)
     or private.is_organizer_operational_member(v_profile_id, array['owner','admin'])
   ) then
-    raise exception 'Only verified organiser owners or admins can publish announcements';
+    raise exception 'Only the organiser owner or admin can publish announcements';
   end if;
 
   insert into public.event_announcements(hackathon_id, created_by, title, body)
