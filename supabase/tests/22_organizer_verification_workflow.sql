@@ -41,6 +41,17 @@ select ok(
   position('private.is_organizer_draft_member' in pg_get_functiondef('public.auto_publish_verified_organizer_event()'::regprocedure)) > 0,
   'hosted event trigger retains safe draft access for pending organisers'
 );
+select ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'event_link_history'
+      and policyname = 'event_link_history_admin_or_organizer_read'
+      and coalesce(qual, '') ilike '%is_organizer_draft_member%'
+      and coalesce(qual, '') ilike '%is_organizer_operational_member%'
+  ),
+  'event link history is visible to pending draft owners and verified organisers only'
+);
 
 insert into auth.users (id, aud, role, email)
 values
