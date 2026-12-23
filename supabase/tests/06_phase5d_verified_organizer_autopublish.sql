@@ -67,7 +67,8 @@ select set_config(
     'Auto Publish Test Club',
     'community',
     'https://auto-publish.example.invalid',
-    'Temporary organizer profile for the verified-organizer publication tests.'
+    'Temporary organizer profile for the verified-organizer publication tests.',
+    'https://registry.example.invalid/organisations/auto-publish-club'
   )::text,
   true
 );
