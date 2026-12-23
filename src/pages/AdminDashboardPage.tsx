@@ -429,7 +429,7 @@ function OrganizerVerificationQueue() {
     const { error: reviewError } = await supabase.rpc('review_organizer_profile', {
       p_organizer_profile_id: profile.id,
       p_decision: decision,
-      p_note: note,
+      p_note: note ?? undefined,
     })
     if (reviewError) {
       setError(reviewError.message)
