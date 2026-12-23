@@ -43,6 +43,7 @@ function adapter(events: RawDiscoveredEvent[], trustLevel: SourceTrust = 'truste
 
 function dependencies(options: {
   failCreateTitle?: string
+  failCreateError?: unknown
   failList?: boolean
 } = {}): PipelineDependencies & { discoveredStatuses: string[] } {
   const discoveredStatuses: string[] = []
@@ -58,7 +59,7 @@ function dependencies(options: {
       return { id: `discovered-${discoveredStatuses.length}` }
     },
     createHackathon: async (payload) => {
-      if (payload.title === options.failCreateTitle) throw new Error('database insert failed')
+      if (payload.title === options.failCreateTitle) throw options.failCreateError ?? new Error('database insert failed')
       inserted += 1
       return { id: `hackathon-${inserted}` }
     },
@@ -410,6 +411,24 @@ it('only demotes published, unverified rows with placeholder organizers', () => 
     expect(result.sourceHealth).toBe('degraded')
     expect(result.errors).toContain('Record processing failed.')
     expect(deps.discoveredStatuses).toContain('error')
+  })
+
+  it('reports a safe SQLSTATE without exposing private database error details', async () => {
+    const privateFailure = Object.assign(new Error('private database detail'), { code: '23502' })
+    const deps = dependencies({
+      failCreateTitle: 'Database Failure',
+      failCreateError: privateFailure,
+    })
+    const result = await runSourceIngestion({
+      sourceId: 'source-1',
+      adapter: adapter([rawEvent('Database Failure', 'bad-sqlstate', 'https://events.example.com/bad-sqlstate')]),
+      deps,
+    })
+
+    expect(result.failed).toBe(1)
+    expect(result.errors).toContain('Record processing failed (database error 23502).')
+    expect(result.errors.join(' ')).not.toContain('private database detail')
+    expect(result.outcomes[0]?.issues[0]?.message).toBe('Record processing failed (database error 23502).')
   })
 
   it('records database lookup failures instead of reporting the fetched items as successful', async () => {

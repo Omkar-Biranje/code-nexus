@@ -85,6 +85,7 @@ describe('structured eligibility persistence', () => {
 
     expect(inserted.eligible_branches).toEqual(['CSE', 'ECE'])
     expect(inserted.eligible_years).toEqual(['1st Year', '2nd Year'])
+    expect(inserted.registration_waitlist_enabled).toBe(false)
 
     const sparseRefresh = normalizeEvent({
       title: 'Eligibility persistence',
