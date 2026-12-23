@@ -32,11 +32,11 @@ function OrganizerDashboardPage() {
   const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
 
-  const [orgName, setOrgName] = useState('')
-  const [orgType, setOrgType] = useState('community')
-  const [orgWebsite, setOrgWebsite] = useState('')
-  const [orgEvidenceUrl, setOrgEvidenceUrl] = useState('')
-  const [orgDescription, setOrgDescription] = useState('')
+  const [orgName, setOrgName] = useState<string | null>(null)
+  const [orgType, setOrgType] = useState<string | null>(null)
+  const [orgWebsite, setOrgWebsite] = useState<string | null>(null)
+  const [orgEvidenceUrl, setOrgEvidenceUrl] = useState<string | null>(null)
+  const [orgDescription, setOrgDescription] = useState<string | null>(null)
 
   const [eventTitle, setEventTitle] = useState('')
   const [eventDescription, setEventDescription] = useState('')
@@ -63,15 +63,11 @@ function OrganizerDashboardPage() {
     selectedOrganizer?.verification_status !== 'suspended' &&
     selectedOrganizer?.verification_status !== 'rejected'
   const isResubmission = canResubmitOrganizerApplication(selectedOrganizer?.verification_status)
-
-  useEffect(() => {
-    if (!isResubmission || !selectedOrganizer) return
-    setOrgName(selectedOrganizer.display_name)
-    setOrgType(selectedOrganizer.organizer_type)
-    setOrgWebsite(selectedOrganizer.website_url ?? '')
-    setOrgEvidenceUrl(selectedOrganizer.verification_evidence_url ?? '')
-    setOrgDescription(selectedOrganizer.description ?? '')
-  }, [isResubmission, selectedOrganizer])
+  const orgNameValue = orgName ?? (isResubmission ? selectedOrganizer?.display_name ?? '' : '')
+  const orgTypeValue = orgType ?? (isResubmission ? selectedOrganizer?.organizer_type ?? 'community' : 'community')
+  const orgWebsiteValue = orgWebsite ?? (isResubmission ? selectedOrganizer?.website_url ?? '' : '')
+  const orgEvidenceUrlValue = orgEvidenceUrl ?? (isResubmission ? selectedOrganizer?.verification_evidence_url ?? '' : '')
+  const orgDescriptionValue = orgDescription ?? (isResubmission ? selectedOrganizer?.description ?? '' : '')
   const selectedEvent = organizerEvents.find((item) => item.id === selectedEventId) ?? organizerEvents[0]
   const activeParticipantCount = registrations.filter((row) => ['registered','accepted'].includes(row.status)).length
   const waitingCount = registrations.filter((row) => row.status === 'waitlisted').length
@@ -113,23 +109,23 @@ function OrganizerDashboardPage() {
 
   async function applyAsOrganizer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setSaving(true); setError(''); setNotice('')
-    const evidenceUrl = normalizeOrganizerEvidenceUrl(orgEvidenceUrl)
+    const evidenceUrl = normalizeOrganizerEvidenceUrl(orgEvidenceUrlValue)
     if (!evidenceUrl) {
       setError('Add a valid public HTTPS evidence link before submitting. Do not upload identity documents, passwords or private information.')
       setSaving(false)
       return
     }
-    if (orgWebsite.trim() && !normalizeOrganizerEvidenceUrl(orgWebsite)) {
+    if (orgWebsite.trim() && !normalizeOrganizerEvidenceUrl(orgWebsiteValue)) {
       setError('The official website must be a valid HTTPS URL.')
       setSaving(false)
       return
     }
     try {
       await requestOrganizerProfile({
-        displayName: orgName,
-        type: orgType,
-        website: orgWebsite,
-        description: orgDescription,
+        displayName: orgNameValue,
+        type: orgTypeValue,
+        website: orgWebsiteValue,
+        description: orgDescriptionValue,
         evidenceUrl,
       })
       setNotice(isResubmission
@@ -241,11 +237,11 @@ function OrganizerDashboardPage() {
             <h2 className="text-lg font-semibold text-[#172033]">{isResubmission ? 'Resubmit organiser application' : 'Organiser application'}</h2>
             <p className="mt-2 text-sm leading-6 text-[#65738B]">Provide links that the moderation team can open without signing in. We never ask for passwords, payment details or government ID numbers in this form.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div><label className={labelClass} htmlFor="org-name">Organisation / host name</label><input id="org-name" required minLength={2} maxLength={120} value={orgName} onChange={(e) => setOrgName(e.target.value)} className={fieldClass} placeholder="Your organisation" /></div>
-              <div><label className={labelClass} htmlFor="org-type">Organiser type</label><select id="org-type" value={orgType} onChange={(e) => setOrgType(e.target.value)} className={fieldClass}><option value="individual">Individual</option><option value="company">Company</option><option value="university">University</option><option value="community">Community</option><option value="nonprofit">Non-profit</option><option value="other">Other</option></select></div>
-              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-website">Official website (HTTPS, optional)</label><input id="org-website" type="url" value={orgWebsite} onChange={(e) => setOrgWebsite(e.target.value)} className={fieldClass} placeholder="https://example.org" /></div>
-              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-evidence">Verification evidence URL (required)</label><input id="org-evidence" type="url" required maxLength={2048} value={orgEvidenceUrl} onChange={(e) => setOrgEvidenceUrl(e.target.value)} className={fieldClass} placeholder="https://example.org/about-us or public registry listing" /><p className="mt-2 text-xs leading-5 text-[#8995A9]">Use an official about page, institution directory, company/public registry entry, or an official event page that links this organisation. The link must be HTTPS and publicly accessible.</p></div>
-              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-description">About the organiser</label><textarea id="org-description" rows={4} maxLength={1200} value={orgDescription} onChange={(e) => setOrgDescription(e.target.value)} className={fieldClass} placeholder="Describe the organisation and the events you host." /></div>
+              <div><label className={labelClass} htmlFor="org-name">Organisation / host name</label><input id="org-name" required minLength={2} maxLength={120} value={orgNameValue} onChange={(e) => setOrgName(e.target.value)} className={fieldClass} placeholder="Your organisation" /></div>
+              <div><label className={labelClass} htmlFor="org-type">Organiser type</label><select id="org-type" value={orgTypeValue} onChange={(e) => setOrgType(e.target.value)} className={fieldClass}><option value="individual">Individual</option><option value="company">Company</option><option value="university">University</option><option value="community">Community</option><option value="nonprofit">Non-profit</option><option value="other">Other</option></select></div>
+              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-website">Official website (HTTPS, optional)</label><input id="org-website" type="url" value={orgWebsiteValue} onChange={(e) => setOrgWebsite(e.target.value)} className={fieldClass} placeholder="https://example.org" /></div>
+              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-evidence">Verification evidence URL (required)</label><input id="org-evidence" type="url" required maxLength={2048} value={orgEvidenceUrlValue} onChange={(e) => setOrgEvidenceUrl(e.target.value)} className={fieldClass} placeholder="https://example.org/about-us or public registry listing" /><p className="mt-2 text-xs leading-5 text-[#8995A9]">Use an official about page, institution directory, company/public registry entry, or an official event page that links this organisation. The link must be HTTPS and publicly accessible.</p></div>
+              <div className="sm:col-span-2"><label className={labelClass} htmlFor="org-description">About the organiser</label><textarea id="org-description" rows={4} maxLength={1200} value={orgDescriptionValue} onChange={(e) => setOrgDescription(e.target.value)} className={fieldClass} placeholder="Describe the organisation and the events you host." /></div>
             </div>
             <button type="submit" disabled={saving} className={getButtonClassName('primary','mt-5 w-full justify-center disabled:opacity-60')}>{saving ? (isResubmission ? 'Resubmitting…' : 'Submitting…') : (isResubmission ? 'Resubmit for verification' : 'Submit organiser application')}</button>
           </form>
