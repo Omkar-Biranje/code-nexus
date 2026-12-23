@@ -212,14 +212,11 @@ select is(
   'pending',
   'applicant request starts in pending state before withdrawal'
 );
-select lives_ok(
-  $update public.team_join_requests
-    set status='cancelled'
-    where id=current_setting('test.workflow_withdraw_request_id')::uuid
-      and applicant_id=auth.uid()
-      and status='pending'$,
-  'applicant can withdraw their own pending join request'
-);
+update public.team_join_requests
+set status='cancelled'
+where id=current_setting('test.workflow_withdraw_request_id')::uuid
+  and applicant_id=auth.uid()
+  and status='pending';
 select is(
   (select status from public.team_join_requests where id=current_setting('test.workflow_withdraw_request_id')::uuid),
   'cancelled',
