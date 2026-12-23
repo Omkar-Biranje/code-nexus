@@ -1312,6 +1312,15 @@ export type Database = {
           p_description?: string
           p_display_name: string
           p_organizer_type: string
+          p_website_url?: string
+        }
+        Returns: string
+      }
+      submit_organizer_application: {
+        Args: {
+          p_description?: string
+          p_display_name: string
+          p_organizer_type: string
           p_verification_evidence_url: string
           p_website_url?: string
         }
