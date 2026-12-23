@@ -24,7 +24,7 @@ create table if not exists public.organizer_verification_reviews (
   previous_status text not null check (previous_status in ('pending', 'verified', 'rejected', 'suspended')),
   decision text not null check (decision in ('verified', 'rejected', 'suspended')),
   review_note text,
-  evidence_url_snapshot text not null check (evidence_url_snapshot ~* '^https://'),
+  evidence_url_snapshot text check (evidence_url_snapshot is null or evidence_url_snapshot ~* '^https://'),
   reviewed_at timestamptz not null default now(),
   constraint organizer_verification_reviews_note_length_check
     check (review_note is null or char_length(review_note) <= 1200)
