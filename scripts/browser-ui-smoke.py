@@ -117,6 +117,8 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
     organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
     organizer_review_note = None
     organizer_reviews: list[dict[str, object]] = []
+    organizer_event_enabled = False
+    organizer_participant_queries = 0
 
     def log_message(self, _format: str, *_args: object) -> None:
         return
@@ -159,6 +161,23 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
         parsed = urlsplit(self.path)
         path = parsed.path
         if path == "/rest/v1/hackathons":
+            query = parse_qs(parsed.query)
+            if (
+                self.__class__.organizer_fixture_enabled
+                and self.__class__.organizer_event_enabled
+                and query.get("organizer_profile_id", [""])[0] == f"eq.{self.__class__.organizer_profile_id}"
+            ):
+                self._send_json([{
+                    "id": "99999999-9999-4999-8999-999999999999",
+                    "title": "CNX Private QA Draft",
+                    "event_origin": "hosted",
+                    "organizer_profile_id": self.__class__.organizer_profile_id,
+                    "publication_status": "draft",
+                    "verification_status": "pending",
+                    "registration_capacity": None,
+                    "created_at": "2026-12-23T04:10:00Z",
+                }])
+                return
             if self.__class__.delay_hackathons:
                 # Stay pending beyond the app's 8-second request deadline.
                 time.sleep(10)
@@ -189,6 +208,16 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
                     payload = selected
                 self._send_json(payload, f"0-{max(0, len(selected) - 1)}/{len(selected)}")
                 return
+            self._send_json([])
+            return
+
+        if path == "/rest/v1/event_registrations":
+            self.__class__.organizer_participant_queries += 1
+            self._send_json([])
+            return
+
+        if path == "/rest/v1/event_announcements":
+            self.__class__.organizer_participant_queries += 1
             self._send_json([])
             return
 
@@ -728,13 +757,18 @@ def main() -> None:
         MockSupabaseHandler.organizer_status = "pending"
         MockSupabaseHandler.organizer_evidence_url = None
         MockSupabaseHandler.organizer_review_note = None
+        MockSupabaseHandler.organizer_event_enabled = True
         compare_browser.reload(wait_until="networkidle", timeout=60000)
         expect(compare_browser.get_by_role("heading", name="Complete your organiser verification")).to_be_visible()
         expect(compare_browser.locator("#org-evidence")).to_have_value("")
         compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke")
         compare_browser.get_by_role("button", name="Submit verification evidence").click()
         expect(compare_browser.get_by_text("Your verification evidence has been added. Your organiser application remains pending review.", exact=True)).to_be_visible()
-        print("PASS: existing pending organiser without evidence can complete the verification submission")
+        expect(compare_browser.get_by_role("heading", name="CNX Private QA Draft")).to_be_visible()
+        expect(compare_browser.get_by_text("Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity.", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_role("button", name=re.compile(r"^Create event draft$"))).to_be_visible()
+        assert MockSupabaseHandler.organizer_participant_queries == 0, "Pending organiser must not fetch participant data"
+        print("PASS: pending organiser can prepare drafts but cannot access participant data or announcements")
 
         MockSupabaseHandler.organizer_status = "rejected"
         MockSupabaseHandler.organizer_evidence_url = "https://registry.example.org/organisations/cnx-smoke"
@@ -786,6 +820,11 @@ def main() -> None:
         admin_browser.screenshot(path=str(ARTIFACTS / "organizer-verification-admin.png"), full_page=True)
         admin_browser.close()
         MockSupabaseHandler.organizer_is_admin = False
+        compare_browser.goto(BASE_URL + "/organizer", wait_until="networkidle", timeout=60000)
+        expect(compare_browser.get_by_role("heading", name="CNX Private QA Draft")).to_be_visible()
+        expect(compare_browser.get_by_text("Participant details, registration decisions and announcements unlock after Code Nexus verifies your organiser identity.", exact=True)).to_have_count(0)
+        expect(compare_browser.get_by_text("No registrations received yet.", exact=True)).to_be_visible()
+        MockSupabaseHandler.organizer_event_enabled = False
         MockSupabaseHandler.organizer_fixture_enabled = False
         print("PASS: admin verifies only with evidence and review is recorded in the audit history")
 
