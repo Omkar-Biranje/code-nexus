@@ -101,22 +101,26 @@ export function createHostRateLimiter(
 export class SafeFetchError extends Error {
   readonly code: 'invalid_url' | 'blocked_host' | 'redirect' | 'http_status' | 'content_type' | 'too_large' | 'timeout' | 'invalid_body'
   readonly upstreamCode?: string
+  readonly retryAfterMs?: number
 
   constructor(
     code: SafeFetchError['code'],
     message: string,
     upstreamCode?: string,
+    retryAfterMs?: number,
   ) {
     super(message)
     this.name = 'SafeFetchError'
     this.code = code
     this.upstreamCode = upstreamCode
+    this.retryAfterMs = retryAfterMs
   }
 }
 
 const DEFAULT_MAX_BYTES = 1_000_000
 const DEFAULT_TIMEOUT_MS = 8_000
 const DEFAULT_MAX_ATTEMPTS = 3
+const MAX_RETRY_AFTER_MS = 15_000
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504])
 
 export function validateSourceUrl(value: string, allowedHosts: string[]): URL {
@@ -183,14 +187,20 @@ export async function fetchSecureSource(
     } catch (error) {
       if (error instanceof SafeFetchError) {
         const retryable = error.code === 'timeout' || (error.code === 'http_status' && isRetryableStatus(error.message))
-        if (!retryable || options.signal?.aborted || attempt + 1 >= maxAttempts) {
+        if (
+          !retryable ||
+          options.signal?.aborted ||
+          attempt + 1 >= maxAttempts ||
+          (error.retryAfterMs !== undefined && error.retryAfterMs > MAX_RETRY_AFTER_MS)
+        ) {
           throw error
         }
       } else if (options.signal?.aborted || attempt + 1 >= maxAttempts) {
         throw new SafeFetchError('timeout', 'Source request timed out or failed.')
       }
 
-      await sleep(250 * 2 ** attempt)
+      const retryAfterMs = error instanceof SafeFetchError ? error.retryAfterMs : undefined
+      await sleep(retryAfterMs ?? 250 * 2 ** attempt)
     }
   }
 
@@ -252,7 +262,7 @@ async function fetchOnce(
       } catch {
         // Keep proxy response bodies out of logs; retain only a known error code.
       }
-      throw new SafeFetchError('http_status', `HTTP ${response.status}`, upstreamCode)
+      throw new SafeFetchError('http_status', `HTTP ${response.status}`, upstreamCode, parseRetryAfter(response.headers.get('retry-after')))
     }
     if (!hasExpectedContentType(response.headers.get('content-type'), options.kind)) {
       await response.body?.cancel()
@@ -478,6 +488,21 @@ function isIpAddress(host: string): boolean {
 
 function normalizeHostname(hostname: string): string {
   return hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+}
+
+function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
+  if (!value) return undefined
+  const header = value.trim()
+  if (!header) return undefined
+
+  if (/^\d+$/.test(header)) {
+    const seconds = Number(header)
+    return Number.isSafeInteger(seconds) ? seconds * 1_000 : undefined
+  }
+
+  const retryAt = Date.parse(header)
+  if (!Number.isFinite(retryAt)) return undefined
+  return Math.max(0, retryAt - now)
 }
 
 function isRetryableStatus(message: string): boolean {
