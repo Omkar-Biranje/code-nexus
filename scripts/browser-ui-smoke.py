@@ -326,7 +326,7 @@ class MockSupabaseHandler(BaseHTTPRequestHandler):
         if path == "/rest/v1/rpc/is_admin":
             self._send_json(self.__class__.organizer_is_admin)
             return
-        if path == "/rest/v1/rpc/request_organizer_profile":
+        if path == "/rest/v1/rpc/submit_organizer_application":
             evidence = str(payload.get("p_verification_evidence_url") or "")
             if not self.__class__.organizer_fixture_enabled or not evidence.startswith("https://"):
                 self._send_json({"message": "A public HTTPS evidence URL is required."})
@@ -722,7 +722,7 @@ def main() -> None:
         compare_browser.locator("#org-description").fill("A student community organising open technology workshops and hackathons.")
         compare_browser.get_by_role("button", name="Submit organiser application").click()
         expect(compare_browser.get_by_text("Organiser profile submitted.", exact=False)).to_be_visible()
-        expect(compare_browser.get_by_text("pending", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_text("pending", exact=True).first).to_be_visible()
 
         MockSupabaseHandler.organizer_status = "rejected"
         MockSupabaseHandler.organizer_review_note = "Please provide an official institution or public registry link."
@@ -733,7 +733,7 @@ def main() -> None:
         compare_browser.locator("#org-evidence").fill("https://registry.example.org/organisations/cnx-smoke-updated")
         compare_browser.get_by_role("button", name="Resubmit for verification").click()
         expect(compare_browser.get_by_text("Your updated organiser application has been resubmitted for review.", exact=False)).to_be_visible()
-        expect(compare_browser.get_by_text("pending", exact=True)).to_be_visible()
+        expect(compare_browser.get_by_text("pending", exact=True).first).to_be_visible()
         print("PASS: organizer application requires public evidence and rejected profile can be resubmitted")
 
         # A non-admin account cannot open moderator controls. A synthetic admin session
