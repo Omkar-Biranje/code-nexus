@@ -305,7 +305,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $organizer_ops$
   select exists (
     select 1
     from public.organizer_members om
@@ -317,7 +317,7 @@ as $
       and op.verification_status in ('pending', 'verified')
       and (p_allowed_roles is null or om.member_role = any (p_allowed_roles))
   );
-$;
+$organizer_ops$;
 
 revoke all on function private.is_organizer_operational_member(uuid, text[]) from public, anon;
 grant execute on function private.is_organizer_operational_member(uuid, text[]) to authenticated;
@@ -328,7 +328,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $organizer_manage$
   select private.is_admin()
     or exists (
       select 1
@@ -337,7 +337,7 @@ as $
         and h.event_origin = 'hosted'
         and private.is_organizer_operational_member(h.organizer_profile_id)
     );
-$;
+$organizer_manage$;
 
 drop policy if exists hackathons_organizer_create_verified_published on public.hackathons;
 create policy hackathons_organizer_create_verified_published
