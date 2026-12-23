@@ -69,7 +69,7 @@ begin
     and new.verification_status = 'pending'
     and old.created_by = auth.uid()
     and new.created_by = old.created_by
-    and v_resubmit_context
+    and v_is_owner
     and new.verification_evidence_url is not null
     and new.verification_evidence_url ~* '^https://[a-z0-9.-]+(:[0-9]+)?(/|$)'
     and new.verified_by is null
@@ -178,10 +178,6 @@ begin
       raise exception 'This organiser account is suspended. Contact Code Nexus support for a review.';
     elsif v_existing_status not in ('pending', 'rejected') then
       raise exception 'This organiser application cannot be resubmitted.';
-    end if;
-
-    if v_existing_status = 'rejected' then
-      perform pg_catalog.set_config('app.organizer_resubmission', 'true', true);
     end if;
 
     update public.organizer_profiles
