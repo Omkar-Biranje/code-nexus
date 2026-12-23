@@ -56,7 +56,7 @@ set local role authenticated;
 
 select set_config(
   'test.organizer_id',
-  public.request_organizer_profile(
+  public.submit_organizer_application(
     'CODE NEXUS Test Club',
     'community',
     'https://codenexus.example.invalid',
