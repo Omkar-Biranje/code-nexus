@@ -198,8 +198,8 @@ select is(
   (select count(*) from public.organizer_verification_reviews
    where organizer_profile_id=current_setting('test.organizer_verification_id')::uuid
      and decision='rejected'),
-  1::bigint,
-  'previous rejection remains in immutable review history'
+  0::bigint,
+  'applicant cannot read the admin-only organiser review history'
 );
 
 select throws_ok(
@@ -231,10 +231,19 @@ select is(
   'verified',
   'approved status is persisted'
 );
+reset role;
+select set_config('request.jwt.claim.sub', 'c5e50000-0000-4000-8000-000000000001', true);
+set local role authenticated;
+
 select ok(
   private.is_organizer_operational_member(current_setting('test.organizer_verification_id')::uuid, array['owner']),
   'verified organiser retains event-management access'
 );
+
+reset role;
+select set_config('request.jwt.claim.sub', 'c5e50000-0000-4000-8000-000000000003', true);
+set local role authenticated;
+
 select is(
   (select verified_by from public.organizer_profiles where id=current_setting('test.organizer_verification_id')::uuid),
   auth.uid(),
@@ -249,7 +258,14 @@ select is(
   (select count(*) from public.organizer_verification_reviews
    where organizer_profile_id=current_setting('test.organizer_verification_id')::uuid),
   2::bigint,
-  'both rejection and approval remain in the audit history'
+  'both rejection and approval remain in the admin audit history'
+);
+select is(
+  (select count(*) from public.organizer_verification_reviews
+   where organizer_profile_id=current_setting('test.organizer_verification_id')::uuid
+     and decision='rejected'),
+  1::bigint,
+  'admin can see the previous rejection after resubmission'
 );
 select is(
   (select decision from public.organizer_verification_reviews
