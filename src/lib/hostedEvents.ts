@@ -122,7 +122,7 @@ export async function requestOrganizerProfile(input: {
 }): Promise<string> {
   const client = db()
   if (!client) throw new Error('Supabase is not configured.')
-  const { data, error } = await client.rpc('request_organizer_profile', {
+  const { data, error } = await client.rpc('submit_organizer_application', {
     p_display_name: input.displayName.trim(),
     p_organizer_type: input.type,
     p_website_url: input.website?.trim() || null,
